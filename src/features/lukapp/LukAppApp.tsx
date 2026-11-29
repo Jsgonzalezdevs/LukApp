@@ -1,13 +1,16 @@
 import { CabeceraDinero } from './components/CabeceraDinero';
 import { panelDeSegmentos, rutaDePanel } from './lib/navegacionFunciones';
-import { ResultadosFunciones } from './components/ResultadosFunciones';
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import './styles/premium-effects.css';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, CloudOff, X } from 'lucide-react';
 import type { Transaction } from './types';
-import { COPY } from './copy';
-import { byCategory, forPeriod, monthTotals } from './lib/aggregate';
 import { formatCop } from './lib/formatCop';
 import { bogotaDate, monthKey } from './lib/localDate';
 import { claveDePeriodo, etiquetaDePeriodo, periodoAdyacente } from './lib/periodo';
@@ -21,14 +24,8 @@ import { useAlmacen } from './data/useAlmacen';
 import { useSincronizacion } from './data/useSincronizacion';
 import { useSesion } from './data/useSesion';
 import { useTema } from './data/useTema';
-import { obtenerSupabase } from './data/supabase';
-import { RepositorioSupabase } from './data/repositorioSupabase';
-import { migrarLibroLocal, RepositorioIndexedDB, soportaIndexedDB } from './data/indexeddb';
-import { RepositorioConCola } from './data/repositorioConCola';
-import { crearRepositorio } from './data/crearRepositorio';
-import { ColaCambios } from './data/colaCambios';
 import { CargaSeccion, LimiteErrorCarga, PantallaCarga } from './components/PantallaCarga';
-import { ES_PASIVO, claseDeCuenta, etiquetaTipoCajita } from './data/modelos';
+import { ES_PASIVO } from './data/modelos';
 import { idsPasivos, saldosPorCajita } from './lib/cajitas';
 
 
@@ -54,16 +51,12 @@ import {
   useMostrarProximosPagosInicio,
   useNovedades,
   useOnboarding,
-  useRecordatorioRacha,
   useCuentaFavorita,
 } from './data/usePreferencias';
 import type { Novedad } from './novedades';
 import { contactoPorApodo } from './lib/contactos';
 
 
-import { useRacha } from './data/useRacha';
-import { useBonosRacha } from './data/useBonosRacha';
-import { verificarRecordatorioRacha } from './lib/recordatorioRacha';
 
 
 import { crearIndiceSenales, senalesConIndice } from './lib/senales';
@@ -77,11 +70,6 @@ import { hacerCatalogo } from './categorias';
 
 import { LukAppShell } from './components/LukAppShell';
 import { InicioView } from './components/InicioView';
-import { ForecastResumen } from './components/ForecastResumen';
-import { useAiInsights } from './hooks/useAiInsights';
-import type { Insight } from './lib/insights';
-const LoginPanel = lazy(() => import('./components/LoginPanel').then(({ LoginPanel }) => ({ default: LoginPanel })));
-const DineroView = lazy(() => import('./components/DineroView').then(({ DineroView }) => ({ default: DineroView })));
 
 
 
@@ -91,112 +79,35 @@ import { DetalleMovimiento } from './components/DetalleMovimiento';
 import { AvisoGuardado } from './components/AvisoGuardado';
 import type { Guardado } from './components/AvisoGuardado';
 import { PANELES_AJUSTES, SECTIONS } from './sections';
-import { BASE_LUKAPP, reemplazarPor, RUTA_BENEFICIOS_PREMIUM, segmentosDe, useRuta } from './data/useRuta';
+import { BASE_LUKAPP, segmentosDe, useRuta } from './data/useRuta';
 import type { PanelAjustes, SectionId } from './sections';
 
 import { TemaToggle } from './components/TemaToggle';
 import type { Tema } from './data/useTema';
-import { TransactionList } from './components/TransactionList';
 
-import { construirContextoFinanciero } from './lib/motorFinanciero';
 import { construirContextoParaAsesor } from './lib/centroInteligenciaFinanciera';
 
 import { PASOS_BASICOS, PASOS_POR_SECCION } from './components/guia/pasos';
-import { instalarConsolaDeVistas } from './dev/consolaVistas';
-import type { VistaDePrueba } from './dev/consolaVistas';
 import './lukapp.css';
-
-/* Estas vistas no forman parte del Dashboard inicial. Se descargan al abrir
-   análisis, gráficas, captura o reportes, y Tesseract mantiene además su propio
-   import dinámico dentro de useImageOCR. */
-const AnalistaView = lazy(() =>
-  import('./components/AnalistaView').then(({ AnalistaView }) => ({ default: AnalistaView })),
-);
-const BandejaRevision = lazy(() =>
-  import('./components/BandejaRevision').then(({ BandejaRevision }) => ({ default: BandejaRevision })),
-);
-const AsesorView = lazy(() =>
-  import('./components/AsesorView').then(({ AsesorView }) => ({ default: AsesorView })),
-);
-const Captura = lazy(() =>
-  import('./components/Captura').then(({ Captura }) => ({ default: Captura })),
-);
-const MesView = lazy(() =>
-  import('./components/MesView').then(({ MesView }) => ({ default: MesView })),
-);
-const MultiCapturaModal = lazy(() =>
-  import('./components/MultiCapturaModal').then(({ MultiCapturaModal }) => ({ default: MultiCapturaModal })),
-);
-/* La confirmación de un comando por voz y la bienvenida solo aparecen en
-   momentos puntuales; la mayoría de aperturas no las necesita. */
-const ConfirmarComandoVoz = lazy(() =>
-  import('./components/ConfirmarComandoVoz').then(({ ConfirmarComandoVoz }) => ({ default: ConfirmarComandoVoz })),
-);
-const Onboarding = lazy(() =>
-  import('./components/Onboarding').then(({ Onboarding }) => ({ default: Onboarding })),
-);
-const ReporteFinancieroModal = lazy(() =>
-  import('./components/ReporteFinancieroModal').then(({ ReporteFinancieroModal }) => ({ default: ReporteFinancieroModal })),
-);
-/** Mismas rutas que los `lazy` de las pestañas, para que compartan el módulo ya descargado. */
-const PRECARGA_PESTANAS: Array<() => Promise<unknown>> = [
-  () => import('./components/DineroView'),
-  () => import('./components/MesView'),
-  () => import('./components/AsesorView'),
-  () => import('./components/CalendarioFinancieroView'),
-  () => import('./components/AjustesView'),
-];
-const BeneficiosPremium = lazy(() =>
-  import('./components/BeneficiosPremium').then(({ BeneficiosPremium }) => ({ default: BeneficiosPremium })),
-);
-const RegaloPremium = lazy(() =>
-  import('./components/RegaloPremium').then(({ RegaloPremium }) => ({ default: RegaloPremium })),
-);
-
-const InvitacionPremium = lazy(() =>
-  import('./components/InvitacionPremium').then(({ InvitacionPremium }) => ({ default: InvitacionPremium })),
-);
-
-/**
- * Rebuilds the parser's output shape from a stored row so editing can reuse
- * ConfirmSheet untouched. Everything is reported as high confidence because the
- * user already confirmed these values once — nothing here was guessed just now.
- */
-const comoParseado = (tx: Transaction): ParsedTransaction => ({
-  kind: tx.kind,
-  amount: tx.amountCop,
-  category: tx.category,
-  cuentaId: tx.cuentaId,
-  description: tx.description,
-  raw: tx.rawTranscript,
-  confidence: 1,
-  confianzaGranular: {
-    monto: 1,
-    tipo: 1,
-    categoria: 1,
-    cuenta: 1,
-    metodo: 1,
-  },
-  needsReview: false,
-  suggestedCategories: [tx.category, 'otros', 'comida', 'transporte']
-    .filter((v, i, a) => a.indexOf(v) === i)
-    .slice(0, 3),
-  signals: {
-    amountSource: 'digits',
-    kindSource: 'keyword',
-    categorySource: 'keyword',
-    cuentaSource: 'ninguna',
-    paymentMethod: 'desconocido',
-    recurringPattern: 'ninguno',
-    ambiguousAmount: false,
-    destinatario: null,
-    ubicacion: null,
-    tags: [],
-  },
-});
-
-/** Las cosas que se abren encima de la pantalla actual. */
-type Capa = 'buscar' | null;
+import { comoParseado } from './lib/comoParseado';
+import { vocabularioParaDictado } from './lib/vocabularioDictado';
+import { cuentasParaElegirDe, cuentasParaMovimientosDe, destinosDeTransferenciaDe } from './lib/cuentasPanel';
+import type { Capa } from './panel/tipos';
+import { useRepositorioLukApp } from './panel/useRepositorioLukApp';
+import { useNavegacionLukApp } from './panel/useNavegacionLukApp';
+import { useRachaPanel } from './panel/useRachaPanel';
+import { usePeriodoActivo } from './panel/usePeriodoActivo';
+import { useConsolaDeVistas } from './panel/useConsolaDeVistas';
+import { useInteligenciaPanel } from './panel/useInteligenciaPanel';
+import { AvisosEstado } from './panel/AvisosEstado';
+import { ContenidoHojaDinero } from './panel/ContenidoHojaDinero';
+import { ContenidoPanelAjustes } from './panel/ContenidoPanelAjustes';
+import { ContenidoBuscar } from './panel/ContenidoBuscar';
+import {
+  AjustesView, AnalisisMovimiento, AsesorView, BeneficiosPremium, CalendarioFinancieroView, Captura, CuentaView,
+  ConfirmarComandoVoz, DineroView, GuiaApp, InvitacionPremium, LoginPanel, MesView, MultiCapturaModal,
+  Onboarding, PresupuestosView, RegaloPremium, ReporteFinancieroModal,
+} from './panel/vistasDiferidas';
 
 /**
  * Chooses how the app is reached before it renders anything.
@@ -278,82 +189,8 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
   esAdmin,
   permitirConsolaEnProduccion,
 }) => {
-  const [migracionLista, setMigracionLista] = useState(false);
-  const [enLinea, setEnLinea] = useState(() => navigator.onLine);
-  useEffect(() => {
-    // Las pestañas de la barra se descargan en segundo plano apenas abre la
-    // app: en Android, la primera vez que se tocaba la billetera había que
-    // esperar el módulo de Dinero por la red con la pantalla en blanco.
-    const precargar = () => {
-      for (const importar of PRECARGA_PESTANAS) void importar().catch(() => undefined);
-    };
-    const ventana = window as Window & { requestIdleCallback?: (cb: () => void, opciones?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-    if (ventana.requestIdleCallback) {
-      const id = ventana.requestIdleCallback(precargar, { timeout: 4_000 });
-      return () => ventana.cancelIdleCallback?.(id);
-    }
-    const temporizador = window.setTimeout(precargar, 1_500);
-    return () => window.clearTimeout(temporizador);
-  }, []);
-  useEffect(() => {
-    try {
-      for (let indice = localStorage.length - 1; indice >= 0; indice -= 1) {
-        const clave = localStorage.key(indice);
-        if (clave?.startsWith('lukapp.negocio.')) localStorage.removeItem(clave);
-      }
-    } catch {
-      // La limpieza antigua no debe impedir abrir la app si el navegador bloquea el almacenamiento.
-    }
-  }, []);
-  useEffect(() => {
-    const actualizar = () => setEnLinea(navigator.onLine);
-    window.addEventListener('online', actualizar);
-    window.addEventListener('offline', actualizar);
-    return () => {
-      window.removeEventListener('online', actualizar);
-      window.removeEventListener('offline', actualizar);
-    };
-  }, []);
-  const repositorio = useMemo(() => {
-    if (!userId) return undefined;
-    if (userId === 'usuario-local-pruebas') {
-      return crearRepositorio().repositorio;
-    }
-    const cliente = obtenerSupabase();
-    if (!cliente) return undefined;
-    const remoto = new RepositorioSupabase(cliente, userId);
-
-    // Sin IndexedDB (Firefox en modo privado lo rechaza de plano) no hay dónde
-    // guardar una cola: se sigue hablando con Supabase directo, como siempre.
-    // Sin conexión, eso vuelve a fallar como antes de este cambio — no hay
-    // forma de hacerlo mejor sin un sitio persistente donde anotar lo pendiente.
-    if (!soportaIndexedDB()) return remoto;
-
-    // Nombre propio POR USUARIO: nunca el mismo `finanzas` del modo local, y
-    // nunca compartido entre dos cuentas distintas en el mismo aparato. Si hoy
-    // usas la app sin cuenta y mañana entras con una, o si otra persona entra
-    // con la suya en este mismo computador, cada quien tiene su propia base y
-    // ninguna ve ni un dato de la otra.
-    const nombreDeCache = `finanzas-nube-${userId}`;
-    const local = new RepositorioIndexedDB(nombreDeCache);
-    const cola = new ColaCambios(nombreDeCache);
-    return new RepositorioConCola(local, remoto, cola);
-  }, [userId]);
-
-  useEffect(() => {
-    let cancelado = false;
-    if (!userId) return undefined;
-    if (!repositorio) {
-      setMigracionLista(true);
-      return undefined;
-    }
-    void migrarLibroLocal(repositorio, userId)
-      .catch((error) => console.error('No se pudieron migrar los datos locales:', error))
-      .finally(() => {
-        if (!cancelado) setMigracionLista(true);
-      });
-    return () => { cancelado = true; };
-  }, [repositorio, userId]);
+  // Dónde vive el libro y si hay conexión (ver panel/useRepositorioLukApp).
+  const { migracionLista, enLinea, repositorio } = useRepositorioLukApp(userId);
 
   const almacen = useAlmacen(repositorio, migracionLista);
 
@@ -390,26 +227,10 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
   const { cuentaFavoritaId, setCuentaFavorita } = useCuentaFavorita();
   const { transacciones, cajitas, cajitaMovimientos, categorias } = almacen.datos;
 
-  // Los nombres propios del libro son justo lo que un transcriptor general no
-  // conoce. Se mandan como pistas (no como texto obligatorio) para distinguir
-  // cuentas, categorías y apodos sin enseñarle al servidor todo el historial.
-  const vocabularioDictado = useMemo(() => {
-    const terminos = [
-      ...cajitas.filter((c) => !c.archivedAt).map((c) => c.nombre),
-      ...categorias.filter((c) => !c.archivedAt).map((c) => c.nombre),
-      ...almacen.datos.contactos
-        .filter((c) => !c.archivedAt)
-        .flatMap((c) => [c.nombre, ...c.apodos]),
-    ];
-    const vistos = new Set<string>();
-    return terminos.filter((termino) => {
-      const limpio = termino.trim();
-      const clave = limpio.toLocaleLowerCase('es');
-      if (limpio.length < 2 || vistos.has(clave)) return false;
-      vistos.add(clave);
-      return true;
-    }).slice(0, 30);
-  }, [cajitas, categorias, almacen.datos.contactos]);
+  const vocabularioDictado = useMemo(
+    () => vocabularioParaDictado(cajitas, categorias, almacen.datos.contactos),
+    [cajitas, categorias, almacen.datos.contactos],
+  );
 
   const [pending, setPending] = useState<ParsedTransaction | null>(null);
   const [multiPending, setMultiPending] = useState<ParsedTransaction[] | null>(null);
@@ -417,56 +238,12 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
   const [disparoDictado, setDisparoDictado] = useState(0);
   const [editando, setEditando] = useState<Transaction | null>(null);
   const [analizando, setAnalizando] = useState<Transaction | null>(null);
-  // Una sola variable de navegación. Antes eran tres a la vez (la sección, la
-  // pestaña de Ahorro y la de Configuración), y de ahí salían estados
-  // imposibles: quedarte en una pestaña que en ese ancho de pantalla ni
-  // siquiera se dibujaba, sin forma de volver.
-  // La sección y el panel abierto salen de la URL, no de un useState suelto:
-  // así /finanzas/movimientos y /finanzas/ajustes/cuentas son enlazables, el
-  // atrás del navegador retrocede dentro de la app y recargar no te devuelve
-  // al inicio.
-  const { ruta, ir } = useRuta();
-  const segmentos = segmentosDe(ruta);
-  const section: SectionId = (() => {
-    const s = SECTIONS.find((x) => x.id === segmentos[0]);
-    // Calendario es una vista contextual abierta desde Mes, no un destino de
-    // la barra; aun así debe ser una ruta válida para que el botón no rebote a Inicio.
-    if (segmentos[0] === 'calendario') return 'calendario';
-    return s ? (s.id as SectionId) : 'inicio';
-  })();
-  const setSection = useCallback(
-    (destino: SectionId) =>
-      ir(destino === 'inicio' ? `${BASE_LUKAPP}/app` : `${BASE_LUKAPP}/${destino}`),
-    [ir],
-  );
+  const {
+    ruta, ir, segmentos, section, setSection,
+    enBeneficiosPremium, regresoDeBeneficios, abrirBeneficiosPremium, cerrarBeneficiosPremium,
+  } = useNavegacionLukApp();
   const [mostrarReporte, setMostrarReporte] = useState(false);
   const [mostrarPlanesPremium, setMostrarPlanesPremium] = useState(false);
-  // La página de beneficios tiene ruta propia (/premium) para poder mandarla
-  // como enlace. Al cerrarla, si se abrió desde la app se vuelve atrás y queda
-  // todo como estaba; si se llegó por el enlace, se va a Inicio.
-  const enBeneficiosPremium = segmentos[0] === RUTA_BENEFICIOS_PREMIUM.slice(1);
-  const regresoDeBeneficios = useRef<string | null>(null);
-  const abrirBeneficiosPremium = useCallback(() => {
-    if (segmentosDe(window.location.pathname)[0] !== RUTA_BENEFICIOS_PREMIUM.slice(1)) {
-      regresoDeBeneficios.current = `${window.location.pathname}${window.location.search}`;
-    }
-    ir(`${BASE_LUKAPP}${RUTA_BENEFICIOS_PREMIUM}`);
-  }, [ir]);
-  const cerrarBeneficiosPremium = useCallback(() => {
-    const regreso = regresoDeBeneficios.current;
-    regresoDeBeneficios.current = null;
-    if (!regreso) {
-      reemplazarPor(`${BASE_LUKAPP}/app`);
-      return;
-    }
-    // Atrás deja el historial limpio, pero depende de que la entrada anterior
-    // sea la de la app; si el navegador no se movió (otra pestaña, una recarga,
-    // un historial distinto), se va directo a donde estaba la persona.
-    window.history.back();
-    window.setTimeout(() => {
-      if (segmentosDe(window.location.pathname)[0] === RUTA_BENEFICIOS_PREMIUM.slice(1)) reemplazarPor(regreso);
-    }, 350);
-  }, []);
   const [esPrimeraPrueba, setEsPrimeraPrueba] = useState(false);
   const guia = useGuiaApp();
 
@@ -496,113 +273,14 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
   const today = bogotaDate();
   const thisMonth = monthKey(today);
 
-  const { activo: recordatorioActivo, hora: recordatorioHora } = useRecordatorioRacha();
-  const bonosRacha = useBonosRacha(userId);
-  // El recordatorio usa la misma racha que se ve en pantalla, protectores incluidos.
-  const { info: infoRacha } = useRacha(transacciones, today, bonosRacha);
+  const { bonosRacha } = useRachaPanel(userId, transacciones, today);
+  const {
+    month, setMonth, maxMonth, etiquetaPeriodoActivo, mesCalendarioActivo, totals, gastos, ingresos, delMes,
+  } = usePeriodoActivo(transacciones, today, thisMonth, periodoAjustes);
 
-  // Verificación periódica del recordatorio de racha en segundo plano
-  useEffect(() => {
-    if (!recordatorioActivo) return;
-    void verificarRecordatorioRacha(
-      recordatorioActivo,
-      recordatorioHora,
-      infoRacha.anotadoHoy,
-      infoRacha.rachaActual,
-      today,
-    );
-
-    const intervalo = setInterval(() => {
-      void verificarRecordatorioRacha(
-        recordatorioActivo,
-        recordatorioHora,
-        infoRacha.anotadoHoy,
-        infoRacha.rachaActual,
-        today,
-      );
-    }, 15 * 60 * 1000);
-
-    return () => clearInterval(intervalo);
-  }, [recordatorioActivo, recordatorioHora, infoRacha.anotadoHoy, infoRacha.rachaActual, today]);
-  // El período activo. Para la configuración por defecto (mensual, sin
-  // desfase) esto es exactamente lo que 'month' siempre fue: 'YYYY-MM'. Con
-  // cualquier otra frecuencia es la clave que le corresponda (ver lib/periodo.ts).
-  const [month, setMonth] = useState(() => claveDePeriodo(today, periodoAjustes.periodo));
-  // Si la frecuencia cambia (p. ej. de mensual a semanal) desde el panel de
-  // Ajustes, `month` se queda con una clave en el formato de la config
-  // VIEJA -- una clave mensual como '2026-08' no significa nada bajo una
-  // config semanal, y calcular su etiqueta/límites con la config nueva
-  // producía basura ("undefined ago – NaN"). Reanclar al período de hoy bajo
-  // la config nueva es además la UX correcta: cambiar la frecuencia debería
-  // aterrizar en "esta semana", no dejarte viendo una clave inválida.
-  useEffect(() => {
-    setMonth(claveDePeriodo(today, periodoAjustes.periodo));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periodoAjustes.periodo]);
-  // El período que contiene hoy: no se puede navegar más adelante que eso.
-  const maxMonth = claveDePeriodo(today, periodoAjustes.periodo);
-  const etiquetaPeriodoActivo = etiquetaDePeriodo(month, periodoAjustes.periodo);
-  // El mes calendario real que contiene el período activo -- lo usan las
-  // partes que a propósito se quedaron ancladas al mes calendario (GMF,
-  // recurrentes, el resumen tipo Wrapped, las tendencias) sin importar la
-  // frecuencia que el usuario haya elegido para el resto de la app.
-  const mesCalendarioActivo =
-    periodoAjustes.periodo.frecuencia === 'mensual'
-      ? monthKey(month.length > 7 ? month : `${month}-01`)
-      : thisMonth;
-
-  const { totals, gastos, ingresos, delMes } = useMemo(() => {
-    const mes = forPeriod(transacciones, month, periodoAjustes.periodo);
-    const sorted = [...mes].sort((a, b) => b.occurredOn.localeCompare(a.occurredOn));
-    return {
-      delMes: sorted,
-      totals: monthTotals(mes),
-      gastos: byCategory(mes, 'gasto'),
-      ingresos: byCategory(mes, 'ingreso'),
-    };
-  }, [transacciones, month, periodoAjustes.periodo]);
-
-  // Anywhere money of your own can sit: accounts and savings pockets alike.
-  // Debts and cards are left out because paying one is not a transfer — it has
-  // its own flow in Deudas, where the sign is inverted.
-  const destinosDeTransferencia = useMemo(
-    () =>
-      cajitas
-        .filter((c) => c.archivedAt === null && !ES_PASIVO[c.tipo])
-        .map((c) => ({ id: c.id, nombre: c.nombre })),
-    [cajitas],
-  );
-
-  // Bank accounts only — the field asks which ACCOUNT the money moved through.
-  //
-  // Debts and cards are not places money sits, and a savings pocket is not one
-  // either: money reaches a cajita by being put there, which Ahorro already
-  // records. Listing every balance made the picker a list of everything the app
-  // knows rather than an answer to the question above it.
-  const cuentasParaElegir = useMemo(
-    () =>
-      cajitas
-        .filter((c) => c.archivedAt === null && c.tipo === 'cuenta')
-        .map((c) => ({
-          id: c.id,
-          nombre: c.nombre,
-          etiqueta: `${c.nombre} · ${etiquetaTipoCajita(c)}`,
-          esBajoMonto: c.esBajoMonto,
-          esFinanciera: claseDeCuenta(c) !== 'efectivo',
-        })),
-    [cajitas],
-  );
-
-  // Una compra dictada puede salir de una cuenta o cargarse a una tarjeta. Las
-  // tarjetas no participan en transferencias internas, pero sí deben estar en
-  // el parser del movimiento para que «compré con la Visa Nu» quede atribuida.
-  const cuentasParaMovimientos = useMemo(
-    () =>
-      cajitas
-        .filter((c) => c.archivedAt === null && (c.tipo === 'cuenta' || c.tipo === 'tarjeta'))
-        .map((c) => ({ id: c.id, nombre: c.nombre })),
-    [cajitas],
-  );
+  const destinosDeTransferencia = useMemo(() => destinosDeTransferenciaDe(cajitas), [cajitas]);
+  const cuentasParaElegir = useMemo(() => cuentasParaElegirDe(cajitas), [cajitas]);
+  const cuentasParaMovimientos = useMemo(() => cuentasParaMovimientosDe(cajitas), [cajitas]);
 
   // Computed once for the visible month rather than per row: each check scans
   // the whole ledger, so doing it inside the list would repeat that scan for
@@ -788,86 +466,11 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
       : `Guardado en ${cuenta.nombre} · saldo actualizado`;
   };
 
-  const cerrarVistasDePrueba = useCallback(() => {
-    setPending(null);
-    setMultiPending(null);
-    setComandoPorVoz(null);
-    setEditando(null);
-    setAnalizando(null);
-    setDetalle(null);
-    setCapa(null);
-    setPanelAjustes(null);
-    setPanelDinero(null);
-    setPanelDineroCajitaId(null);
-    setMostrarReporte(false);
-    setGuardado(null);
-    setVistaPreviaPremium(false);
-    setVistaPreviaRegalo(false);
-  }, [setPanelAjustes]);
-
-  const abrirVistaDePrueba = useCallback((vista: VistaDePrueba) => {
-    cerrarVistasDePrueba();
-    const categoria = categorias.find((item) => !item.archivedAt)?.id ?? 'comida';
-
-    if (vista === 'premium') {
-      setVistaPreviaPremium(true);
-      return;
-    }
-    if (vista === 'regalo') {
-      setVistaPreviaRegalo(true);
-      return;
-    }
-    if (vista === 'beneficios') {
-      abrirBeneficiosPremium();
-      return;
-    }
-    if (vista === 'aviso') {
-      setGuardado({
-        id: 'vista-previa',
-        texto: `Mercado · ${formatCop(89_900)}`,
-        aviso: 'Este gasto es más alto que el promedio de esta categoría.',
-        permitirDeshacer: false,
-      });
-      return;
-    }
-    if (vista === 'captura') {
-      const base = movimientoEnBlanco();
-      setPending({
-        ...base,
-        amount: 29_500,
-        category: categoria,
-        description: 'Almuerzo de prueba',
-        raw: 'Gasté 29.500 en almuerzo',
-      });
-      return;
-    }
-    if (vista === 'captura-multiple') {
-      const base = movimientoEnBlanco();
-      setMultiPending([
-        { ...base, amount: 29_500, category: categoria, description: 'Almuerzo de prueba', raw: 'Almuerzo 29.500' },
-        { ...base, amount: 12_000, category: categoria, description: 'Transporte de prueba', raw: 'Transporte 12.000' },
-      ]);
-      return;
-    }
-    if (vista === 'reporte') {
-      setMostrarReporte(true);
-      return;
-    }
-    setCapa('buscar');
-  }, [abrirBeneficiosPremium, categorias, cerrarVistasDePrueba]);
-
-  // La API global se instala una sola vez. Las acciones viven en una ref para
-  // que los cambios normales de datos no retiren el comando durante un render.
-  const accionesConsolaRef = useRef({ abrir: abrirVistaDePrueba, cerrar: cerrarVistasDePrueba });
-  accionesConsolaRef.current = { abrir: abrirVistaDePrueba, cerrar: cerrarVistasDePrueba };
-  useEffect(
-    () => instalarConsolaDeVistas({
-      abrir: (vista) => accionesConsolaRef.current.abrir(vista),
-      cerrar: () => accionesConsolaRef.current.cerrar(),
-      permitirEnProduccion: permitirConsolaEnProduccion,
-    }),
-    [permitirConsolaEnProduccion],
-  );
+  useConsolaDeVistas({
+    setPending, setMultiPending, setComandoPorVoz, setEditando, setAnalizando, setDetalle, setCapa,
+    setPanelAjustes, setPanelDinero, setPanelDineroCajitaId, setMostrarReporte, setGuardado,
+    setVistaPreviaPremium, setVistaPreviaRegalo, abrirBeneficiosPremium, categorias, permitirConsolaEnProduccion,
+  });
 
   const confirmarComandoVoz = async (comando: ComandoVozConfirmado) => {
     if (comando.tipo === 'transferencia') {
@@ -915,83 +518,13 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
   // Si el usuario marcó una cuenta favorita, se usa esa. Si no, se queda en null para preguntar antes de guardar.
   const cuentaPorDefecto = cuentaFavoritaId;
 
-  // "Para ti": Tips e insights inteligentes (híbrido: local instantáneo + IA Groq/Grok dinámica)
-  const [asesorPromptInicial, setAsesorPromptInicial] = useState<string | null>(null);
-
-  const handleConsultarTipEnAsesor = useCallback(
-    (insight: Insight) => {
-      const prompt = `Hola asesor, sobre este dato de mis finanzas: "${insight.titulo} - ${insight.detalle}", ¿qué análisis detallado y recomendaciones prácticas me das al respecto?`;
-      setAsesorPromptInicial(prompt);
-      setSection('asesor');
-    },
-    [setSection],
-  );
-
-  const contextoFinanciero = useMemo(
-    () => construirContextoFinanciero({ ...almacen.datos, hoy: today, periodo: periodoAjustes.periodo }),
-    [almacen.datos, today, periodoAjustes.periodo],
-  );
-
   const {
-    insights: rawInsights,
-    cargandoIa,
-    refrescar: refrescarInsights,
-    tieneInsightsIa,
-    tieneAsesorIa,
-    tienePulsoPremium,
-    esPremium,
-  } = useAiInsights({
-    transacciones,
-    presupuestos: almacen.datos.presupuestos,
-    mesCalendario: mesCalendarioActivo,
-    nombreDe: (categoria) => catalogoActual.de(categoria).nombre,
-    configPeriodo: periodoAjustes.periodo,
-    umbralAlertaPct: presupuestoAjustes.umbralAlertaPct,
+    asesorPromptInicial, setAsesorPromptInicial, handleConsultarTipEnAsesor, contextoFinanciero,
+    cargandoIa, refrescarInsights, tieneInsightsIa, tieneAsesorIa, esPremium, paraTi, resumenPremium,
+    abrirResumenPremium, patrimonioCop, saldoEfectivoCop, saldoCuentasSinEfectivoCop,
+  } = useInteligenciaPanel({
+    almacen, today, periodoAjustes, transacciones, mesCalendarioActivo, catalogoActual, presupuestoAjustes, setSection,
   });
-
-  const paraTi = useMemo(
-    () =>
-      rawInsights.map((insight) => ({
-        ...insight,
-        onTocar: () => handleConsultarTipEnAsesor(insight),
-      })),
-    [rawInsights, handleConsultarTipEnAsesor],
-  );
-
-  const resumenPremium = useMemo(() => {
-    if (!tienePulsoPremium) return null;
-    const { liquidez } = contextoFinanciero;
-    return {
-      disponibleDiarioCop: liquidez.disponibleDiarioCop,
-      dineroLibreCop: liquidez.dineroLibreCop,
-      diasRestantes: liquidez.diasRestantesPeriodo,
-      confianza: liquidez.confianza,
-    };
-  }, [contextoFinanciero, tienePulsoPremium]);
-
-  const abrirResumenPremium = useCallback((insight: Insight | null) => {
-    if (!resumenPremium) return;
-    const senal = insight
-      ? `Además, LukApp detectó: “${insight.titulo}: ${insight.detalle}”.`
-      : 'No hay una alerta adicional prioritaria hoy.';
-    handleConsultarTipEnAsesor({
-      id: 'pulso-premium',
-      titulo: 'Mi Pulso Premium',
-      detalle: `Tengo ${formatCop(resumenPremium.disponibleDiarioCop)} para usar hoy durante los ${resumenPremium.diasRestantes} días restantes del período. ${senal} Quiero entender qué podría cambiar ese margen y cuál sería la mejor decisión ahora.`,
-      tono: 'neutral',
-      seccion: null,
-      origenIa: true,
-    });
-  }, [handleConsultarTipEnAsesor, resumenPremium]);
-
-  // El encabezado dice "Dinero disponible", no patrimonio. El patrimonio
-  // incluye ahorros y todavía no descuenta reservas u obligaciones; para esta
-  // cifra debe usarse la liquidez libre calculada por el motor financiero.
-  const patrimonioCop = contextoFinanciero.liquidez.dineroLibreCop;
-
-  const saldoEfectivoCop = contextoFinanciero.saldo.saldoEfectivoCop ?? 0;
-
-  const saldoCuentasSinEfectivoCop = contextoFinanciero.saldo.saldoBancosCop ?? 0;
 
   if (!migracionLista || almacen.cargando) {
     return <CargaSeccion key={`${section}:${panelAjustes ?? ''}`} seccion={section} panel={panelAjustes} />;
@@ -1059,66 +592,7 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
       >
         <LimiteErrorCarga key={`${section}:${panelAjustes ?? ''}`} seccion={section} panel={panelAjustes}>
         <Suspense fallback={<CargaSeccion key={`${section}:${panelAjustes ?? ''}`} seccion={section} panel={panelAjustes} />}>
-        {!enLinea ? (
-          <div className="mb-4 flex items-start gap-2.5 rounded-[var(--fin-r-card)] bg-[var(--fin-warn-bg)] px-4 py-3" role="status">
-            <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fin-warn)]" strokeWidth={2.5} />
-            <p className="text-[13px] leading-relaxed text-[var(--fin-warn-ink)]">Estás sin conexión. Puedes seguir viendo lo que ya tienes; los cambios se guardan y se sincronizan al volver la señal.</p>
-          </div>
-        ) : null}
-        {/* Storage that cannot remember has to say so — silently losing a month of
- entries is far worse than an ugly banner. */}
-        {!almacen.persistente ? (
-          <div className="mb-4 flex items-start gap-2.5 rounded-[var(--fin-r-card)] bg-[var(--fin-warn-bg)] px-4 py-3">
-            <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fin-warn)]"
-              strokeWidth={2.5}
-            />
-            <p className="text-[13px] leading-relaxed text-[var(--fin-warn-ink)]">
-              {COPY.almacen.sinPersistencia}
-            </p>
-          </div>
-        ) : null}
-
-        {/* Anotaste algo sin señal: se ve de una en el aparato, pero le falta
-            subir. El aviso desaparece solo en cuanto vuelve la conexión y la
-            cola se vacía — no hace falta que la persona haga nada. */}
-        {almacen.cambiosPendientes > 0 ? (
-          <div className="mb-4 flex items-start gap-2.5 rounded-[var(--fin-r-card)] bg-[var(--fin-warn-bg)] px-4 py-3">
-            <CloudOff
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fin-warn)]"
-              strokeWidth={2.5}
-            />
-            <p className="text-[13px] leading-relaxed text-[var(--fin-warn-ink)]">
-              {almacen.cambiosPendientes === 1
-                ? 'Tienes 1 cambio sin subir. Se sube solo en cuanto vuelva la conexión.'
-                : `Tienes ${almacen.cambiosPendientes} cambios sin subir. Se suben solos en cuanto vuelva la conexión.`}
-            </p>
-          </div>
-        ) : null}
-
-        {almacen.error ? (
-          <div
-            className="mb-4 flex items-start gap-2.5 rounded-[var(--fin-r-card)] bg-[var(--fin-out-bg)] px-4 py-3"
-            role="alert"
-            aria-live="assertive"
-          >
-            <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fin-out)]"
-              strokeWidth={2.5}
-            />
-            <p className="flex-1 text-[13px] leading-relaxed text-[var(--fin-out-ink)]">
-              {almacen.error}
-            </p>
-            <button
-              type="button"
-              onClick={almacen.descartarError}
-              aria-label={COPY.almacen.descartar}
-              className="shrink-0 rounded-[var(--fin-r-control)] p-1 text-[var(--fin-out-ink)]"
-            >
-              <X className="h-3.5 w-3.5" strokeWidth={2.5} />
-            </button>
-          </div>
-        ) : null}
+        <AvisosEstado enLinea={enLinea} almacen={almacen} />
 
         {/* Transición entre las 5 secciones principales (Inicio/Dinero/Mes/
  Asesor/Ajustes): el key={section} hace que AnimatePresence trate cada
@@ -1334,62 +808,20 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
             }}
           >
             {/* Si hay un ID específico, mostrar detalle de una sola cajita */}
-            {panelDineroCajitaId !== null ? (
-              (() => {
-                const cajitaSeleccionada = cajitas.find((c) => c.id === panelDineroCajitaId);
-                return cajitaSeleccionada ? (
-                  <DetalleCajita
-                    key={cajitaSeleccionada.id}
-                    cajita={cajitaSeleccionada}
-                    onImportar={() => { setPanelDinero(null); ir(`${BASE_LUKAPP}${rutaDePanel('extractos')}?cuenta=${encodeURIComponent(cajitaSeleccionada.id)}`); }}
-                    movimientos={cajitaMovimientos}
-                    transacciones={transacciones}
-                    esFavorita={cajitaSeleccionada.id === cuentaFavoritaId}
-                    onAlternarFavorita={(id) => setCuentaFavorita(cuentaFavoritaId === id ? null : id)}
-                    onFijarSaldo={(cajitaId: string, saldo: number) => almacen.fijarSaldo(cajitaId, saldo)}
-                    onActualizar={(cajita) => almacen.actualizarCajita(cajita)}
-                    onEliminar={(id: string) => almacen.borrarCajita(id)}
-                    onTransferir={(origenId, destinoId, montoCop) =>
-                      almacen.transferirEntreCuentas({ origenId, destinoId, montoCop })
-                    }
-                    destinos={destinosDeTransferencia}
-                  />
-                ) : null;
-              })()
-            ) : /* Si no hay ID, mostrar lista de todas las cajitas del tipo */
-            panelDinero === 'deuda' || panelDinero === 'tarjeta' ? (
-              <DeudasView
-                soloTipo={panelDinero === 'tarjeta' ? 'tarjeta' : 'deuda'}
-                cajitas={cajitas}
-                movimientos={cajitaMovimientos}
-                transacciones={transacciones}
-                onCrear={(datos) => almacen.crearCajita(datos)}
-                onFijarSaldo={(cajitaId, saldo) => almacen.fijarSaldo(cajitaId, saldo)}
-                onMovimiento={(cajitaId, kind, deltaCop, categoria, detalles) =>
-                  almacen.registrarMovimiento({ cajitaId, kind, deltaCop, categoria, ...detalles })
-                }
-                onEliminar={(id) => almacen.borrarCajita(id)}
-                onActualizar={(cajita) => almacen.actualizarCajita(cajita)}
-                cuentas={cuentasParaElegir}
-                onAbonar={(datos) => almacen.abonarDeuda(datos)}
-              />
-            ) : (
-              <CajitasView
-                tipo={panelDinero}
-                cajitas={cajitas}
-                transacciones={transacciones}
-                movimientos={cajitaMovimientos}
-                onCrear={(datos) => almacen.crearCajita(datos)}
-                onFijarSaldo={(cajitaId, saldo) => almacen.fijarSaldo(cajitaId, saldo)}
-                onMovimiento={(cajitaId, kind, deltaCop, origen) =>
-                  almacen.registrarMovimiento({ cajitaId, kind, deltaCop, ...(origen ?? {}) })
-                }
-                onEliminar={(id) => almacen.borrarCajita(id)}
-                destinos={destinosDeTransferencia}
-                cuentasBancarias={cuentasParaElegir}
-                onTransferir={(d) => almacen.transferirEntreCuentas(d)}
-              />
-            )}
+            <ContenidoHojaDinero
+              panelDinero={panelDinero}
+              panelDineroCajitaId={panelDineroCajitaId}
+              setPanelDinero={setPanelDinero}
+              ir={ir}
+              almacen={almacen}
+              cajitas={cajitas}
+              cajitaMovimientos={cajitaMovimientos}
+              transacciones={transacciones}
+              cuentaFavoritaId={cuentaFavoritaId}
+              setCuentaFavorita={setCuentaFavorita}
+              destinosDeTransferencia={destinosDeTransferencia}
+              cuentasParaElegir={cuentasParaElegir}
+            />
           </HojaPanel>
         ) : null}
         </AnimatePresence>
@@ -1408,168 +840,30 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
               setPanelAjustes(null);
             }}
           >
-            {panelAjustes === 'forecast' ? (
-              <ForecastResumen forecast={contextoFinanciero.forecast} />
-            ) : panelAjustes === 'categorias' ? (
-              <CategoriasEditor
-                categorias={categorias}
-                transacciones={transacciones}
-                onCrear={(datos) => almacen.crearCategoria(datos)}
-                onActualizar={(c) => almacen.actualizarCategoria(c)}
-                onArchivar={(id) => almacen.archivarCategoria(id)}
-                onBorrar={(id) => almacen.borrarCategoria(id)}
-              />
-            ) : panelAjustes === 'topes' ? (
-              <PresupuestosView
-                presupuestos={almacen.datos.presupuestos}
-                transacciones={transacciones}
-                clave={month}
-                config={periodoAjustes.periodo}
-                hoy={today}
-                umbralAlertaPct={presupuestoAjustes.umbralAlertaPct}
-                onCambiarUmbralAlerta={presupuestoAjustes.setUmbralAlertaPct}
-                alertasActivas={presupuestoAjustes.alertasActivas}
-                onCambiarAlertasActivas={presupuestoAjustes.setAlertasActivas}
-                onFijar={(categoria, montoCop) =>
-                  almacen.fijarPresupuesto(categoria, montoCop)
-                }
-                onQuitar={(categoria) => almacen.quitarPresupuesto(categoria)}
-                onNuevaTransaccion={(categoria) =>
-                  setPending({ ...movimientoEnBlanco(), category: categoria })
-                }
-              />
-            ) : panelAjustes === 'periodo' ? (
-              <PanelPeriodo periodo={periodoAjustes.periodo} onCambiarPeriodo={periodoAjustes.setPeriodo} />
-            ) : panelAjustes === 'metas' ? (
-              <MetasView
-                metas={almacen.datos.metas}
-                cajitas={cajitas}
-                movimientos={cajitaMovimientos}
-                metasInteligentes={contextoFinanciero.metasInteligentes}
-                onCrear={(datos) => almacen.crearMeta(datos)}
-                onActualizar={(meta) => almacen.actualizarMeta(meta)}
-                onEliminar={(id) => almacen.borrarMeta(id)}
-              />
-            ) : panelAjustes === 'recurrentes' ? (
-              <RecurrentesView
-                recurrentes={almacen.datos.recurrentes}
-                transacciones={transacciones}
-                cuentas={cuentasParaElegir}
-                mes={mesCalendarioActivo}
-                hoy={today}
-                onCrear={(d) => almacen.crearRecurrente(d)}
-                onActualizar={(r) => almacen.actualizarRecurrente(r)}
-                onBorrar={(id) => almacen.borrarRecurrente(id)}
-                onConfirmar={(p) => almacen.confirmarRecurrente(p)}
-              />
-            ) : panelAjustes === 'compartido' ? (
-              <EspaciosCompartidosView
-                onCerrar={() => setPanelAjustes(null)}
-                userId={userId}
-                onAnotarEnLukApp={(montoCop, descripcion, categoria) => {
-                  const base = movimientoEnBlanco();
-                  setPending({
-                    ...base,
-                    kind: 'gasto',
-                    amount: montoCop,
-                    category: categoria,
-                    description: descripcion,
-                    dateOverride: undefined,
-                    cuentaId: null,
-                    raw: `${montoCop} de ${descripcion}`,
-                  });
-                }}
-              />
-            ) : panelAjustes === 'dividir-cuenta' ? (
-              <DivisionCuentasModal
-                onCerrar={() => setPanelAjustes(null)}
-                onAnotarMiParte={(montoCop, descripcion) => {
-                  setPanelAjustes(null);
-                  const base = movimientoEnBlanco();
-                  setPending({
-                    ...base,
-                    kind: 'gasto',
-                    amount: montoCop,
-                    category: 'comida',
-                    description: descripcion,
-                    dateOverride: undefined,
-                    cuentaId: null,
-                    raw: `${montoCop} de ${descripcion}`,
-                  });
-                }}
-              />
-            ) : panelAjustes === 'vaquitas' ? (
-              <VaquitasModal isOpen={true} onClose={() => setPanelAjustes(null)} userId={userId} />
-            ) : panelAjustes === 'extractos' ? (
-              <AnalistaView
-                cuentaInicialId={new URLSearchParams(window.location.search).get('cuenta')}
-                existentes={transacciones}
-                cuentas={cuentasParaElegir}
-                onImportar={(nuevos, revisiones) => almacen.importarTransacciones(nuevos, revisiones)}
-                onCompletar={(movimiento) => almacen.actualizarTransaccion(movimiento)}
-              />
-            ) : panelAjustes === 'revisiones' ? (
-              <BandejaRevision
-                transacciones={transacciones}
-                revisiones={almacen.datos.revisiones}
-                onGuardar={almacen.guardarRevision}
-                onAbrirMovimiento={(tx) => { setPanelAjustes(null); setDetalle(tx); }}
-              />
-            ) : panelAjustes === 'atajos' ? (
-              <PanelAtajos />
-            ) : panelAjustes === 'gmf' ? (
-              <PanelGmf
-                transacciones={transacciones}
-                movimientos={cajitaMovimientos}
-                mes={mesCalendarioActivo}
-                anioActual={Number(bogotaDate().slice(0, 4))}
-                cuentas={cuentasParaElegir}
-                uvt={gmf.uvt}
-                onCambiarUvt={gmf.setUvt}
-                cuentasGmf={gmf.cuentasGmf}
-                onCambiarCuentas={gmf.setCuentasGmf}
-                regimen={gmf.regimen}
-                onCambiarRegimen={gmf.setRegimen}
-                cuentaExentaId={gmf.cuentaExentaId}
-                onCambiarCuentaExenta={gmf.setCuentaExentaId}
-              />
-            ) : panelAjustes === 'nombres' ? (
-              <ContactosView
-                transacciones={transacciones}
-                contactos={almacen.datos.contactos}
-                onUnir={(a, b, nombre) => almacen.unirContactos(a, b, nombre)}
-                onSeparar={(a, b, nombre) => almacen.separarContactos(a, b, nombre)}
-                onRenombrar={(c) => almacen.actualizarContacto(c)}
-                onDeshacer={(id) => almacen.borrarContacto(id)}
-                onApodar={(clave, nombre, apodo, quitar) =>
-                  almacen.apodarParte(clave, nombre, apodo, quitar)
-                }
-              />
-            ) : panelAjustes === 'contraseña' ? (
-              <PasswordRecoveryView email={cuenta?.email} />
-            ) : panelAjustes === 'funciones-solicitadas' ? (
-              <FuncionesSolicitadasView />
-            ) : panelAjustes === 'cuenta' ? (
-              <CuentaView
-                userId={userId}
-                cuenta={cuenta}
-                syncError={almacen.error}
-                cambiosPendientes={almacen.cambiosPendientes}
-                onSincronizar={almacen.recargar}
-                onVerBeneficios={abrirBeneficiosPremium}
-              />
-            ) : (
-              <PanelRespaldo
-                datos={almacen.datos}
-                cajitasBalances={cajitasBalances}
-                hoy={today}
-                onRestaurar={almacen.restaurar}
-                onGenerarInforme={() => {
-                  setPanelAjustes(null);
-                  setMostrarReporte(true);
-                }}
-              />
-            )}
+            <ContenidoPanelAjustes
+              panelAjustes={panelAjustes}
+              setPanelAjustes={setPanelAjustes}
+              almacen={almacen}
+              transacciones={transacciones}
+              cajitas={cajitas}
+              cajitaMovimientos={cajitaMovimientos}
+              categorias={categorias}
+              cajitasBalances={cajitasBalances}
+              contextoFinanciero={contextoFinanciero}
+              cuentasParaElegir={cuentasParaElegir}
+              gmf={gmf}
+              periodoAjustes={periodoAjustes}
+              presupuestoAjustes={presupuestoAjustes}
+              month={month}
+              mesCalendarioActivo={mesCalendarioActivo}
+              today={today}
+              userId={userId}
+              cuenta={cuenta}
+              setPending={setPending}
+              setDetalle={setDetalle}
+              setMostrarReporte={setMostrarReporte}
+              abrirBeneficiosPremium={abrirBeneficiosPremium}
+            />
           </HojaPanel>
         ) : null}
         </AnimatePresence>
@@ -1600,23 +894,18 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
               setFiltro(FILTRO_VACIO);
             }}
           >
-            <div className="flex flex-col gap-5">
-              <BuscadorMovimientos
-                incluirFunciones
-                complementoConsulta={<ResultadosFunciones texto={filtro.texto} onAbrir={(destino) => { setCapa(null); setFiltro(FILTRO_VACIO); ir(`${BASE_LUKAPP}${destino}`); }} />}
-                filtro={filtro}
-                onCambiar={setFiltro}
-                resultados={visibles}
-                cuentas={cuentasParaElegir}
-              />
-              {visibles.length === 0 ? <p role="status" className="text-sm text-[var(--fin-ink-soft)]">No hay movimientos que coincidan con esta búsqueda.</p> : <TransactionList
-                transactions={visibles}
-                conSenal={conSenal}
-                onAbrir={setDetalle}
-                onRepetir={repetirMovimiento}
-                onEditar={setEditando}
-              />}
-            </div>
+            <ContenidoBuscar
+              filtro={filtro}
+              setFiltro={setFiltro}
+              setCapa={setCapa}
+              ir={ir}
+              visibles={visibles}
+              cuentasParaElegir={cuentasParaElegir}
+              conSenal={conSenal}
+              setDetalle={setDetalle}
+              setEditando={setEditando}
+              repetirMovimiento={repetirMovimiento}
+            />
           </HojaPanel>
         ) : null}
         </AnimatePresence>
@@ -1861,49 +1150,3 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
     </CatalogoProvider>
   );
 };
-
-const ContactosView = lazy(() => import('./components/ContactosView').then((modulo) => ({ default: modulo.ContactosView })));
-
-const BuscadorMovimientos = lazy(() => import('./components/BuscadorMovimientos').then((modulo) => ({ default: modulo.BuscadorMovimientos })));
-
-const PanelAtajos = lazy(() => import('./components/PanelAtajos').then((modulo) => ({ default: modulo.PanelAtajos })));
-
-const FuncionesSolicitadasView = lazy(() => import('./components/FuncionesSolicitadasView').then((modulo) => ({ default: modulo.FuncionesSolicitadasView })));
-
-const CuentaView = lazy(() => import('./components/CuentaView').then((modulo) => ({ default: modulo.CuentaView })));
-
-const PanelGmf = lazy(() => import('./components/PanelGmf').then((modulo) => ({ default: modulo.PanelGmf })));
-
-const PanelRespaldo = lazy(() => import('./components/PanelRespaldo').then((modulo) => ({ default: modulo.PanelRespaldo })));
-
-const PresupuestosView = lazy(() => import('./components/PresupuestosView').then((modulo) => ({ default: modulo.PresupuestosView })));
-
-const PanelPeriodo = lazy(() => import('./components/PanelPeriodo').then((modulo) => ({ default: modulo.PanelPeriodo })));
-
-const RecurrentesView = lazy(() => import('./components/RecurrentesView').then((modulo) => ({ default: modulo.RecurrentesView })));
-
-const DivisionCuentasModal = lazy(() => import('./components/DivisionCuentasModal').then((modulo) => ({ default: modulo.DivisionCuentasModal })));
-
-const EspaciosCompartidosView = lazy(() => import('./components/EspaciosCompartidosView').then((modulo) => ({ default: modulo.EspaciosCompartidosView })));
-
-const CategoriasEditor = lazy(() => import('./components/CategoriasEditor').then((modulo) => ({ default: modulo.CategoriasEditor })));
-
-const AnalisisMovimiento = lazy(() => import('./components/AnalisisMovimiento').then((modulo) => ({ default: modulo.AnalisisMovimiento })));
-
-const CajitasView = lazy(() => import('./components/CajitasView').then((modulo) => ({ default: modulo.CajitasView })));
-
-const DeudasView = lazy(() => import('./components/DeudasView').then((modulo) => ({ default: modulo.DeudasView })));
-
-const MetasView = lazy(() => import('./components/MetasView').then((modulo) => ({ default: modulo.MetasView })));
-
-const DetalleCajita = lazy(() => import('./components/DetalleCajita').then((modulo) => ({ default: modulo.DetalleCajita })));
-
-const AjustesView = lazy(() => import('./components/AjustesView').then((modulo) => ({ default: modulo.AjustesView })));
-
-const PasswordRecoveryView = lazy(() => import('./components/PasswordRecoveryView').then((modulo) => ({ default: modulo.PasswordRecoveryView })));
-
-const VaquitasModal = lazy(() => import('./components/VaquitasModal').then((modulo) => ({ default: modulo.VaquitasModal })));
-
-const CalendarioFinancieroView = lazy(() => import('./components/CalendarioFinancieroView').then((modulo) => ({ default: modulo.CalendarioFinancieroView })));
-
-const GuiaApp = lazy(() => import('./components/guia/GuiaApp').then((modulo) => ({ default: modulo.GuiaApp })));
