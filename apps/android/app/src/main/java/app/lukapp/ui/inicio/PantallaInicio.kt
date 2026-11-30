@@ -1,6 +1,7 @@
 package app.lukapp.ui.inicio
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -79,7 +80,7 @@ internal fun formatMontoCompacto(monto: Long): String {
  *
  * Lo que falta (ver docs/android/MIGRACION.md) se omite y no se simula:
  * próximos pagos, la decisión financiera y el carrusel de categorías (el desplegable solo trae Pulso Premium y «Para ti»),
- * novedades y el modal de racha. Buscar, ajustes y abrir un
+ * y novedades. Buscar, ajustes, la racha y abrir un
  * movimiento llegan como lambdas opcionales: si su destino no existe todavía,
  * el botón no se muestra.
  */
@@ -106,7 +107,7 @@ fun PantallaInicio(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             SelectorPeriodo(vista, alElegirPeriodo)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                BotonRacha(vista.racha.rachaActual, alVerRacha)
+                BotonRacha(vista.racha, alVerRacha)
                 BotonRedondo(
                     if (privacidad) "Mostrar saldos" else "Ocultar saldos",
                     fondo = if (privacidad) c.warnBg else c.soft,
@@ -266,36 +267,59 @@ private fun Desglose(etiqueta: String, valor: String) {
     )
 }
 
+/**
+ * La pastilla de racha de InicioView.tsx (v11.10.1): solo se ve «Activa» si hoy ya anotó; con días
+ * (propios, protegidos o regalados) pero sin anotar hoy pide «¡Anota hoy!», y late si la tarde va avanzada.
+ */
 @Composable
-private fun BotonRacha(dias: Int, alPulsar: (() -> Unit)?) {
+private fun BotonRacha(info: app.lukapp.dominio.InfoRacha, alPulsar: (() -> Unit)?) {
     val c = LukApp.colores
-    val activa = dias > 0
+    val dias = info.rachaActual
+    val encendida = app.lukapp.dominio.estadoRacha(info) == app.lukapp.dominio.EstadoRacha.ENCENDIDA
     val unidad = if (dias == 1) "día" else "días"
+    val peligra = app.lukapp.dominio.rachaEnRiesgo(dias, info.anotadoHoy, app.lukapp.dominio.bogotaHora())
+    // `animate-pulse` de Tailwind: la opacidad baja a la mitad y vuelve cada 2 s.
+    val latido = if (peligra) {
+        val bucle = androidx.compose.animation.core.rememberInfiniteTransition(label = "latido")
+        bucle.animateFloat(
+            1f, 0.5f,
+            androidx.compose.animation.core.infiniteRepeatable(tween(1000), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "opacidad",
+        ).value
+    } else 1f
     Row(
         Modifier
             .height(34.dp)
+            .graphicsLayer { alpha = latido }
             .clip(CircleShape)
-            .background(if (activa) c.warnBg else c.soft)
-            .border(1.dp, if (activa) c.warn.copy(alpha = 0.35f) else c.line, CircleShape)
-            .semantics { contentDescription = if (activa) "Racha activa: $dias $unidad" else "Sin racha activa. Ver tu racha" }
+            .background(if (encendida) c.warnBg else c.soft)
+            .border(1.dp, if (encendida) c.warn.copy(alpha = 0.35f) else c.line, CircleShape)
+            .semantics {
+                contentDescription = when {
+                    encendida -> "Racha activa: $dias $unidad"
+                    dias > 0 -> "Racha de $dias $unidad, aún sin anotar hoy"
+                    else -> "Sin racha activa. Ver tu racha"
+                }
+            }
             .then(if (alPulsar != null) Modifier.pulsable(escala = 0.95f, alPulsar = alPulsar) else Modifier)
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // IconoSimbolo "Flame" es el emoji 🔥; sin racha la web lo pone en gris al 70%.
+        // IconoSimbolo "Flame" es el emoji 🔥; si no está encendida la web lo pone en gris al 70%.
         Box(
             Modifier
-                .graphicsLayer { alpha = if (activa) 1f else 0.7f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                .then(if (activa) Modifier else Modifier.drawWithContent {
+                .graphicsLayer { alpha = if (encendida) 1f else 0.7f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .then(if (encendida) Modifier else Modifier.drawWithContent {
                     drawContent()
                     // `grayscale` de CSS: se le quita la saturación al emoji pintando gris en modo Saturation.
                     drawRect(Color.Gray, blendMode = androidx.compose.ui.graphics.BlendMode.Saturation)
                 }),
         ) { Emoji("🔥", 16) }
         val estilo = LukApp.tipo.de(12, 700, 1.4f).copy(fontFeatureSettings = CIFRAS_TABULARES)
-        Text("$dias $unidad", style = estilo, color = if (activa) c.warnInk else c.inkSoft)
-        if (activa) Text("Activa", style = estilo, color = c.warnInk)
+        val tinta = if (encendida) c.warnInk else c.inkSoft
+        Text("$dias $unidad", style = estilo, color = tinta)
+        if (dias > 0) Text(if (encendida) "Activa" else "¡Anota hoy!", style = estilo, color = tinta)
     }
 }
 

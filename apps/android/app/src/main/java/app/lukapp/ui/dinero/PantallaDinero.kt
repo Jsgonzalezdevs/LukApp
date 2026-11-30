@@ -30,7 +30,10 @@ import app.lukapp.dominio.Cajita
 import app.lukapp.dominio.ClaseCuenta
 import app.lukapp.dominio.TipoCajita
 import app.lukapp.dominio.bogotaDate
-import app.lukapp.dominio.calcularRacha
+import app.lukapp.dominio.EstadoRacha
+import app.lukapp.dominio.estadoRacha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.lukapp.dominio.claseDeCuenta
 import app.lukapp.dominio.componerCuentas
 import app.lukapp.dominio.entidadDeCuenta
@@ -81,6 +84,7 @@ fun PantallaDinero(
     vista: VistaInicio,
     alElegirPeriodo: (String) -> Unit,
     alAjustes: () -> Unit,
+    alVerRacha: (() -> Unit)? = null,
     alAbrirCuenta: ((Cajita) -> Unit)? = null,
     alAbrirPasivos: ((String) -> Unit)? = null,
     alCrear: ((String) -> Unit)? = null,
@@ -110,13 +114,20 @@ fun PantallaDinero(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             SelectorPeriodoNativo(vista, alElegirPeriodo)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val racha = calcularRacha(libro.transacciones, vista.hoy, vista.bonosRacha).rachaActual
+                // La misma racha que Inicio (`useRacha`, v11.10.3): con protectores y días regalados, y encendida solo si hoy ya anotó.
+                val racha = vista.racha.rachaActual
+                val estado = estadoRacha(vista.racha)
+                val encendida = estado == EstadoRacha.ENCENDIDA
                 Row(
-                    Modifier.heightIn(min = 40.dp).clip(CircleShape).background(c.soft).padding(horizontal = 10.dp),
+                    Modifier.heightIn(min = 40.dp).clip(CircleShape).background(if (encendida) c.warnBg else c.soft)
+                        .semantics { contentDescription = if (estado == EstadoRacha.PENDIENTE) "Ver tu racha: aún no anotas hoy" else "Ver tu racha" }
+                        .then(if (alVerRacha != null) Modifier.pulsable(escala = 0.95f, alPulsar = alVerRacha) else Modifier)
+                        .padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icono(Lucide.Flame, tamano = 16.dp, color = c.inkSoft)
-                    Text("$racha ${if (racha == 1) "día" else "días"}", style = LukApp.tipo.de(13, 700, 1.4f), color = c.inkSoft)
+                    if (encendida) Icono(Lucide.Flame, tamano = 16.dp, color = Color(0xFFF59E0B), relleno = Color(0xFFF59E0B))
+                    else Icono(Lucide.Flame, tamano = 16.dp, color = c.inkSoft.copy(alpha = 0.7f))
+                    Text("$racha ${if (racha == 1) "día" else "días"}", style = LukApp.tipo.de(13, 700, 1.4f), color = if (encendida) c.warnInk else c.inkSoft)
                 }
                 BotonRedondo("Ajustes", tamano = 40.dp, alPulsar = alAjustes) { Icono(Lucide.Settings2, tamano = 16.dp, color = c.inkSoft) }
             }

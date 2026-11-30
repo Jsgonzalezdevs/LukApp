@@ -25,6 +25,10 @@ data class InfoRacha(
     val hitosAlcanzados: List<HitoRacha>,
     val proximoHito: HitoRacha?,
     val diasParaProximoHito: Int?,
+    /** Los días con movimientos, para pintar el calendario de la racha. */
+    val diasAnotados: Set<String> = emptySet(),
+    /** Días salvados con un protector: cuentan para la racha, pero no son movimientos. */
+    val diasProtegidos: Set<String> = emptySet(),
 )
 
 /**
@@ -47,13 +51,22 @@ fun inicioDeRachaActual(fechasAnotadas: Collection<String>, hoy: String): String
  * Origen: `lib/racha.ts` (`calcularRacha`). Si hoy aún no anotó pero ayer sí, la racha
  * sigue viva: no se penaliza antes de medianoche. Los bonos se suman a la racha que
  * empezó en su `inicioRacha`, sin contar como "anotado hoy" ni en los días del mes.
+ * Los `diasProtegidos` (protectores 🛡️ del servidor) sostienen la racha igual que un
+ * día anotado, pero el resumen y el recordatorio siguen hablando solo de lo registrado.
  */
-fun calcularRacha(transacciones: List<Transaccion>, hoy: String, bonos: List<BonoRacha> = emptyList()): InfoRacha {
+fun calcularRacha(
+    transacciones: List<Transaccion>,
+    hoy: String,
+    bonos: List<BonoRacha> = emptyList(),
+    diasProtegidos: List<String> = emptyList(),
+): InfoRacha {
     fun bonoDe(inicio: String) = bonos.filter { it.inicioRacha == inicio }.sumOf { it.dias }
 
-    val fechasUnicas = transacciones.map { it.occurredOn }.filter { it.isNotEmpty() }.distinct().sortedDescending()
+    val reales = transacciones.map { it.occurredOn }.filter { it.isNotEmpty() }.toSet()
+    val protegidos = diasProtegidos.filter { it !in reales && it <= hoy }.toSet()
+    val fechasUnicas = (reales + protegidos).sortedDescending()
     val fechas = fechasUnicas.toHashSet()
-    val anotadoHoy = hoy in fechas
+    val anotadoHoy = hoy in reales
     val ayer = shiftDays(hoy, -1)
     var rachaActual = 0
     if (anotadoHoy || ayer in fechas) {
@@ -81,10 +94,29 @@ fun calcularRacha(transacciones: List<Transaccion>, hoy: String, bonos: List<Bon
         rachaActual = rachaActual,
         rachaMaxima = rachaMaxima,
         anotadoHoy = anotadoHoy,
-        diasAnotadosMes = fechasUnicas.count { it.startsWith(mesActual) },
-        ultimoDiaAnotado = fechasUnicas.firstOrNull(),
+        diasAnotadosMes = reales.count { it.startsWith(mesActual) },
+        ultimoDiaAnotado = reales.maxOrNull(),
         hitosAlcanzados = HITOS_RACHA.filter { mayor >= it.dias },
         proximoHito = proximo,
         diasParaProximoHito = proximo?.let { it.dias - rachaActual },
+        diasAnotados = reales,
+        diasProtegidos = protegidos,
     )
+}
+
+/**
+ * Origen: `lib/racha.ts` (`EstadoRacha`). Todas las pantallas lo sacan de aquí para que
+ * nunca una diga «activa» mientras otra pide anotar.
+ * - ENCENDIDA: hay días y hoy ya anotó.
+ * - PENDIENTE: hay días (propios, protegidos o regalados) pero hoy aún no anota.
+ * - APAGADA: no hay racha.
+ */
+enum class EstadoRacha { ENCENDIDA, PENDIENTE, APAGADA }
+
+fun estadoRacha(info: InfoRacha): EstadoRacha = estadoRacha(info.rachaActual, info.anotadoHoy)
+
+fun estadoRacha(rachaActual: Int, anotadoHoy: Boolean): EstadoRacha = when {
+    rachaActual <= 0 -> EstadoRacha.APAGADA
+    anotadoHoy -> EstadoRacha.ENCENDIDA
+    else -> EstadoRacha.PENDIENTE
 }

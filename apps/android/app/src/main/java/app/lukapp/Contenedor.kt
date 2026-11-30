@@ -8,6 +8,7 @@ import app.lukapp.datos.ClienteEspacios
 import app.lukapp.datos.ClienteCorreo
 import app.lukapp.datos.ClienteExtractos
 import app.lukapp.datos.ClienteCuenta
+import app.lukapp.datos.ClienteRacha
 import app.lukapp.datos.ClienteFunciones
 import app.lukapp.datos.Transcripcion
 import app.lukapp.datos.RepositorioFinanzas
@@ -65,4 +66,5 @@ class Contenedor(contexto: Context) {
     val extractos = ClienteExtractos(supabase, http)
     val correo = ClienteCorreo(supabase, http)
     val cuenta = ClienteCuenta(supabase, http)
+    val racha = ClienteRacha(supabase)
 }

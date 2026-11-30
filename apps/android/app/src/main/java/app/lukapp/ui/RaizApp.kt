@@ -101,8 +101,8 @@ fun ShellLukApp(
     LaunchedEffect(ajustesRecordatorio?.recordatorioActivo, ajustesRecordatorio?.recordatorioHora) {
         ajustesRecordatorio?.let { app.lukapp.nativo.RecordatorioRacha.aplicar(contextoApp, it.recordatorioActivo, it.recordatorioHora) }
     }
-    LaunchedEffect(vista?.racha?.anotadoHoy, vista?.hoy) {
-        vista?.let { app.lukapp.nativo.RecordatorioRacha.marcarAnotadoHoy(contextoApp, it.racha.anotadoHoy, it.hoy) }
+    LaunchedEffect(vista?.racha?.anotadoHoy, vista?.hoy, vista?.racha?.rachaActual) {
+        vista?.let { app.lukapp.nativo.RecordatorioRacha.marcarAnotadoHoy(contextoApp, it.racha.anotadoHoy, it.hoy, it.racha.rachaActual) }
     }
     androidx.compose.runtime.CompositionLocalProvider(app.lukapp.ui.guia.LocalAnclasGuia provides anclasGuia) {
     Box(Modifier.fillMaxSize().background(c.bg)) {
@@ -141,6 +141,7 @@ fun ShellLukApp(
                                     alAbrirMovimiento = anotar::abrirDetalle,
                                     insights = insights,
                                     alBuscar = { modelo.buscarAbierto.value = true },
+                                    alVerRacha = { modelo.rachaAbierta.value = true },
                                     alVerPagos = { modelo.calendarioAbierto.value = true },
                                     // Como `promptInicial`: pasa al Asesor y la pregunta sale sola.
                                     alConsultarAsesor = { pregunta -> modelo.seccion.value = Seccion.ASESOR; asesor.enviar(pregunta, actual) },
@@ -149,6 +150,7 @@ fun ShellLukApp(
                                     vista = actual,
                                     alElegirPeriodo = modelo::elegirPeriodo,
                                     alAjustes = { modelo.seccion.value = Seccion.AJUSTES },
+                                    alVerRacha = { modelo.rachaAbierta.value = true },
                                     alAbrirCuenta = { modelo.cuentaAbierta.value = it.id },
                                     alAbrirPasivos = { modelo.panelPasivos.value = it },
                                     alCrear = { modelo.nuevaCajitaTipo.value = it },
@@ -356,6 +358,8 @@ fun ShellLukApp(
                     )
                 }
             }
+            // La racha: su hoja y la celebración de hitos, que espera a que no haya otra cosa encima (ni el regalo).
+            app.lukapp.ui.racha.CapaRacha(modelo, actual, libre = bienvenidaHecha && !hayPanel && guia == app.lukapp.dominio.GuiaPendiente.NINGUNA && regalo == null)
             // Beneficios de Premium: encima de la celebración y de Cuenta, que son desde donde se abre.
             val beneficiosAbiertos by cuenta.beneficiosAbiertos.collectAsState()
             if (beneficiosAbiertos) app.lukapp.ui.mas.PantallaBeneficiosPremium(

@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOn
@@ -62,6 +64,8 @@ data class VistaInicio(
 class ModeloApp(
     private val finanzas: RepositorioFinanzas,
     private val preferencias: PreferenciasCuenta,
+    /** Protectores, premios y ranking de la racha, que viven en el servidor. */
+    val racha: app.lukapp.datos.ClienteRacha,
 ) : ViewModel() {
 
     val seccion = MutableStateFlow(Seccion.INICIO)
@@ -70,7 +74,10 @@ class ModeloApp(
     val estadoSincronizacion: StateFlow<EstadoSincronizacion> = finanzas.estado
     val errorSincronizacion: StateFlow<String?> = finanzas.error
 
-    val vista: StateFlow<VistaInicio?> = combine(finanzas.libro, preferencias.ajustes, periodoElegido, finanzas.bonosRacha) { libro, ajustes, elegido, bonos ->
+    val vista: StateFlow<VistaInicio?> = combine(
+        finanzas.libro, preferencias.ajustes, periodoElegido, finanzas.bonosRacha,
+        racha.estado.map { it.diasProtegidos }.distinctUntilChanged(),
+    ) { libro, ajustes, elegido, bonos, protegidos ->
         val hoy = bogotaDate()
         val maxClave = claveDePeriodo(hoy, ajustes.periodo)
         val clave = elegido ?: maxClave
@@ -86,7 +93,8 @@ class ModeloApp(
             contexto = construirContextoFinanciero(libro, hoy, ajustes.periodo),
             preparacion = preparacionInicio(libro),
             // Con todo el historial, igual que la web: con solo el período, la racha se cortaba el día 1.
-            racha = calcularRacha(libro.transacciones, hoy, bonos),
+            // Es la única racha de la app (`useRacha`): Inicio, Dinero y el recordatorio leen esta.
+            racha = calcularRacha(libro.transacciones, hoy, bonos, protegidos),
             bonosRacha = bonos,
             catalogo = hacerCatalogo(libro.categorias),
             ajustes = ajustes,
@@ -97,8 +105,24 @@ class ModeloApp(
     var usuarioId: String? = null
         private set
 
+    private val usuarioAbierto = MutableStateFlow<String?>(null)
+
+    init {
+        // La clave cambia al abrir otra cuenta, al pasar el día o al anotar el primero del día: ahí el servidor
+        // puede aplicar un protector o liberar un premio (`useRacha` de la web).
+        viewModelScope.launch {
+            combine(usuarioAbierto.filterNotNull(), vista.filterNotNull()) { u, v -> "$u:${v.hoy}:${v.racha.anotadoHoy}" }
+                .distinctUntilChanged()
+                .collect { racha.sincronizar(it) }
+        }
+    }
+
+    /** La hoja de la racha (RachaModal), que se abre desde Inicio, Dinero y la celebración de un hito. */
+    val rachaAbierta = MutableStateFlow(false)
+
     fun abrir(usuario: String) {
         usuarioId = usuario
+        usuarioAbierto.value = usuario
         preferencias.recargar()
         viewModelScope.launch { finanzas.abrir(usuario) }
     }
@@ -258,7 +282,7 @@ class ModeloApp(
         listOf(
             calendarioAbierto, pagosFijosAbierto, buscarAbierto, proyeccionAbierta, periodoAbierto, categoriasAbierto, revisionesAbierto,
             nombresAbierto, respaldoAbierto, funcionesAbierto, cuentaAbiertaPanel, metasAbierto, gmfAbierto, divisionAbierta, vaquitasAbierto, espaciosAbierto, extractosAbierto, reporteAbierto,
-            resumenMes.map { it != null }, nuevaCajitaTipo.map { it != null }, cuentaAbierta.map { it != null }, panelPasivos.map { it != null },
+            rachaAbierta, resumenMes.map { it != null }, nuevaCajitaTipo.map { it != null }, cuentaAbierta.map { it != null }, panelPasivos.map { it != null },
         ),
     ) { estados -> estados.any { it } }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
 }
