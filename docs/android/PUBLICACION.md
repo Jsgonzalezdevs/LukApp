@@ -1,8 +1,6 @@
 # Publicación de la app Android nativa
 
-Estado al **v11.8.1** (`versionCode` **1108001**). La rama `android-nativo` ya está en el remoto
-(`origin/android-nativo`) y se ha unido a `main` varias veces (por ejemplo el PR #44); la app nativa sigue **sin
-publicarse en Play**. Este documento no publica nada: dice en qué punto está, qué falta y qué decisiones son del dueño.
+Estado al **v11.18.0** (`versionCode` **1118000**). La rama `android-nativo` ya está en el remoto y se une a `main`; la app nativa sigue **sin publicarse en Play** (la cuenta de Play ya está aprobada). Este documento no publica nada: dice en qué punto está, qué falta y qué decisiones son del dueño.
 
 > Las secciones 2 a 4 se escribieron en v10.56.0 y siguen vigentes: desde entonces no se ha hecho ninguna de las pruebas
 > de la sección 3 ni se ha resuelto ningún bloqueo de la sección 4 (`apps/android/lukapp.properties` todavía no existe).
@@ -10,7 +8,7 @@ publicarse en Play**. Este documento no publica nada: dice en qué punto está, 
 ## 1. La decisión grande: reemplazar o no la app de Play
 
 La app de Play hoy es el WebView de `apps/mobile`, que muestra la web completa. La nativa se publicaría con el mismo
-`applicationId` (`lukApp.App`) y un `versionCode` mayor (`1108001` contra `1014000`), o sea **como actualización que la
+`applicationId` (`lukApp.App`) y un `versionCode` mayor (`1118000` contra `1014000`), o sea **como actualización que la
 reemplaza**.
 
 **Paridad con la web:** los paneles de v10.56.0 están todos. Lo que la web tiene y la nativa **no**:
@@ -19,9 +17,10 @@ reemplaza**.
 |---|---|
 | Compra de Premium dentro de la app | Pago por Wompi en la web (la nativa lo dice y no vende; ver 4.4) |
 | Registro automático (Apple Pay) | Solo iOS: no aplica a Android |
-| Ranking de racha, ligas, protectores, premios por hitos y aviso push (v11.7.0) | `RankingRacha.tsx`, `RachaModal.tsx`, `CelebracionHito.tsx` y `/api/racha/avisos` |
-| Renovación de la página de beneficios: tarjeta de socio y medidor de uso del mes (v11.8.0) | `BeneficiosPremium.tsx`; la nativa tiene la versión de v11.5.0 |
-| Arreglos de la pantalla del mes: barras por día y promedio mensual (v11.8.1) | `DetalleMes.tsx` y `TendenciasView.tsx`; falta revisar si la nativa tiene el mismo problema |
+| Push de racha desde el servidor | `/api/racha/avisos`; en Android el recordatorio es local y suena con la app cerrada |
+| Lente que dobla el fondo en los bordes de la barra | Solo Chromium; Android tiene desenfoque y saturación (12+) |
+
+En v11.18.0 llegaron la racha completa (ranking, ligas, protectores, premios con botón, celebración), el Asesor visual (tarjetas, sugerencias, Luki habla primero, propuestas con botón), la barra de vidrio con nombres, cambiar nombre y la página de beneficios renovada. **Nada de eso se ha visto en un teléfono todavía.**
 
 Pero paridad de pantallas **no es lo mismo que probado**: la versión de lanzamiento nunca se ha usado con sesión (3.1) y
 varias escrituras nunca se ejercitaron (3.4). **Recomendación: pista de pruebas internas primero** y reemplazar la app de
@@ -116,7 +115,7 @@ Para la pista de pruebas internas hay una guía propia, con las notas de la vers
 4. Instalar la versión de lanzamiento **firmada** y hacer la prueba de humo de la sección 3.1.
 5. Revisar los commits que se van a enviar (`git log origin/android-nativo..HEAD`) y que todos lleven `vX.Y.Z`.
 6. **Solo con visto bueno del dueño:** `git push origin android-nativo` y `git push origin --tags`.
-7. Subir el AAB a la pista elegida; `versionCode` actual `1108001` (sale de `src/version.ts`: mayor·100000 + menor·1000 + parche).
+7. Subir el AAB a la pista elegida; `versionCode` actual `1118000` (sale de `src/version.ts`: mayor·100000 + menor·1000 + parche).
 
 ## 6. Deuda técnica conocida
 

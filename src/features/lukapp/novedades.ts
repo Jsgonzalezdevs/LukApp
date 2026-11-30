@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '11.18.0', fecha: '2026-11-30', texto: 'La app de Android se pone al día con la web: llega el ranking de racha con ligas, protectores 🛡️ y premios que reclamas con un botón; Luki te responde con tarjetas y gráficas, te cuenta primero lo que notó y te deja topes y metas listos; la barra de abajo es de vidrio y dice el nombre de cada sección; ya puedes cambiar tu nombre en Más → Cuenta, y la página de beneficios Premium se renovó. 📱' },
   { version: '11.17.4', fecha: '2026-11-28', texto: 'Terminamos de ordenar LukApp por dentro: la pantalla principal quedó repartida en piezas más pequeñas y fáciles de cuidar. Por fuera todo sigue igual. 🧰' },
   { version: '11.17.3', fecha: '2026-11-27', texto: 'Seguimos ordenando LukApp por dentro, esta vez el panel de administración. Por fuera todo se ve y funciona igual. 🧰' },
   { version: '11.17.2', fecha: '2026-11-27', texto: 'Ordenamos LukApp por dentro para que los próximos arreglos lleguen más rápido y con menos riesgo de romper algo. Por fuera todo sigue igual. 🧰' },

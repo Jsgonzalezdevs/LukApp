@@ -548,3 +548,15 @@ Probado en el emulador contra el servidor real (cuenta demo): la tarjeta sale y 
 - **Recordatorio local**: el aviso nombra la misma racha («🔥 ¡No pierdas tu racha de N días!»). Si la última racha guardada es de antes de ayer, o de un ayer sin anotar, usa el texto general en vez de prometer una racha que quizá se perdió. El push de la web (v11.10.4, `POST /api/racha/avisos`) no aplica: en Android el aviso es local.
 
 **No probado en emulador ni contra el servidor**: compila y pasa 47 pruebas de racha (16 de `RachaTest`, 31 de `RankingRachaTest`), pero no se vio la hoja, el ranking, el reclamo de un premio ni la celebración en pantalla.
+
+### v11.18.0 — El Asesor de la web (v11.13–v11.17.1)
+
+El servidor arma los bloques (`resolverBloquesAsesor`, `hallazgoAsesor`): Android manda los mismos campos que la web (`hallazgosVistos`, historial con `role`/`text`) y dibuja lo que vuelve. `dominio/BloquesAsesor.kt` valida bloques, seguimientos, hallazgos y propuestas, y guarda/relee el formato `luki-bloques-v1`. `ui/asesor/RespuestaAsesor.kt`: tarjetas de cifras, barras por categoría, tendencia, alertas, botón de sección, hallazgo, panel compacto «Esto noté en tus finanzas» (resumen proactivo, `GET /api/asesor/resumen-proactivo`), propuestas de tope o meta con botón, «Sigue explorando» y texto que se va escribiendo. 25 pruebas en `BloquesAsesorTest`.
+
+### v11.18.0 — Barra, cambiar nombre y beneficios (v11.8.0, v11.11–v11.12, v11.14)
+
+- **Barra** (`ui/shell/BarraNavegacion.kt`): nombre de cada sección, pastilla que envuelve icono y nombre, vidrio con desenfoque y saturación en Android 12+ y cápsula casi opaca en 8–11. Sin refracción en los bordes (el lente de Chromium). `Medidas.navAlto` = 66dp.
+- **Cambiar nombre** (`dominio/Apodo.kt`, `POST /api/mi-cuenta/apodo`) en Más → Cuenta, con las reglas de `apodo.ts`.
+- **Beneficios Premium** renovada: tarjeta de socio, «Tu mes en Premium» con medidores de cupo (`consumo` de `/api/mi-plan`). Sigue sin vender Premium.
+
+**No probado en emulador ni contra el servidor** (ninguna de las tres partes de v11.18.0): 643 pruebas JUnit pasan con todo unido.
