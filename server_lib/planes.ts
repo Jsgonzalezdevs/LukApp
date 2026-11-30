@@ -29,7 +29,8 @@ export interface EstadoPlanServidor {
   beneficios: BeneficioPlan[];
   beneficiosPremium: BeneficioPlan[];
   consumo: { dictados: number; asesorIa: number; extractos: number };
-  suscripcion: { id: number; ciclo: 'mensual' | 'anual' | 'cortesia'; venceEn: string; cancelarAlVencer: boolean } | null;
+  // `origen` dice quién cobra (google_play, wompi o manual): Android solo ofrece administrar en Play lo que cobró Play.
+  suscripcion: { id: number; ciclo: 'mensual' | 'anual' | 'cortesia'; venceEn: string; cancelarAlVencer: boolean; origen: string | null } | null;
 }
 
 export type CicloDePago = 'mensual' | 'anual';
@@ -212,7 +213,7 @@ export const estadoPlanDe = async (cliente: ClienteAdmin, userId: string): Promi
   ] = await Promise.all([
     cliente
       .from('suscripciones')
-      .select('id,ciclo,vence_en,cancelar_al_vencer,plan_codigo')
+      .select('id,ciclo,vence_en,cancelar_al_vencer,plan_codigo,origen,pasarela')
       .eq('user_id', userId)
       .eq('estado', 'activa')
       .lte('inicia_en', ahora)
@@ -279,6 +280,7 @@ export const estadoPlanDe = async (cliente: ClienteAdmin, userId: string): Promi
         ciclo: suscripcion.ciclo,
         venceEn: suscripcion.vence_en,
         cancelarAlVencer: Boolean(suscripcion.cancelar_al_vencer),
+        origen: suscripcion.pasarela ?? suscripcion.origen ?? null,
       }
       : null,
   };
