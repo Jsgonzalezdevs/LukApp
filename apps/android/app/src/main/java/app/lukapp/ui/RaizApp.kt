@@ -181,7 +181,7 @@ fun ShellLukApp(
                                     desbloqueoActivo = desbloqueoActivo, biometriaDisponible = biometriaDisponible, alCambiarDesbloqueo = alCambiarDesbloqueo,
                                     correo = correo, alCerrarSesion = alCerrarSesion,
                                 )
-                                Seccion.ASESOR -> app.lukapp.ui.asesor.PantallaAsesor(asesor, actual, modelo::fijarPresupuesto, modelo::crearMeta, { tx -> modelo.seccion.value = Seccion.INICIO; anotar.abrirMovimiento(tx) }, Modifier.weight(1f))
+                                Seccion.ASESOR -> app.lukapp.ui.asesor.PantallaAsesor(asesor, actual, modelo::fijarPresupuesto, modelo::crearMeta, { tx -> modelo.seccion.value = Seccion.INICIO; anotar.abrirMovimiento(tx) }, Modifier.weight(1f), alIrASeccion = { destino -> modelo.seccion.value = when (destino) { app.lukapp.dominio.SeccionAccionAsesor.INICIO -> Seccion.INICIO; app.lukapp.dominio.SeccionAccionAsesor.DINERO -> Seccion.DINERO; app.lukapp.dominio.SeccionAccionAsesor.MES -> Seccion.MES } })
                                 else -> PantallaSinMigrar(s)
                             }
                             Box(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))

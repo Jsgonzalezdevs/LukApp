@@ -100,7 +100,7 @@ fun TarjetaPropuesta(m: MensajeAsesor, vista: VistaInicio, catalogo: Catalogo, a
             }
         }
         m.propuestaError?.let { Text(it, style = LukApp.tipo.xs, color = c.salio) }
-        if (m.propuestaConfirmada) Text("✅ Guardado. Puedes verlo en Dinero.", style = LukApp.tipo.de(13, 600, 1.4f), color = c.entro)
+        if (m.propuestaConfirmada) Text(app.lukapp.dominio.textoPropuestaGuardada(p), style = LukApp.tipo.de(13, 600, 1.4f), color = c.entro)
         else Box(
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(Medidas.formaControl).background(c.accent.copy(alpha = if (m.propuestaGuardando) 0.5f else 1f)).pulsable(habilitado = !m.propuestaGuardando, alPulsar = alConfirmar),
             contentAlignment = Alignment.Center,

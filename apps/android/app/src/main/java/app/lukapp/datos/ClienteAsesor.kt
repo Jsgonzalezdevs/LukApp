@@ -29,14 +29,21 @@ data class TurnoChat(val id: String, val rol: String, val texto: String)
 
 /**
  * Los mismos contratos que AsesorView.tsx: `GET /api/asesor-ia/disponibilidad` y
- * `POST /api/asesor-ia` con `{prompt, history(5), memoriaUsuario, idConsulta}`, 60 s.
+ * `POST /api/asesor-ia` con `{prompt, history(5), memoriaUsuario, idConsulta, hallazgosVistos}`, 60 s.
  * Con sesión, el servidor relee el perfil financiero por su cuenta, así que no se
  * manda `finanzasContext`. Los textos de error son los de la web.
  */
 class ClienteAsesor(private val supabase: SupabaseClient, private val http: HttpClient) {
 
     sealed interface Respuesta {
-        data class Texto(val texto: String, val proveedor: String?) : Respuesta
+        /** Con lo visual que el servidor ya llenó desde el expediente: la app no inventa ni calcula cifras aquí. */
+        data class Texto(
+            val texto: String, val proveedor: String?,
+            val bloques: List<app.lukapp.dominio.BloqueAsesor> = emptyList(),
+            val seguimientos: List<String> = emptyList(),
+            val hallazgo: app.lukapp.dominio.HallazgoAsesor? = null,
+            val propuesta: app.lukapp.dominio.PropuestaSugeridaAsesor? = null,
+        ) : Respuesta
         data class Error(val mensaje: String) : Respuesta
     }
 
@@ -112,16 +119,31 @@ class ClienteAsesor(private val supabase: SupabaseClient, private val http: Http
         if (r.status.value in 200..299 && (o?.get("success") as? JsonPrimitive)?.booleanOrNull == true && !lista.isNullOrEmpty()) lista else null
     } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
 
-    suspend fun consultar(prompt: String, historial: List<TurnoChat>, idConsulta: String, memoria: List<String> = emptyList()): Respuesta {
+    /**
+     * `GET /api/asesor/resumen-proactivo` (v11.16.0): lo que Luki notó, para decirlo al abrir. Sale del expediente con
+     * reglas fijas, sin IA ni cupo. Sin sesión o con cualquier fallo, lista vacía: la pantalla queda como siempre.
+     */
+    suspend fun resumenProactivo(): List<app.lukapp.dominio.HallazgoAsesor> = try {
+        val token = supabase.auth.currentAccessTokenOrNull()
+        if (token == null) emptyList() else {
+            val r = http.get("${BuildConfig.API_URL}/api/asesor/resumen-proactivo") { header("Authorization", "Bearer $token") }
+            if (r.status.value in 200..299) app.lukapp.dominio.validarHallazgos(objeto(r.bodyAsText())?.get("hallazgos")) else emptyList()
+        }
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+
+    suspend fun consultar(prompt: String, historial: List<TurnoChat>, idConsulta: String, memoria: List<String> = emptyList(), hallazgosVistos: List<String> = emptyList()): Respuesta {
         val token = supabase.auth.currentAccessTokenOrNull()
         return try {
             val cuerpo = buildJsonObject {
                 put("prompt", prompt)
                 put("history", buildJsonArray {
-                    historial.takeLast(5).forEach { add(buildJsonObject { put("id", it.id); put("role", it.rol); put("text", it.texto) }) }
+                    // Solo el texto: los bloques ya resueltos no le aportan al modelo.
+                    historial.takeLast(5).forEach { add(buildJsonObject { put("role", it.rol); put("text", it.texto) }) }
                 })
                 put("memoriaUsuario", buildJsonArray { memoria.forEach { add(JsonPrimitive(it)) } })
                 put("idConsulta", idConsulta)
+                // Así Luki no repite en la misma conversación algo que ya señaló.
+                put("hallazgosVistos", buildJsonArray { hallazgosVistos.forEach { add(JsonPrimitive(it)) } })
             }
             val r = http.post("${BuildConfig.API_URL}/api/asesor-ia") {
                 contentType(ContentType.Application.Json)
@@ -135,7 +157,13 @@ class ClienteAsesor(private val supabase: SupabaseClient, private val http: Http
                 val offline = (datos?.get("offline") as? JsonPrimitive)?.booleanOrNull == true
                 val texto = (datos?.get("text") as? JsonPrimitive)?.contentOrNull?.let(::limpiarTextoChat)
                 if (offline || texto.isNullOrEmpty()) Respuesta.Error("No encontramos ningún proveedor de IA disponible.")
-                else Respuesta.Texto(texto, (datos?.get("provider") as? JsonPrimitive)?.contentOrNull)
+                else Respuesta.Texto(
+                    texto, (datos?.get("provider") as? JsonPrimitive)?.contentOrNull,
+                    app.lukapp.dominio.validarBloques(datos?.get("bloques")),
+                    app.lukapp.dominio.validarSeguimientos(datos?.get("seguimientos")),
+                    app.lukapp.dominio.validarHallazgo(datos?.get("hallazgo")),
+                    app.lukapp.dominio.validarPropuestaSugerida(datos?.get("propuesta")),
+                )
             } else {
                 val api = (datos?.get("error") as? JsonPrimitive)?.contentOrNull
                 Respuesta.Error(
