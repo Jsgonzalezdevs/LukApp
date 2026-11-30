@@ -569,3 +569,7 @@ Prueba de humo de la versión de lanzamiento (R8, firmada con la llave de subida
 - **Barra**: la capa grabada es transparente donde no hay contenido y dejaba ver la pantalla real nítida a través del tinte (se notaba en Más). Se pinta `c.bg` debajo del desenfoque.
 - **Cuenta → Tu plan**: sin red salía el texto crudo de la excepción. `mensajeErrorPlan` lo traduce («Sin conexión…»).
 - Visto y **no** cambiado: «Cerrar sesión» no pide confirmación; la pantalla de acceso dice «Integración con iOS» en Android. Exportar a Excel/CSV dejó tres archivos vacíos justo después de un corte de red del emulador (el selector no devolvió el resultado); después funcionó cinco veces seguidas: confirmar en un teléfono real.
+
+### v11.18.2 — Confirmar antes de cerrar sesión
+
+En Android, salir borra la copia local y la cola de cambios (`olvidarLocal`): un toque sin querer en Más o en Cuenta podía perder lo que no se había subido. Ahora «Cerrar sesión» abre un diálogo (`textoConfirmarSalida`), que avisa cuántos cambios se perderían. Eliminar la cuenta sigue saliendo sin este diálogo (ya tiene su propia confirmación). La pantalla de acceso dice «Hecha para Android» en vez de «Integración con iOS». La web sigue igual en los dos puntos.

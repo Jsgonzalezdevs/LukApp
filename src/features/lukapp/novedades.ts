@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '11.18.2', fecha: '2026-11-30', texto: 'En la app de Android, «Cerrar sesión» ahora te pregunta antes de salir, y si tienes cambios que aún no se subieron te avisa para que no los pierdas. 🔐' },
   { version: '11.18.1', fecha: '2026-11-30', texto: 'Arreglos en la app de Android: Luki ya te cuenta lo que notó apenas entras a tu cuenta, la barra de abajo siempre desenfoca lo que pasa por detrás y, si no tienes internet, «Tu plan» te lo dice claro en vez de mostrar un error en inglés. 🔧' },
   { version: '11.18.0', fecha: '2026-11-30', texto: 'La app de Android se pone al día con la web: llega el ranking de racha con ligas, protectores 🛡️ y premios que reclamas con un botón; Luki te responde con tarjetas y gráficas, te cuenta primero lo que notó y te deja topes y metas listos; la barra de abajo es de vidrio y dice el nombre de cada sección; ya puedes cambiar tu nombre en Más → Cuenta, y la página de beneficios Premium se renovó. 📱' },
   { version: '11.17.4', fecha: '2026-11-28', texto: 'Terminamos de ordenar LukApp por dentro: la pantalla principal quedó repartida en piezas más pequeñas y fáciles de cuidar. Por fuera todo sigue igual. 🧰' },

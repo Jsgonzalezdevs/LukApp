@@ -96,6 +96,9 @@ fun ShellLukApp(
     val margenSuperior = (altoPantalla * 0.03f).coerceIn(20f, 28f).dp
 
     val anclasGuia = remember { app.lukapp.ui.guia.AnclasGuia() }
+    // Salir borra la copia local y la cola: un toque sin querer podía perder lo que aún no subió.
+    var confirmarSalida by remember { mutableStateOf(false) }
+    val pedirSalida = { confirmarSalida = true }
     // El aviso de racha vive en una alarma del sistema: aquí se mantiene al día con lo que dice la cuenta y con si hoy ya se anotó.
     val contextoApp = androidx.compose.ui.platform.LocalContext.current
     val ajustesRecordatorio = vista?.ajustes
@@ -184,7 +187,7 @@ fun ShellLukApp(
                                     alRecordatorio = modelo::recordatorioActivo, alHoraRecordatorio = modelo::recordatorioHora,
                                     tema = tema, alCambiarTema = alCambiarTema,
                                     desbloqueoActivo = desbloqueoActivo, biometriaDisponible = biometriaDisponible, alCambiarDesbloqueo = alCambiarDesbloqueo,
-                                    correo = correo, alCerrarSesion = alCerrarSesion,
+                                    correo = correo, alCerrarSesion = pedirSalida,
                                 )
                                 Seccion.ASESOR -> app.lukapp.ui.asesor.PantallaAsesor(asesor, actual, modelo::fijarPresupuesto, modelo::crearMeta, { tx -> modelo.seccion.value = Seccion.INICIO; anotar.abrirMovimiento(tx) }, Modifier.weight(1f), alIrASeccion = { destino -> modelo.seccion.value = when (destino) { app.lukapp.dominio.SeccionAccionAsesor.INICIO -> Seccion.INICIO; app.lukapp.dominio.SeccionAccionAsesor.DINERO -> Seccion.DINERO; app.lukapp.dominio.SeccionAccionAsesor.MES -> Seccion.MES } })
                                 else -> PantallaSinMigrar(s)
@@ -248,7 +251,18 @@ fun ShellLukApp(
             if (cuentaPanel) app.lukapp.ui.mas.PantallaCuenta(
                 cuenta, estado, modelo.errorSincronizacion.collectAsState().value, modelo.cambiosPendientes,
                 alSincronizar = modelo::sincronizarYEsperar, alCerrarSesion = alCerrarSesion, alCerrar = { modelo.cuentaAbiertaPanel.value = false },
+                alPedirCerrarSesion = pedirSalida,
             )
+            if (confirmarSalida) {
+                val pendientes = modelo.cambiosPendientes
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { confirmarSalida = false },
+                    title = { Text("¿Cerrar sesión?") },
+                    text = { Text(textoConfirmarSalida(pendientes), style = LukApp.tipo.secundario) },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmarSalida = false; alCerrarSesion() }) { Text("Cerrar sesión", color = LukApp.colores.salio) } },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmarSalida = false }) { Text("Cancelar") } },
+                )
+            }
             // Un libro con movimientos nunca vuelve a pasar por la bienvenida, aunque la bandera no haya llegado de la cuenta.
             if (!actual.ajustes.onboardingTerminado && actual.libro.transacciones.isEmpty() && estado != app.lukapp.datos.EstadoSincronizacion.CARGANDO) {
                 app.lukapp.ui.inicio.PantallaBienvenida(modelo::terminarBienvenida)
@@ -597,4 +611,11 @@ private fun androidx.compose.foundation.layout.BoxScope.CapaAnotar(
             text = { Text(a, style = LukApp.tipo.secundario) },
         )
     }
+}
+
+/** Con cambios sin subir, salir los pierde: se dice claro para que la persona espere a sincronizar. */
+internal fun textoConfirmarSalida(pendientes: Int): String = when {
+    pendientes == 1 -> "Tienes 1 cambio que aún no se ha subido a tu cuenta. Si sales ahora, se pierde. Conéctate a internet y espera a que se sincronice."
+    pendientes > 1 -> "Tienes $pendientes cambios que aún no se han subido a tu cuenta. Si sales ahora, se pierden. Conéctate a internet y espera a que se sincronicen."
+    else -> "Tus datos quedan guardados en tu cuenta. Para volver, entra con tu correo o con Google."
 }

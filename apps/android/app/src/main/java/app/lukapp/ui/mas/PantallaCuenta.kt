@@ -82,6 +82,7 @@ import kotlinx.coroutines.launch
 fun PantallaCuenta(
     modelo: ModeloCuenta, estado: EstadoSincronizacion, errorSync: String?, cambiosPendientes: Int,
     alSincronizar: suspend () -> Unit, alCerrarSesion: () -> Unit, alCerrar: () -> Unit,
+    alPedirCerrarSesion: () -> Unit = alCerrarSesion,
 ) {
     val c = LukApp.colores
     BackHandler(onBack = alCerrar)
@@ -272,7 +273,7 @@ fun PantallaCuenta(
             }
 
             Text(
-                "Cerrar sesión", Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).semantics { contentDescription = "Cerrar sesión" }.pulsable(escala = 0.99f, alPulsar = alCerrarSesion).padding(16.dp),
+                "Cerrar sesión", Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).semantics { contentDescription = "Cerrar sesión" }.pulsable(escala = 0.99f, alPulsar = alPedirCerrarSesion).padding(16.dp),
                 style = LukApp.tipo.cuerpoB, color = c.ink,
             )
 

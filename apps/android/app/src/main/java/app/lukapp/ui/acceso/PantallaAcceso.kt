@@ -682,11 +682,10 @@ private fun PieConfianza() {
                 Icono(Lucide.ShieldCheck, tamano = 14.dp, color = c.entro)
                 Text("Tus datos son privados", style = LukApp.tipo.de(13, 500), color = c.inkFaint)
             }
-            // La web dice "Integración con iOS" también dentro de la app Android; se conserva el texto
-            // tal cual porque cambiar copys no está autorizado (ver docs/android/diferencias.md).
+            // La web anuncia la integración con iOS; dentro de la app de Android ese texto confundía.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icono(Lucide.Smartphone, tamano = 14.dp, color = Cielo400)
-                Text("Integración con iOS", style = LukApp.tipo.de(13, 500), color = c.inkFaint)
+                Text("Hecha para Android", style = LukApp.tipo.de(13, 500), color = c.inkFaint)
             }
         }
     }
