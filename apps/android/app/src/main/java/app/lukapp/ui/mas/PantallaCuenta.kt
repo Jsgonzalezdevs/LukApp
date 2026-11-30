@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import app.lukapp.BuildConfig
 import app.lukapp.datos.EstadoSincronizacion
 import app.lukapp.dominio.NivelSync
+import app.lukapp.dominio.administraEnPlay
 import app.lukapp.dominio.detalleSync
 import app.lukapp.dominio.estadoSync
 import app.lukapp.dominio.fechaCorta
@@ -75,7 +76,8 @@ import kotlinx.coroutines.launch
 /**
  * CuentaView.tsx: quién eres, tu plan, si los datos están al día y las salidas: cerrar sesión (te vas y todo sigue
  * ahí) y eliminar cuenta (te vas y te llevas todo), que por eso pide una confirmación aparte.
- * Play no permite mandar a pagar por fuera de la app: aquí no se menciona el pago en la web.
+ * Premium se compra aquí con Google Play (mensual o anual); Play no permite mandar a pagar por fuera
+ * de la app, así que el pago en la web no se menciona.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -244,6 +246,16 @@ fun PantallaCuenta(
                         if (!p.esPremium) Text(
                             "Premium incluye ${p.beneficiosPremium} prestaciones configuradas actualmente.",
                             Modifier.padding(top = 8.dp), style = LukApp.tipo.de(13, 400, 1.6f), color = c.inkFaint,
+                        )
+                        val suscritoEnPlay by modelo.suscritoEnPlay.collectAsState()
+                        OpcionesCompraPremium(
+                            modelo, esPremium = p.esPremium,
+                            administraEnPlay = administraEnPlay(p.esPremium, p.origen, suscritoEnPlay),
+                            piel = PielCompra(
+                                texto = c.ink, textoSuave = c.inkFaint, boton = SolidColor(c.accent), tintaBoton = c.onAccent,
+                                borde = androidx.compose.ui.graphics.Color.Transparent, secundario = c.soft, error = c.salioInk,
+                            ),
+                            modifier = Modifier.padding(top = 12.dp),
                         )
                     }
                     errorPlan?.let {

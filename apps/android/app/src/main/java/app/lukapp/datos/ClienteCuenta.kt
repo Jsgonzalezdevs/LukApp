@@ -18,6 +18,11 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import app.lukapp.dominio.RespuestaServidor
+import app.lukapp.dominio.ResultadoVerificacion
+import app.lukapp.dominio.TEXTO_VERIFICACION_FALLIDA
+import app.lukapp.dominio.leerVerificacion
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -65,11 +70,13 @@ class ClienteCuenta(private val supabase: SupabaseClient, private val http: Http
         cuerpo ?: throw ErrorLukApp("No se pudo consultar tu plan.")
         fun activos(clave: String) = (cuerpo[clave] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
             .filter { (it["activo"] as? JsonPrimitive)?.booleanOrNull == true }.mapNotNull { (it["titulo"] as? JsonPrimitive)?.contentOrNull }
+        val suscripcion = cuerpo["suscripcion"] as? JsonObject
         return EstadoPlan(
             codigo = (cuerpo["codigo"] as? JsonPrimitive)?.contentOrNull ?: "normal",
             nombre = (cuerpo["nombre"] as? JsonPrimitive)?.contentOrNull ?: "",
-            venceEn = ((cuerpo["suscripcion"] as? JsonObject)?.get("venceEn") as? JsonPrimitive)?.contentOrNull,
+            venceEn = (suscripcion?.get("venceEn") as? JsonPrimitive)?.contentOrNull,
             beneficios = activos("beneficios"), beneficiosPremium = activos("beneficiosPremium").size,
+            origen = (suscripcion?.get("origen") as? JsonPrimitive)?.contentOrNull,
         )
     }
 
@@ -98,6 +105,27 @@ class ClienteCuenta(private val supabase: SupabaseClient, private val http: Http
         val token = supabase.auth.currentAccessTokenOrNull()
         token != null && http.post("${BuildConfig.API_URL}/api/mi-plan/regalo-premium/$id/visto") { header("Authorization", "Bearer $token") }.status.value in 200..299
     } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+
+    /**
+     * `POST /api/pagos/google/verificar`: el servidor consulta la compra en Google, activa Premium y la
+     * reconoce ante Play. Es idempotente, así que reintentar con el mismo token no cobra ni duplica nada.
+     * Nunca lanza: sin red, la compra sigue a salvo en Play y se vuelve a verificar al abrir la app.
+     */
+    suspend fun verificarCompraGoogle(tokenCompra: String, idProducto: String): ResultadoVerificacion = try {
+        val r = http.post("${BuildConfig.API_URL}/api/pagos/google/verificar") {
+            header("Authorization", "Bearer ${token()}")
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("purchaseToken", tokenCompra); put("productId", idProducto) }.toString())
+        }
+        leerVerificacion(r.status.value, r.bodyAsText())
+    } catch (e: CancellationException) { throw e } catch (e: ErrorLukApp) {
+        ResultadoVerificacion.Fallo(TEXTO_VERIFICACION_FALLIDA)
+    } catch (e: Exception) {
+        ResultadoVerificacion.Fallo(
+            if (traducirError("", e) is SinConexion) "Sin conexión. Tu pago está a salvo en Google Play: lo confirmamos la próxima vez que abras LukApp."
+            else TEXTO_VERIFICACION_FALLIDA,
+        )
+    }
 
     /** `POST /api/mi-cuenta/eliminar`: borra la cuenta y todos sus datos. Devuelve el error, o null si se eliminó. */
     suspend fun eliminar(): String? = try {

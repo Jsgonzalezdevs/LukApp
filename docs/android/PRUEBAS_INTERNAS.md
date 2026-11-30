@@ -32,7 +32,7 @@ para ese paquete.
 3. **Notas de la versión** (en español, máx. 500 caracteres) — sugerencia:
 
    > Primera versión nativa de LukApp para Android (sin WebView): más rápida, con voz, cámara, recordatorios, metas,
-   > extractos, gastos compartidos y exportar a Excel/PDF. Aún no tiene compra de Premium. Cuéntanos qué falla: en Más → Cuenta, abajo, está el número de versión.
+   > extractos, gastos compartidos y exportar a Excel/PDF. Pásate a Premium con Google Play desde Más → Cuenta. Cuéntanos qué falla: en Más → Cuenta, abajo, está el número de versión.
 
 4. **Revisar y lanzar.** Las pruebas internas no pasan por revisión larga: suele estar disponible en minutos.
 5. Compartir con los probadores el **enlace de aceptación** (Pruebas internas → pestaña Probadores → «Copiar enlace»). Solo
@@ -70,7 +70,8 @@ filtra dispositivos por cámara.
   desde Play devuelve la versión pública.
 - **Google Sign-In** no va a funcionar hasta que existan los client ids Android con el SHA-1 de la firma de Play (se ve en
   Play Console → Integridad de la app). Mientras tanto, entrar con correo y contraseña.
-- La nativa **todavía no tiene** compra de Premium dentro de la app. El **buzón de comprobantes por correo** está, pero el
+- La compra de Premium (v11.20.0) usa Google Play: los probadores deben estar en **Pruebas de licencias** para no pagar de
+  verdad, y la suscripción `lukapp_premium` debe existir en Play Console (si no, sale «no está disponible»). El **buzón de comprobantes por correo** está, pero el
   servidor dice que la recepción no está configurada (ver `PUBLICACION.md`, punto 4.7): ahí solo se verá ese aviso. Decirlo para que no se reporten como fallos. Las **Vaquitas** viven solo en el teléfono (como en la web): no se
   sincronizan y se pierden al desinstalar.
 

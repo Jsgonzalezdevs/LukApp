@@ -17,6 +17,8 @@ serialization = "1.12.0"
 junit = "4.13.2"
 coil = "3.6.3"
 mlkitText = "16.0.1"
+# Última 8.x estable: Play exige 8 o más desde agosto de 2026; la 9 cambia la API y se adopta aparte.
+billing = "8.3.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -48,6 +50,7 @@ junit = { module = "junit:junit", version.ref = "junit" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
 coil-svg = { module = "io.coil-kt.coil3:coil-svg", version.ref = "coil" }
+billing-ktx = { module = "com.android.billingclient:billing-ktx", version.ref = "billing" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
