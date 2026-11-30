@@ -2,7 +2,16 @@ package app.lukapp.ui.mas
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import app.lukapp.datos.ClienteCuenta
+import app.lukapp.datos.ClienteFacturacion
+import app.lukapp.dominio.CatalogoPremium
+import app.lukapp.dominio.EstadoCompra
+import app.lukapp.dominio.OpcionPremium
+import app.lukapp.dominio.URL_ADMINISTRAR_SUSCRIPCION
 import app.lukapp.datos.Preferencias
 import app.lukapp.dominio.EstadoPlan
 import app.lukapp.dominio.PlanBeneficios
@@ -14,7 +23,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** Estado de Cuenta (CuentaView.tsx): apodo, plan y los dos cambios delicados, contraseña y eliminación. */
-class ModeloCuenta(private val cliente: ClienteCuenta, private val sesion: ServicioSesion, private val preferencias: Preferencias) : ViewModel() {
+class ModeloCuenta(
+    private val cliente: ClienteCuenta, private val sesion: ServicioSesion, private val preferencias: Preferencias,
+    private val facturacion: ClienteFacturacion,
+) : ViewModel() {
     private val _apodo = MutableStateFlow<String?>(null)
     val apodo: StateFlow<String?> = _apodo.asStateFlow()
     private val _plan = MutableStateFlow<EstadoPlan?>(null)
@@ -86,6 +98,39 @@ class ModeloCuenta(private val cliente: ClienteCuenta, private val sesion: Servi
     }
 
     fun cerrarBeneficios() { beneficiosAbiertos.value = false }
+
+    /** Los precios de Google Play para «Premium mensual» y «Premium anual». */
+    val catalogoPremium: StateFlow<CatalogoPremium> get() = facturacion.catalogo
+    val compra: StateFlow<EstadoCompra> get() = facturacion.estado
+    val suscritoEnPlay: StateFlow<Boolean> get() = facturacion.suscritoEnPlay
+
+    init {
+        // Premium activo en el servidor: la tarjeta «Tu plan» y la página de beneficios cambian enseguida.
+        viewModelScope.launch {
+            facturacion.activada.collect {
+                cargarPlan()
+                if (beneficiosAbiertos.value) cargarBeneficios()
+            }
+        }
+    }
+
+    /** Se pide al abrir Cuenta o Beneficios: Play tarda un poco y los botones no deben aparecer vacíos. */
+    fun prepararCompra() = facturacion.cargarCatalogo()
+
+    fun comprarPremium(actividad: Activity, opcion: OpcionPremium) = facturacion.comprar(actividad, opcion)
+
+    /** Al entrar a la app: compras que Play cobró y que nunca llegaron al servidor (se cerró la app, no había red…). */
+    fun revisarComprasGoogle() {
+        facturacion.olvidarEstado()
+        facturacion.revisarCompras()
+    }
+
+    /** Cancelar, cambiar de plan o de medio de pago se hace en Play: LukApp no toca la suscripción. */
+    fun administrarSuscripcion(contexto: Context) {
+        runCatching {
+            contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(URL_ADMINISTRAR_SUSCRIPCION)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
 
     /** Se consulta cada vez que se abre: el regalo pudo llegar hace un momento y los cupos cambian. */
     fun cargarBeneficios() {

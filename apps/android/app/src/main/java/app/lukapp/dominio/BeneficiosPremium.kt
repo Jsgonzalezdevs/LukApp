@@ -21,7 +21,8 @@ data class BeneficioPlan(
     val activo: Boolean,
 )
 
-data class SuscripcionPlan(val ciclo: String, val venceEn: String) {
+/** `origen` (si el servidor lo manda) dice quién cobra: Google Play, la web o un regalo del equipo. */
+data class SuscripcionPlan(val ciclo: String, val venceEn: String, val origen: String? = null) {
     /** El Premium de cortesía: el que regala el equipo. */
     val esRegalo get() = ciclo == "cortesia"
 }
@@ -70,7 +71,7 @@ fun leerPlanBeneficios(texto: String): PlanBeneficios? {
     val suscripcion = (cuerpo["suscripcion"] as? JsonObject)?.let { s ->
         val ciclo = texto(s, "ciclo") ?: return@let null
         val vence = texto(s, "venceEn") ?: return@let null
-        SuscripcionPlan(ciclo, vence)
+        SuscripcionPlan(ciclo, vence, texto(s, "origen"))
     }
     val consumo = (cuerpo["consumo"] as? JsonObject)?.let { c ->
         ConsumoPlan(numeroSeguro(c["dictados"]), numeroSeguro(c["asesorIa"]), numeroSeguro(c["extractos"]))

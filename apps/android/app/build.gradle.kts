@@ -135,6 +135,8 @@ dependencies {
     implementation(libs.coil.svg)
     // Reconocimiento de texto en el aparato (modelo latino incluido en la app): la foto del comprobante no sale del teléfono.
     implementation(libs.mlkit.text)
+    // Premium se vende con la facturación de Play: es la única permitida para bienes digitales dentro de la app.
+    implementation(libs.billing.ktx)
 
     testImplementation(libs.junit)
 }

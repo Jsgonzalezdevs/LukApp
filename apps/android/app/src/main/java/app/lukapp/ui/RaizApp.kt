@@ -363,7 +363,7 @@ fun ShellLukApp(
                 app.lukapp.dominio.GuiaPendiente.NINGUNA -> Unit
             }
             // El regalo de Premium espera su turno: después de la bienvenida y sin la guía ni otro panel encima.
-            LaunchedEffect(Unit) { cuenta.consultarRegalo() }
+            LaunchedEffect(Unit) { cuenta.consultarRegalo(); cuenta.revisarComprasGoogle() }
             val regalo by cuenta.regalo.collectAsState()
             var regaloAbierto by remember { mutableStateOf(false) }
             val bienvenidaHecha = actual.ajustes.onboardingTerminado || actual.libro.transacciones.isNotEmpty()

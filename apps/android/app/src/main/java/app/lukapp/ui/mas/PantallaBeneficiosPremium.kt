@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -91,6 +92,7 @@ import app.lukapp.dominio.DestinoBeneficio
 import app.lukapp.dominio.GUIA_BENEFICIOS
 import app.lukapp.dominio.MedidaUso
 import app.lukapp.dominio.PlanBeneficios
+import app.lukapp.dominio.administraEnPlay
 import app.lukapp.dominio.cuposDelMes
 import app.lukapp.dominio.diasDeRegalo
 import app.lukapp.dominio.fechaVencimientoRegalo
@@ -123,8 +125,9 @@ private val ICONOS_BENEFICIO: Map<String, IconoLucide> = mapOf(
  * piel morada de la celebración. Arriba, la tarjeta de socio con los días que quedan;
  * para quien es Premium, cuánto lleva este mes de cada cupo.
  *
- * Play exige su propia facturación para vender Premium dentro de la app y prohíbe mandar a
- * pagar en la web: aquí no se habla de cómo pasarse hasta que la compra con Google exista.
+ * Para quien está en el plan Normal, abajo y siempre a la mano, «Premium mensual» y «Premium
+ * anual» con el precio de Google Play: Play exige su facturación para vender dentro de la app y
+ * prohíbe mandar a pagar a otro lado, así que aquí no se habla del pago en la web.
  *
  * «Volver» no depende de ningún historial: cierra esta capa y deja a la vista lo que
  * estaba debajo (Cuenta o la app), igual con el botón que con el gesto de atrás.
@@ -139,6 +142,11 @@ fun PantallaBeneficiosPremium(modelo: ModeloCuenta, alCerrar: () -> Unit, alIrA:
     val esRegalo = plan?.esRegalo == true
     val beneficios = plan?.activos.orEmpty()
     val cupos = plan?.let(::cuposDelMes).orEmpty()
+    val suscritoEnPlay by modelo.suscritoEnPlay.collectAsState()
+    val enPlay = administraEnPlay(esPremium, plan?.suscripcion?.origen, suscritoEnPlay)
+    // El bloque de abajo cambia de alto (cargando, precios, avisos): el relleno del final lo sigue para no tapar nada.
+    var altoBarra by remember { mutableStateOf(0) }
+    val densidad = LocalDensity.current
     val desplazamiento = rememberScrollState()
     val conSombra = desplazamiento.value > 8
 
@@ -239,6 +247,14 @@ fun PantallaBeneficiosPremium(modelo: ModeloCuenta, alCerrar: () -> Unit, alIrA:
                             "¿Dónde veo mi plan?",
                             "En Más → Cuenta, en la tarjeta «Tu plan». Ahí ves hasta cuándo te dura y qué tienes activo.",
                         )
+                        if (plan != null && !esPremium) Pregunta(
+                            "¿Cómo me paso a Premium?",
+                            "Elige «Premium mensual» o «Premium anual» en los botones de abajo y paga con tu cuenta de Google Play. Apenas Google confirme el pago, Premium se activa en esta cuenta. También lo encuentras en Más → Cuenta, en «Tu plan».",
+                        )
+                        if (enPlay) Pregunta(
+                            "¿Cómo cancelo o cambio mi plan?",
+                            "Desde Google Play: toca «Administrar suscripción» abajo o en Más → Cuenta. Si cancelas, Premium te dura hasta el final del periodo que ya pagaste.",
+                        )
                     }
 
                     Text(
@@ -247,29 +263,41 @@ fun PantallaBeneficiosPremium(modelo: ModeloCuenta, alCerrar: () -> Unit, alIrA:
                         style = estilo(13, FontWeight.Normal, color = Color.White.copy(alpha = 0.45f)),
                         textAlign = TextAlign.Center,
                     )
-                    // Lo bastante alto para que el botón fijo de abajo no tape la última pregunta.
-                    Box(Modifier.height(if (plan != null) 112.dp else 40.dp))
-                    Box(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                    // Lo bastante alto para que el bloque fijo de abajo no tape la última pregunta.
+                    // El alto medido ya incluye la barra de navegación del sistema.
+                    if (plan != null) Box(Modifier.height(with(densidad) { altoBarra.toDp() } + 16.dp))
+                    else {
+                        Box(Modifier.height(40.dp))
+                        Box(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                    }
                 }
             }
         }
 
         // La acción principal queda siempre a la mano, abajo, sobre un degradado que esconde lo que pasa por detrás.
-        if (plan != null) BotonPrincipal(esPremium, alCerrar, Modifier.align(Alignment.BottomCenter))
+        if (plan != null) BotonPrincipal(
+            modelo, esPremium, enPlay, alCerrar,
+            Modifier.align(Alignment.BottomCenter).onSizeChanged { altoBarra = it.height },
+        )
     }
 }
 
 @Composable
-private fun BotonPrincipal(esPremium: Boolean, alCerrar: () -> Unit, modifier: Modifier) {
+private fun BotonPrincipal(modelo: ModeloCuenta, esPremium: Boolean, enPlay: Boolean, alCerrar: () -> Unit, modifier: Modifier) {
     val forma = RoundedCornerShape(16.dp)
-    Box(
+    Column(
         modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to FondoPremium, 1f to FondoPremium))
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.30f to FondoPremium, 1f to FondoPremium))
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 16.dp),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
+        // Para quien no es Premium, la compra reemplaza al «Entendido»: «Volver», arriba, sigue cerrando la página.
+        OpcionesCompraPremium(
+            modelo, esPremium = esPremium, administraEnPlay = enPlay, piel = PielMorada,
+            modifier = Modifier.widthIn(max = 420.dp).padding(bottom = if (esPremium) 10.dp else 0.dp),
+        )
+        if (esPremium) Row(
             Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 48.dp)
                 .shadow(16.dp, forma, ambientColor = Morado, spotColor = Morado)
                 .clip(forma)
@@ -280,15 +308,22 @@ private fun BotonPrincipal(esPremium: Boolean, alCerrar: () -> Unit, modifier: M
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (esPremium) {
-                Icono(Lucide.Sparkles, tamano = 18.dp, grosor = 2.4f, color = Color.White)
-                Text("¡A disfrutarlo!", style = estilo(16, FontWeight.Bold))
-            } else {
-                Text("Entendido", style = estilo(16, FontWeight.Bold))
-            }
+            Icono(Lucide.Sparkles, tamano = 18.dp, grosor = 2.4f, color = Color.White)
+            Text("¡A disfrutarlo!", style = estilo(16, FontWeight.Bold))
         }
     }
 }
+
+private val PielMorada = PielCompra(
+    texto = Color.White,
+    textoSuave = Color.White.copy(alpha = 0.65f),
+    boton = Brush.linearGradient(0f to MoradoClaro, 0.55f to Morado, 1f to MoradoHondo),
+    tintaBoton = Color.White,
+    borde = Color.White.copy(alpha = 0.15f),
+    secundario = Color.White.copy(alpha = 0.10f),
+    // Rosa claro y no el rojo de «salió»: un aviso de compra no es plata que se fue, y sobre morado tiene que leerse.
+    error = Color(0xFFFFB4C8),
+)
 
 /** Las manchas de color y la trama de puntos de la marca; quietas si el sistema pide menos movimiento. */
 @Composable

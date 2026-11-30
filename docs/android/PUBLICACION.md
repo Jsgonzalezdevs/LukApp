@@ -11,11 +11,11 @@ La app de Play hoy es el WebView de `apps/mobile`, que muestra la web completa. 
 `applicationId` (`lukApp.App`) y un `versionCode` mayor (`1118000` contra `1014000`), o sea **como actualización que la
 reemplaza**.
 
-**Paridad con la web:** los paneles de v10.56.0 están todos. Lo que la web tiene y la nativa **no**:
+**Paridad con la web:** los paneles de v10.56.0 están todos. Desde **v11.20.0** la nativa **vende Premium con Google Play
+Billing** (mensual y anual, ver 4.4); la web sigue cobrando con Wompi y la nativa no la menciona. Lo que la web tiene y la nativa **no**:
 
 | Falta en la nativa | Dónde está en la web |
 |---|---|
-| Compra de Premium dentro de la app | Pago por Wompi en la web (la nativa lo dice y no vende; ver 4.4) |
 | Registro automático (Apple Pay) | Solo iOS: no aplica a Android |
 | Push de racha desde el servidor | `/api/racha/avisos`; en Android el recordatorio es local y suena con la app cerrada |
 | Lente que dobla el fondo en los bordes de la barra | Solo Chromium; Android tiene desenfoque y saturación (12+) |
@@ -92,8 +92,20 @@ del dueño.
    `UPLOAD_KEY_ALIAS` y `UPLOAD_KEY_PASSWORD` en `lukapp.properties`. Sin eso el AAB sale sin firmar.
 3. **Cuenta de Play Console y ficha:** declaración de seguridad de datos (ver el borrador, con **flujos nuevos** que hay que
    confirmar con quien opera el servidor), política de privacidad vigente, clasificación de contenido.
-4. **Compra de Premium:** la nativa NO tiene botones de compra (Wompi se paga en la web) y lo dice. Si se quisiera vender
-   Premium dentro de la app, Play exige su facturación para bienes digitales: decisión de negocio y legal, no técnica.
+4. **Compra de Premium con Google Play (v11.20.0):** la nativa vende Premium con Play Billing Library 8.3.0 (Play exige su
+   facturación para bienes digitales y prohíbe mandar a pagar a otro lado; por eso la nativa nunca menciona Wompi ni la web).
+   En «Tu plan» (Cuenta) y abajo en Beneficios salen «Premium mensual» y «Premium anual» con el precio que devuelve Google;
+   quien ya paga por Play ve «Administrar suscripción». Para que funcione, en Play Console:
+   - Crear la suscripción **`lukapp_premium`** con los planes base **`mensual`** (renovación automática, 1 mes) y **`anual`**
+     (1 año), activos y con precio en COP. Si un plan lleva oferta de prueba, la app compra el plan base sin oferta (salvo que
+     sea la única) y enseña el precio que se repite.
+   - El servidor verifica y reconoce la compra (`POST /api/pagos/google/verificar`, otro trabajo en paralelo): necesita su
+     cuenta de servicio con acceso a la API de Google Play Developer. Una compra que no se reconoce en 3 días Play la
+     reembolsa sola: si el servidor falla, nadie queda cobrado sin Premium.
+   - **Probadores de licencias** (Configuración → Pruebas de licencias) para comprar sin cobro real. La compra solo funciona
+     con la app **instalada desde Play** (pista interna), con el `applicationId` `lukApp.App`: la compilación de debug
+     (`lukApp.App.nativa.debug`) no tiene producto y enseña «La compra de Premium no está disponible en este momento.».
+   - La librería agrega el permiso `com.android.vending.BILLING` al APK.
 5. **Eliminar cuenta** está dentro de la app (Cuenta → Zona de riesgo), como pide Play, pero **nunca se ejecutó**: probarlo con
    una cuenta de prueba antes de publicar.
 7. **Buzón de comprobantes por correo:** el servidor necesita `COMPROBANTES_EMAIL_DOMINIO` (el dominio de las direcciones),
