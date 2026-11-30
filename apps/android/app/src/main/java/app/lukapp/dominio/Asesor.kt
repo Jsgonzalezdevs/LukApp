@@ -8,40 +8,39 @@ val SUGERENCIAS_ASESOR = listOf(
 
 const val SALUDO_ASESOR = "¡Hola! Soy Luki, tu amigo contador. Me alegra verte por aquí. Podemos charlar un momento o revisar tus gastos, balance y metas con calma. ¿Cómo vas?"
 
-/** Origen: `IMAGENES_LUKI_ASESOR`, en el mismo orden (el índice 10 es el easter egg de la lengua). */
+/** Origen: `IMAGENES_LUKI_ASESOR`, en el mismo orden (el índice 10 es el easter egg del baile). */
 val POSES_LUKI = listOf(
     "luki-nutria-saludo-transparente.png" to "Luki, la mascota de LukApp, saludando",
-    "luki-leyendo-transparente.webp" to "Luki, la mascota de LukApp, leyendo un libro",
-    "luki-escribiendo-transparente.webp" to "Luki, la mascota de LukApp, tomando notas",
-    "luki-abierto-transparente.webp" to "Luki, la mascota de LukApp, abriendo el espacio",
-    "luki-gesto-chistoso.webp" to "Luki, la mascota de LukApp, haciendo un gesto chistoso",
+    "luki-leyendo-transparente.webp" to "Luki, la mascota de LukApp, revisando tus números con una lupa",
+    "luki-escribiendo-transparente.webp" to "Luki, la mascota de LukApp, mirando el celular",
+    "luki-abierto-transparente.webp" to "Luki, la mascota de LukApp, con los brazos abiertos",
+    "luki-gesto-chistoso.webp" to "Luki, la mascota de LukApp, con gafas de sol y el pulgar arriba",
     "luki-durmiendo-transparente.webp" to "Luki, la mascota de LukApp, durmiendo",
-    "luki-sorprendida-transparente.webp" to "Luki, la mascota de LukApp, sorprendida",
+    "luki-sorprendida-transparente.webp" to "Luki, la mascota de LukApp, asustada al ver la billetera vacía",
     "luki-pensando-transparente.webp" to "Luki, la mascota de LukApp, pensando",
     "luki-saltando-transparente.webp" to "Luki, la mascota de LukApp, saltando de alegría",
-    "luki-timida-transparente.webp" to "Luki, la mascota de LukApp, haciendo un gesto tímido",
-    "luki-easter-egg-lengua.webp" to "Luki, la mascota de LukApp, sacando la lengua",
+    "luki-timida-transparente.webp" to "Luki, la mascota de LukApp, rascándose la cabeza con timidez",
+    "luki-bailando.webp" to "Luki, la mascota de LukApp, bailando con audífonos",
+    "luki-alcancia.webp" to "Luki, la mascota de LukApp, echando una moneda en la alcancía",
+    "luki-idea.webp" to "Luki, la mascota de LukApp, con una idea",
+    "luki-preocupada.webp" to "Luki, la mascota de LukApp, preocupada",
+    "luki-relajada.webp" to "Luki, la mascota de LukApp, relajada con las manos detrás de la cabeza",
 )
+
+/** Las que salen al azar después del saludo; el gesto chistoso (4) y el baile (10) son secretos. */
+private val POSES_COMUNES = listOf(1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14)
 
 private const val PROBABILIDAD_LENGUA = 0.00001
 private const val PROBABILIDAD_LUKI_LOCO = 0.0001
 
-/** Origen: `elegirIndiceImagenLuki`. El saludo pesa 40 %; el gesto chistoso y la lengua son casi invisibles. */
+/** Origen: `elegirIndiceImagenLuki`. El saludo pesa 40 %; el gesto chistoso y el baile son casi invisibles. */
 fun elegirIndiceImagenLuki(azar: Double): Int {
     if (azar < PROBABILIDAD_LENGUA) return 10
     if (azar < PROBABILIDAD_LENGUA + PROBABILIDAD_LUKI_LOCO) return 4
     val comun = (azar - PROBABILIDAD_LENGUA - PROBABILIDAD_LUKI_LOCO) / (1 - PROBABILIDAD_LENGUA - PROBABILIDAD_LUKI_LOCO)
-    return when {
-        comun < 0.40 -> 0
-        comun < 0.48 -> 1
-        comun < 0.56 -> 2
-        comun < 0.64 -> 3
-        comun < 0.72 -> 5
-        comun < 0.78 -> 6
-        comun < 0.84 -> 7
-        comun < 0.90 -> 8
-        else -> 9
-    }
+    if (comun < 0.40) return 0
+    // El resto se reparte parejo, igual que la web.
+    return POSES_COMUNES[minOf(POSES_COMUNES.size - 1, ((comun - 0.40) / (0.60 / POSES_COMUNES.size)).toInt())]
 }
 
 /** Origen: `limpiarTextoChat`: quita los bloques de «pensamiento» que algún modelo deja escapar. */

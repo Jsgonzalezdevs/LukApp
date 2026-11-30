@@ -9,8 +9,8 @@ class AsesorTest {
         assertEquals(4, elegirIndiceImagenLuki(0.00005))
         assertEquals(0, elegirIndiceImagenLuki(0.2))
         assertEquals(1, elegirIndiceImagenLuki(0.45))
-        assertEquals(7, elegirIndiceImagenLuki(0.80))
-        assertEquals(9, elegirIndiceImagenLuki(0.99))
+        assertEquals(9, elegirIndiceImagenLuki(0.80))
+        assertEquals(14, elegirIndiceImagenLuki(0.99))
     }
 
     @Test fun `quita el pensamiento del modelo`() {

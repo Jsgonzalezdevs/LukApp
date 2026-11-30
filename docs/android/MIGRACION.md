@@ -573,3 +573,7 @@ Prueba de humo de la versión de lanzamiento (R8, firmada con la llave de subida
 ### v11.18.2 — Confirmar antes de cerrar sesión
 
 En Android, salir borra la copia local y la cola de cambios (`olvidarLocal`): un toque sin querer en Más o en Cuenta podía perder lo que no se había subido. Ahora «Cerrar sesión» abre un diálogo (`textoConfirmarSalida`), que avisa cuántos cambios se perderían. Eliminar la cuenta sigue saliendo sin este diálogo (ya tiene su propia confirmación). La pantalla de acceso dice «Hecha para Android» en vez de «Integración con iOS». La web sigue igual en los dos puntos.
+
+### v11.19.0 — Luki en 3D: 15 gestos nuevos (web y Android)
+
+Arte nuevo de Luki entregado por el dueño (originales en `arte/luki/poses-3d/`). Se recortó el fondo con Vision de macOS (recorte de sujeto), se quitó el halo blanco de los bordes (descontaminación del alfa) y se exportó a WebP de hasta 720 px de alto; los PNG que usa la portada (saludo, pensando, sorprendida) van en 256 colores. Se conservan los nombres de archivo de las 11 poses que ya existían; la lengua pasa a `luki-bailando.webp` y entran `luki-alcancia`, `luki-idea`, `luki-preocupada` y `luki-relajada`. Después del saludo (40 %), las 12 poses comunes se reparten parejo; el gesto chistoso (4) y el baile (10) siguen siendo secretos. Los PNG grandes del arte anterior, que ya no usaba nada, pasan a `arte/luki/anteriores/` para no publicarlos con la web.

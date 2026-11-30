@@ -18,8 +18,8 @@ describe('MascotaLuki', () => {
 
     const luki = screen.getByRole('img', { name: /Luki, la mascota de LukApp, saludando/i });
     expect(luki).toHaveAttribute('src', '/brand/luki-nutria-saludo-transparente.png');
-    expect(luki).toHaveAttribute('width', '306');
-    expect(luki).toHaveAttribute('height', '347');
+    expect(luki).toHaveAttribute('width', '420');
+    expect(luki).toHaveAttribute('height', '691');
     expect(document.querySelector('.luki-mascota svg, .luki-mascota button')).not.toBeInTheDocument();
   });
 

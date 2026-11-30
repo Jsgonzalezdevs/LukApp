@@ -22,8 +22,8 @@ export const MascotaLuki: React.FC<MascotaLukiProps> = ({
   <div className={`luki-mascota ${className}`.trim()}>
     <img
       src={src}
-      width="306"
-      height="347"
+      width="420"
+      height="691"
       loading={prioridad === 'alta' ? 'eager' : 'lazy'}
       decoding={prioridad === 'alta' ? 'sync' : 'async'}
       fetchPriority={prioridad === 'alta' ? 'high' : 'auto'}

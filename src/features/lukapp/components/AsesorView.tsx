@@ -121,21 +121,28 @@ export const PROBABILIDAD_LUKI_LOCO = 0.0001; // 0,01 %: una vez cada diez mil a
 
 const IMAGENES_LUKI_ASESOR = [
   { src: '/brand/luki-nutria-saludo-transparente.png', alt: 'Luki, la mascota de LukApp, saludando' },
-  { src: '/brand/luki-leyendo-transparente.webp', alt: 'Luki, la mascota de LukApp, leyendo un libro' },
-  { src: '/brand/luki-escribiendo-transparente.webp', alt: 'Luki, la mascota de LukApp, tomando notas' },
-  { src: '/brand/luki-abierto-transparente.webp', alt: 'Luki, la mascota de LukApp, abriendo el espacio' },
-  { src: '/brand/luki-gesto-chistoso.webp', alt: 'Luki, la mascota de LukApp, haciendo un gesto chistoso' },
+  { src: '/brand/luki-leyendo-transparente.webp', alt: 'Luki, la mascota de LukApp, revisando tus números con una lupa' },
+  { src: '/brand/luki-escribiendo-transparente.webp', alt: 'Luki, la mascota de LukApp, mirando el celular' },
+  { src: '/brand/luki-abierto-transparente.webp', alt: 'Luki, la mascota de LukApp, con los brazos abiertos' },
+  { src: '/brand/luki-gesto-chistoso.webp', alt: 'Luki, la mascota de LukApp, con gafas de sol y el pulgar arriba' },
   { src: '/brand/luki-durmiendo-transparente.webp', alt: 'Luki, la mascota de LukApp, durmiendo' },
-  { src: '/brand/luki-sorprendida-transparente.webp', alt: 'Luki, la mascota de LukApp, sorprendida' },
+  { src: '/brand/luki-sorprendida-transparente.webp', alt: 'Luki, la mascota de LukApp, asustada al ver la billetera vacía' },
   { src: '/brand/luki-pensando-transparente.webp', alt: 'Luki, la mascota de LukApp, pensando' },
   { src: '/brand/luki-saltando-transparente.webp', alt: 'Luki, la mascota de LukApp, saltando de alegría' },
-  { src: '/brand/luki-timida-transparente.webp', alt: 'Luki, la mascota de LukApp, haciendo un gesto tímido' },
-  { src: '/brand/luki-easter-egg-lengua.webp', alt: 'Luki, la mascota de LukApp, sacando la lengua' },
+  { src: '/brand/luki-timida-transparente.webp', alt: 'Luki, la mascota de LukApp, rascándose la cabeza con timidez' },
+  { src: '/brand/luki-bailando.webp', alt: 'Luki, la mascota de LukApp, bailando con audífonos' },
+  { src: '/brand/luki-alcancia.webp', alt: 'Luki, la mascota de LukApp, echando una moneda en la alcancía' },
+  { src: '/brand/luki-idea.webp', alt: 'Luki, la mascota de LukApp, con una idea' },
+  { src: '/brand/luki-preocupada.webp', alt: 'Luki, la mascota de LukApp, preocupada' },
+  { src: '/brand/luki-relajada.webp', alt: 'Luki, la mascota de LukApp, relajada con las manos detrás de la cabeza' },
 ] as const;
+
+/** Las que salen al azar después del saludo. Fuera quedan el gesto chistoso (4) y el baile (10), que son secretos. */
+const POSES_COMUNES = [1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14] as const;
 
 /**
  * El gesto chistoso es el Luki "loco" que el usuario descubre por casualidad,
- * no una pose habitual del asesor. La pose de lengua queda aún más escondida.
+ * no una pose habitual del asesor. El baile con audífonos queda aún más escondido.
  */
 export const elegirIndiceImagenLuki = (azar: number): number => {
   if (azar < PROBABILIDAD_LENGUA) return 10;
@@ -144,14 +151,9 @@ export const elegirIndiceImagenLuki = (azar: number): number => {
   const azarComun = (azar - PROBABILIDAD_LENGUA - PROBABILIDAD_LUKI_LOCO)
     / (1 - PROBABILIDAD_LENGUA - PROBABILIDAD_LUKI_LOCO);
   if (azarComun < 0.40) return 0;
-  if (azarComun < 0.48) return 1;
-  if (azarComun < 0.56) return 2;
-  if (azarComun < 0.64) return 3;
-  if (azarComun < 0.72) return 5;
-  if (azarComun < 0.78) return 6;
-  if (azarComun < 0.84) return 7;
-  if (azarComun < 0.90) return 8;
-  return 9;
+  // El resto se reparte parejo: ninguna pose común le gana a otra.
+  const indice = Math.min(POSES_COMUNES.length - 1, Math.floor((azarComun - 0.40) / (0.60 / POSES_COMUNES.length)));
+  return POSES_COMUNES[indice];
 };
 
 const MENSAJE_INICIAL: Message = {
@@ -252,7 +254,7 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
     }
 
     // El saludo es la identidad principal del Asesor. Las otras poses son
-    // sorpresas ocasionales; la lengua queda como easter egg auténtico.
+    // sorpresas ocasionales; el baile con audífonos queda como easter egg auténtico.
     return IMAGENES_LUKI_ASESOR[indice];
   });
   const [messages, setMessages] = useState<Message[]>([MENSAJE_INICIAL]);
