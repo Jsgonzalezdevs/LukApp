@@ -17,6 +17,9 @@ import app.lukapp.dominio.ZONA_BOGOTA
 import app.lukapp.dominio.bogotaDate
 import app.lukapp.dominio.debeAvisar
 import app.lukapp.dominio.proximoAviso
+import app.lukapp.dominio.CUERPO_RECORDATORIO
+import app.lukapp.dominio.rachaParaAviso
+import app.lukapp.dominio.tituloRecordatorio
 import java.time.ZonedDateTime
 
 /**
@@ -40,9 +43,14 @@ object RecordatorioRacha {
         if (activo && hayPermiso(c)) programar(c) else cancelar(c)
     }
 
-    /** El último día en que se vio anotado algo, para no avisar a quien ya anotó. */
-    fun marcarAnotadoHoy(c: Context, anotadoHoy: Boolean, hoy: String) {
-        if (anotadoHoy) prefs(c).edit().putString("anotadoEn", hoy).apply()
+    /**
+     * El último día en que se vio anotado algo, para no avisar a quien ya anotó, y la racha que se ve en pantalla
+     * (con protectores y días regalados), para que el aviso diga el mismo número que Inicio y Dinero.
+     */
+    fun marcarAnotadoHoy(c: Context, anotadoHoy: Boolean, hoy: String, rachaActual: Int = 0) {
+        val edicion = prefs(c).edit().putInt("racha", rachaActual).putString("rachaEn", hoy).putBoolean("rachaAnotada", anotadoHoy)
+        if (anotadoHoy) edicion.putString("anotadoEn", hoy)
+        edicion.apply()
     }
 
     /** Al cerrar sesión: nada de avisos a una cuenta que ya no está. */
@@ -62,14 +70,27 @@ object RecordatorioRacha {
 
     internal fun avisar(c: Context) {
         val p = prefs(c)
-        if (!debeAvisar(p.getBoolean("activo", false), p.getString("anotadoEn", null), bogotaDate()) || !hayPermiso(c)) return
+        val hoy = bogotaDate()
+        if (!debeAvisar(p.getBoolean("activo", false), p.getString("anotadoEn", null), hoy) || !hayPermiso(c)) return
+        val racha = rachaParaAviso(p.getInt("racha", 0), p.getString("rachaEn", null), p.getBoolean("rachaAnotada", false), hoy)
+        notificar(c, tituloRecordatorio(racha), CUERPO_RECORDATORIO)
+    }
+
+    /** «Probar notificación ahora» de la hoja de racha. false si no hay permiso para mostrarla. */
+    fun probar(c: Context): Boolean {
+        if (!hayPermiso(c)) return false
+        notificar(c, "✅ ¡Recordatorio de racha activado!", "Así se verán tus recordatorios diarios en LukApp para no perder tu consistencia.")
+        return true
+    }
+
+    private fun notificar(c: Context, titulo: String, cuerpo: String) {
         val gestor = c.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) gestor.createNotificationChannel(NotificationChannel(CANAL, "Recordatorio de racha", NotificationManager.IMPORTANCE_DEFAULT))
         val abrir = PendingIntent.getActivity(c, 0, Intent(c, ActividadPrincipal::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         gestor.notify(
             ID_ALARMA,
-            NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_stat_lukapp).setContentTitle("LukApp")
-                .setContentText("Aún no has anotado gastos hoy. Anótalos para mantener tu racha 🔥").setContentIntent(abrir).setAutoCancel(true).build(),
+            NotificationCompat.Builder(c, CANAL).setSmallIcon(R.drawable.ic_stat_lukapp).setContentTitle(titulo)
+                .setContentText(cuerpo).setStyle(NotificationCompat.BigTextStyle().bigText(cuerpo)).setContentIntent(abrir).setAutoCancel(true).build(),
         )
     }
 }

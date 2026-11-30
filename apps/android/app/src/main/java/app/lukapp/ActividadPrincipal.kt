@@ -62,7 +62,7 @@ class ActividadPrincipal : FragmentActivity() {
     private val fabrica by lazy {
         viewModelFactory {
             initializer { ModeloAcceso(contenedor.sesion, contenedor.accesoGoogle, contenedor.preferencias) }
-            initializer { ModeloApp(contenedor.finanzas, contenedor.preferenciasCuenta) }
+            initializer { ModeloApp(contenedor.finanzas, contenedor.preferenciasCuenta, contenedor.racha) }
             initializer { app.lukapp.ui.asesor.ModeloAsesor(application, contenedor.asesor, contenedor.transcripcion) }
             initializer { app.lukapp.ui.mas.ModeloFunciones(contenedor.funciones) }
             initializer { app.lukapp.ui.dinero.ModeloEspacios(contenedor.espacios) }

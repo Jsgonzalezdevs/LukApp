@@ -60,4 +60,62 @@ class RachaTest {
         assertEquals(4, r.rachaActual); assertFalse(r.anotadoHoy)
         assertEquals(5, calcularRacha(listOf(m(HOY)), HOY, bono).rachaActual)
     }
+
+    @Test fun bonoSigueSumandoMientrasLaRachaCrece() {
+        val bono = listOf(BonoRacha("2026-08-22", 5))
+        assertEquals(8, calcularRacha((22..24).map { m("2026-08-$it") }, HOY, bono).rachaActual)
+        assertEquals(14, calcularRacha((22..30).map { m("2026-08-$it") }, "2026-08-30", bono).rachaActual)
+        assertEquals(1, calcularRacha(listOf(m("2026-08-25")), "2026-08-25", listOf(BonoRacha(HOY, 4))).rachaActual)
+    }
+
+    @Test fun bonoSumaExactoCuentaLosDiasDelMes() {
+        val txs = (22..24).map { m("2026-08-$it") } + (11..20).map { m("2026-08-$it") }
+        assertEquals(13, calcularRacha(txs, HOY, listOf(BonoRacha("2026-08-22", 67))).diasAnotadosMes)
+    }
+
+    // ── Protectores (v11.7.0) ──
+
+    @Test fun unDiaProtegidoSostieneLaRachaSinContarComoMovimiento() {
+        val txs = listOf(m("2026-08-24"), m("2026-08-22"), m("2026-08-21"))
+        assertEquals(1, calcularRacha(txs, HOY).rachaActual)
+        val con = calcularRacha(txs, HOY, emptyList(), listOf("2026-08-23"))
+        assertEquals(4, con.rachaActual)
+        assertTrue("2026-08-23" in con.diasProtegidos)
+        assertFalse("2026-08-23" in con.diasAnotados)
+        assertEquals(3, con.diasAnotadosMes)
+    }
+
+    @Test fun ignoraProtectoresEnElFuturo() {
+        assertEquals(1, calcularRacha(listOf(m("2026-08-24")), HOY, emptyList(), listOf("2026-08-30")).rachaActual)
+    }
+
+    @Test fun unProtectorNoCuentaComoAnotadoHoyNiComoUltimoDia() {
+        val r = calcularRacha(listOf(m("2026-08-23")), HOY, emptyList(), listOf(HOY))
+        assertFalse(r.anotadoHoy); assertEquals("2026-08-23", r.ultimoDiaAnotado)
+        // Como en la web, la cuenta arranca en hoy solo si hoy se anotó de verdad: un protector de hoy no suma todavía.
+        assertEquals(1, r.rachaActual)
+    }
+
+    // ── Una sola racha (v11.10.1 y v11.10.3) ──
+
+    @Test fun seEnciendeSoloSiHoyYaAnoto() {
+        assertEquals(EstadoRacha.ENCENDIDA, estadoRacha(5, true))
+        assertEquals(EstadoRacha.PENDIENTE, estadoRacha(5, false))
+        assertEquals(EstadoRacha.APAGADA, estadoRacha(0, false))
+    }
+
+    @Test fun diasRegaladosSinAnotarHoyQuedanPendientes() {
+        val info = calcularRacha(listOf(m("2026-10-19")), "2026-10-20", listOf(BonoRacha("2026-10-19", 9)))
+        assertEquals(10, info.rachaActual)
+        assertEquals(EstadoRacha.PENDIENTE, estadoRacha(info))
+    }
+
+    @Test fun elInicioDelRegaloCoincideConUnDiaProtegidoEnMedio() {
+        // 15 y 16 anotados, 17 salvado con protector, 18 y 19 anotados.
+        val movimientos = listOf("2026-10-15", "2026-10-16", "2026-10-18", "2026-10-19")
+        val protegidos = listOf("2026-10-17")
+        val inicio = inicioDeRachaActual(movimientos + protegidos, "2026-10-19")
+        assertEquals("2026-10-15", inicio)
+        assertEquals(15, calcularRacha(movimientos.map { m(it) }, "2026-10-19", listOf(BonoRacha(inicio, 10)), protegidos).rachaActual)
+    }
 }

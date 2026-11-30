@@ -537,3 +537,14 @@ Probado en el emulador con la cuenta demo: **Excel** guardado como `finanzas-com
 Diferencias con la web, a propósito: la fecha usa `d/M/yyyy` en la zona del dispositivo (lo que da `es-CO`); los errores de red dicen «No se pudo contactar al servidor.» en vez del texto técnico del fetch.
 
 Probado en el emulador contra el servidor real (cuenta demo): la tarjeta sale y **el servidor contesta «La recepción por correo todavía no está configurada.»** (falta `COMPROBANTES_EMAIL_DOMINIO` en producción). **Nunca se vio una dirección, una lista con correos ni una descarga**: esas rutas solo están cubiertas por pruebas de lectura de respuestas. El botón «Copiar», «Actualizar bandeja» con datos y abrir un adjunto quedan sin probar hasta que el servidor reciba correo.
+
+### v11.18.0 — La racha de la web (v11.7–v11.10.4)
+
+`dominio/Racha.kt` suma los días protegidos 🛡️ y `EstadoRacha` (encendida / pendiente / apagada); `dominio/RankingRacha.kt` porta `lib/rankingRacha.ts` (ligas, `mensajeRival`, últimos 28 días, `hitoPorCelebrar`, premios) y lee las RPC. `ClienteRacha` llama a las mismas funciones de Supabase que la web: `sincronizar_racha`, `estado_premios_racha`, `reclamar_premio_racha(p_hito)`, `ranking_racha`, `ranking_semanal`, `fijar_visibilidad_ranking` y `ranking_racha_espacio`. Hay **una sola racha** (`ModeloApp.vista.racha`, como `useRacha`): Inicio, Dinero y el recordatorio la leen, con días regalados y protegidos. Se vuelve a sincronizar al abrir otra cuenta, al cambiar el día o al anotar el primero del día.
+
+- **Hoja de racha** (`ui/racha/HojaRacha.kt`, RachaModal v11.10): número grande, liga, récord, días del mes, pestañas «🔥 Mi racha» y «🏆 Ranking» (Racha / Semana / Amigos, ocultarse del ranking), premios que se reclaman con botón, 28 días, medallas, protectores, recordatorio con hora y «Probar notificación ahora», y pie fijo con «Presumir» y «¡A seguir la racha!». Se abre desde la pastilla de Inicio y la de Dinero.
+- **Celebración de hitos** (`CelebracionHito.kt`): una vez por hito y por teléfono (SharedPreferences, misma clave que el localStorage de la web), con «Reclamar mi Premium» si el hito dejó premio. Espera a que no haya guía, bienvenida, otro panel ni el regalo de Premium encima.
+- **Pastillas**: «Activa» solo si hoy ya anotó (v11.10.1); con días pero sin anotar dice «¡Anota hoy!» y late desde las 6 p. m. si hay racha de 2 o más.
+- **Recordatorio local**: el aviso nombra la misma racha («🔥 ¡No pierdas tu racha de N días!»). Si la última racha guardada es de antes de ayer, o de un ayer sin anotar, usa el texto general en vez de prometer una racha que quizá se perdió. El push de la web (v11.10.4, `POST /api/racha/avisos`) no aplica: en Android el aviso es local.
+
+**No probado en emulador ni contra el servidor**: compila y pasa 47 pruebas de racha (16 de `RachaTest`, 31 de `RankingRachaTest`), pero no se vio la hoja, el ranking, el reclamo de un premio ni la celebración en pantalla.
