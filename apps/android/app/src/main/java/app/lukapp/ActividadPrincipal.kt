@@ -129,6 +129,7 @@ class ActividadPrincipal : FragmentActivity() {
                             if (uid != null) {
                                 if (s is SessionStatus.Authenticated) contenedor.ultimoUsuario.guardar("uid", uid)
                                 modeloApp.abrir(uid)
+                                modeloAsesor.abrirCuenta(uid)
                             }
                         }
                         if (desbloqueo && bloqueada) {

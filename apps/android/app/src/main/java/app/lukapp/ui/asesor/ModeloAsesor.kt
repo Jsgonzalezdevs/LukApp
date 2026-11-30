@@ -131,7 +131,18 @@ class ModeloAsesor(
     /** Avisos breves de la pantalla (un toast), como `mostrarToast` en la web. */
     val toast = MutableStateFlow<String?>(null)
 
-    init {
+    init { verificar() }
+
+    private var cuentaCargada: String? = null
+
+    /**
+     * El modelo nace con la actividad, muchas veces antes de entrar: lo que dependa de la sesión se pide aquí, cada vez
+     * que se abre una cuenta. Si se pidiera en el `init`, quien entra sin cerrar la app se quedaba sin resumen ni historial.
+     */
+    fun abrirCuenta(usuario: String) {
+        if (usuario == cuentaCargada) return
+        if (cuentaCargada != null) { nuevaConversacion(); conversaciones.value = emptyList(); resumenProactivo.value = emptyList() }
+        cuentaCargada = usuario
         verificar()
         viewModelScope.launch {
             memoria = cliente.memoria().orEmpty()

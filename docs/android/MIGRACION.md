@@ -560,3 +560,12 @@ El servidor arma los bloques (`resolverBloquesAsesor`, `hallazgoAsesor`): Androi
 - **Beneficios Premium** renovada: tarjeta de socio, «Tu mes en Premium» con medidores de cupo (`consumo` de `/api/mi-plan`). Sigue sin vender Premium.
 
 **No probado en emulador ni contra el servidor** (ninguna de las tres partes de v11.18.0): 643 pruebas JUnit pasan con todo unido.
+
+### v11.18.1 — Arreglos de la prueba con la versión firmada
+
+Prueba de humo de la versión de lanzamiento (R8, firmada con la llave de subida) en el emulador con la cuenta demo contra producción: Inicio, racha y ranking, Asesor (bloques, hallazgo, seguimientos, resumen proactivo), anotar y borrar, sin conexión y vuelta, Cuenta, beneficios Premium y exportar a Excel/CSV.
+
+- **Asesor**: memoria, conversaciones y resumen proactivo se pedían en el `init` de `ModeloAsesor`, que nace con la actividad, a veces antes de entrar. Ahora `abrirCuenta(uid)` los pide al abrir cada cuenta (y limpia lo de la anterior).
+- **Barra**: la capa grabada es transparente donde no hay contenido y dejaba ver la pantalla real nítida a través del tinte (se notaba en Más). Se pinta `c.bg` debajo del desenfoque.
+- **Cuenta → Tu plan**: sin red salía el texto crudo de la excepción. `mensajeErrorPlan` lo traduce («Sin conexión…»).
+- Visto y **no** cambiado: «Cerrar sesión» no pide confirmación; la pantalla de acceso dice «Integración con iOS» en Android. Exportar a Excel/CSV dejó tres archivos vacíos justo después de un corte de red del emulador (el selector no devolvió el resultado); después funcionó cinco veces seguidas: confirmar en un teléfono real.

@@ -142,6 +142,9 @@ fun BarraNavegacion(actual: Seccion, alElegir: (Seccion) -> Unit, modifier: Modi
                     .matchParentSize()
                     .graphicsLayer { renderEffect = efectoVidrio(24.dp.toPx()) }
                     .drawBehind {
+                        // La capa grabada es transparente donde no hay contenido: sin este fondo, la pantalla real
+                        // se veía nítida a través del tinte y el vidrio parecía no desenfocar (pasaba en Más).
+                        drawRect(c.bg)
                         val o = fondo.origen
                         translate(o.x - posicion.x, o.y - posicion.y) { drawLayer(capa) }
                     },

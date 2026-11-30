@@ -36,7 +36,7 @@ class ModeloCuenta(private val cliente: ClienteCuenta, private val sesion: Servi
         _cargandoPlan.value = true
         _errorPlan.value = null
         viewModelScope.launch {
-            runCatching { cliente.plan() }.onSuccess { _plan.value = it }.onFailure { _errorPlan.value = it.message ?: "No se pudo consultar tu plan." }
+            runCatching { cliente.plan() }.onSuccess { _plan.value = it }.onFailure { _errorPlan.value = mensajeErrorPlan(it) }
             _cargandoPlan.value = false
         }
     }
@@ -117,4 +117,13 @@ sealed interface EstadoBeneficios {
     data object Cargando : EstadoBeneficios
     data object Error : EstadoBeneficios
     data class Listo(val plan: PlanBeneficios) : EstadoBeneficios
+}
+
+/** Sin red, el texto crudo de la excepción salía en pantalla («Unable to resolve host…»), en inglés y técnico. */
+internal fun mensajeErrorPlan(error: Throwable): String = when (error) {
+    is app.lukapp.datos.ErrorLukApp -> error.message ?: "No se pudo consultar tu plan."
+    else -> when (val t = app.lukapp.datos.traducirError("No se pudo consultar tu plan", error)) {
+        is app.lukapp.datos.SinConexion -> "Sin conexión. Revisa tu internet y vuelve a intentar."
+        else -> t.message ?: "No se pudo consultar tu plan."
+    }
 }
