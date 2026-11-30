@@ -75,7 +75,7 @@ import kotlinx.coroutines.launch
 /**
  * CuentaView.tsx: quién eres, tu plan, si los datos están al día y las salidas: cerrar sesión (te vas y todo sigue
  * ahí) y eliminar cuenta (te vas y te llevas todo), que por eso pide una confirmación aparte.
- * Sin los botones de compra de Premium: el pago con Wompi se hace en la web.
+ * Play no permite mandar a pagar por fuera de la app: aquí no se menciona el pago en la web.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -242,7 +242,7 @@ fun PantallaCuenta(
                             Icono(Lucide.ChevronRight, tamano = 14.dp, grosor = 2.5f, color = c.accent)
                         }
                         if (!p.esPremium) Text(
-                            "Premium incluye ${p.beneficiosPremium} prestaciones configuradas actualmente. Para pasar a Premium, entra a LukApp desde la web.",
+                            "Premium incluye ${p.beneficiosPremium} prestaciones configuradas actualmente.",
                             Modifier.padding(top = 8.dp), style = LukApp.tipo.de(13, 400, 1.6f), color = c.inkFaint,
                         )
                     }

@@ -123,8 +123,8 @@ private val ICONOS_BENEFICIO: Map<String, IconoLucide> = mapOf(
  * piel morada de la celebración. Arriba, la tarjeta de socio con los días que quedan;
  * para quien es Premium, cuánto lleva este mes de cada cupo.
  *
- * La compra de Premium vive en la web: Play exige su propia facturación para vender
- * dentro de la app, así que aquí no hay «Ver planes y precios», solo el aviso de cómo pasarse.
+ * Play exige su propia facturación para vender Premium dentro de la app y prohíbe mandar a
+ * pagar en la web: aquí no se habla de cómo pasarse hasta que la compra con Google exista.
  *
  * «Volver» no depende de ningún historial: cierra esta capa y deja a la vista lo que
  * estaba debajo (Cuenta o la app), igual con el botón que con el gesto de atrás.
@@ -238,10 +238,6 @@ fun PantallaBeneficiosPremium(modelo: ModeloCuenta, alCerrar: () -> Unit, alIrA:
                         Pregunta(
                             "¿Dónde veo mi plan?",
                             "En Más → Cuenta, en la tarjeta «Tu plan». Ahí ves hasta cuándo te dura y qué tienes activo.",
-                        )
-                        if (plan != null && !esPremium) Pregunta(
-                            "¿Cómo me paso a Premium?",
-                            "Entra a LukApp desde la web, en Más → Cuenta: ahí están los planes y precios. Apenas lo actives, también lo tienes aquí.",
                         )
                     }
 
