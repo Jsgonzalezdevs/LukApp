@@ -30,7 +30,8 @@ object Medidas {
     val rCard = 20.dp
     val rSheet = 32.dp
     val tap = 44.dp
-    val navAlto = 60.dp
+    /** `--fin-nav-h`: la barra con el nombre de cada sección debajo del ícono (v11.11). */
+    val navAlto = 66.dp
     val formaControl = RoundedCornerShape(rControl)
     val formaCard = RoundedCornerShape(rCard)
     val formaHoja = RoundedCornerShape(topStart = rSheet, topEnd = rSheet)

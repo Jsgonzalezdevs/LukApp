@@ -14,6 +14,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import app.lukapp.dominio.RespuestaServidor
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -33,6 +37,24 @@ class ClienteCuenta(private val supabase: SupabaseClient, private val http: Http
         supabase.from("perfiles").select(Columns.list("usuario")) { filter { eq("id", userId) } }
             .decodeList<JsonObject>().firstOrNull()?.get("usuario")?.let { (it as? JsonPrimitive)?.contentOrNull }
     } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+
+    /**
+     * `POST /api/mi-cuenta/apodo`: el servidor valida, revisa que nadie más lo tenga y deja auditoría;
+     * por eso no es un UPDATE directo a `perfiles`. Lanza solo si no hubo respuesta.
+     */
+    suspend fun enviarApodo(cuerpo: String): RespuestaServidor {
+        val r = try {
+            http.post("${BuildConfig.API_URL}/api/mi-cuenta/apodo") {
+                header("Authorization", "Bearer ${token()}")
+                contentType(ContentType.Application.Json)
+                setBody(cuerpo)
+            }
+        } catch (e: CancellationException) { throw e } catch (e: ErrorLukApp) { throw e } catch (e: Exception) {
+            // El mensaje técnico de red no le dice nada a la persona.
+            throw ErrorLukApp(if (traducirError("", e) is SinConexion) "Sin conexión. Revisa tu internet y vuelve a intentarlo." else "No se pudo cambiar tu nombre.")
+        }
+        return RespuestaServidor(r.status.value, r.bodyAsText())
+    }
 
     /** `GET /api/mi-plan`. Lanza con el mensaje del servidor para poder enseñarlo y reintentar. */
     suspend fun plan(): EstadoPlan {

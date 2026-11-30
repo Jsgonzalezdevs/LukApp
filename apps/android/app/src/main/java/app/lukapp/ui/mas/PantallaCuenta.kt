@@ -20,7 +20,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +59,9 @@ import app.lukapp.dominio.estadoSync
 import app.lukapp.dominio.fechaCorta
 import app.lukapp.dominio.idDeCuenta
 import app.lukapp.dominio.validarContrasenaSegura
+import app.lukapp.dominio.LARGO_MAXIMO_APODO
+import app.lukapp.dominio.ResultadoApodo
+import app.lukapp.dominio.validarApodo
 import app.lukapp.ui.comun.pulsable
 import app.lukapp.ui.iconos.Icono
 import app.lukapp.ui.iconos.IconoLucide
@@ -96,6 +106,11 @@ fun PantallaCuenta(
     var confirmandoBorrado by rememberSaveable { mutableStateOf(false) }
     var eliminando by remember { mutableStateOf(false) }
     var errorEliminar by remember { mutableStateOf<String?>(null) }
+    var editandoApodo by rememberSaveable { mutableStateOf(false) }
+    var nuevoApodo by rememberSaveable { mutableStateOf("") }
+    var guardandoApodo by remember { mutableStateOf(false) }
+    var errorApodo by remember { mutableStateOf<String?>(null) }
+    var apodoGuardado by remember { mutableStateOf(false) }
 
     val hayError = estado == EstadoSincronizacion.ERROR || errorSync != null
     val (textoSync, nivel) = estadoSync(hayError, cambiosPendientes)
@@ -113,6 +128,64 @@ fun PantallaCuenta(
                 Column(Modifier.weight(1f)) {
                     Text(apodo ?: correo ?: "Tu cuenta", style = LukApp.tipo.cuerpoB, color = c.ink, maxLines = 1)
                     if (apodo != null) Text(correo ?: "", style = LukApp.tipo.de(15, 400, 1.4f), color = c.inkSoft, maxLines = 1)
+                    if (apodoGuardado) Text("Listo, así te verán ahora ✨", style = LukApp.tipo.de(13, 600, 1.4f), color = c.entro)
+                }
+                if (correo != null && !editandoApodo) Row(
+                    Modifier.clip(Medidas.formaControl).background(c.soft)
+                        .pulsable(alPulsar = { nuevoApodo = apodo ?: ""; errorApodo = null; apodoGuardado = false; editandoApodo = true })
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icono(Lucide.Pencil, tamano = 14.dp, grosor = 2.5f, color = c.ink)
+                    Text(if (apodo != null) "Cambiar nombre" else "Ponerte nombre", style = LukApp.tipo.de(13, 600, 1.3f), color = c.ink)
+                }
+            }
+
+            if (editandoApodo) Column(
+                Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val foco = remember { FocusRequester() }
+                LaunchedEffect(Unit) { foco.requestFocus() }
+                Text("Tu nombre o apodo", style = LukApp.tipo.de(13, 600, 1.3f), color = c.inkSoft)
+                val guardar: () -> Unit = guardar@{
+                    if (guardandoApodo) return@guardar
+                    // Lo que no cumple las reglas se avisa aquí, sin gastar una llamada al servidor.
+                    val validacion = validarApodo(nuevoApodo)
+                    if (validacion is ResultadoApodo.Invalido) { errorApodo = validacion.error; return@guardar }
+                    guardandoApodo = true; errorApodo = null
+                    ambito.launch {
+                        val error = modelo.cambiarApodo(nuevoApodo)
+                        guardandoApodo = false
+                        if (error != null) errorApodo = error else { editandoApodo = false; apodoGuardado = true }
+                    }
+                }
+                BasicTextField(
+                    value = nuevoApodo,
+                    onValueChange = { nuevoApodo = it.take(LARGO_MAXIMO_APODO); errorApodo = null },
+                    enabled = !guardandoApodo, singleLine = true,
+                    textStyle = LukApp.tipo.de(16, 400, 1.3f).copy(color = c.ink), cursorBrush = SolidColor(c.accent),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { guardar() }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(foco).semantics { contentDescription = "Tu nombre o apodo" }
+                        .clip(Medidas.formaControl).border(1.dp, c.line, Medidas.formaControl).background(c.bg).padding(horizontal = 12.dp, vertical = 12.dp),
+                )
+                Text("Así te ven los demás en el ranking de racha.", style = LukApp.tipo.de(12, 400, 1.4f), color = c.inkFaint)
+                errorApodo?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, style = LukApp.tipo.de(13, 500, 1.4f), color = c.salioInk) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.weight(1f).alpha(if (guardandoApodo) 0.6f else 1f).clip(Medidas.formaControl).background(c.accent)
+                            .semantics { contentDescription = "Guardar" }.pulsable(habilitado = !guardandoApodo, alPulsar = guardar).padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (guardandoApodo) app.lukapp.ui.acceso.Girando(Lucide.Loader2, 16.dp, c.onAccent)
+                        Text("Guardar", style = LukApp.tipo.de(14, 600, 1.3f), color = c.onAccent)
+                    }
+                    Box(
+                        Modifier.clip(Medidas.formaControl).background(c.soft).semantics { contentDescription = "Cancelar" }
+                            .pulsable(habilitado = !guardandoApodo, alPulsar = { editandoApodo = false; errorApodo = null }).padding(horizontal = 16.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Cancelar", style = LukApp.tipo.de(14, 600, 1.3f), color = c.ink) }
                 }
             }
 
