@@ -11,6 +11,7 @@ import {
 } from './server_lib/seguridadHttp.ts';
 import { MAX_BYTES_AUDIO, rateLimiter } from './server_lib/nucleo.ts';
 import { rutasPagos } from './server_lib/rutas/pagos.ts';
+import { rutasPagosGoogle } from './server_lib/rutas/pagosGoogle.ts';
 import { rutasSuperadmin } from './server_lib/rutas/superadmin.ts';
 import { rutasCuenta } from './server_lib/rutas/cuenta.ts';
 import { rutasExtractosVoz } from './server_lib/rutas/extractosVoz.ts';
@@ -68,6 +69,8 @@ app.use('/api/asesor-ia', rateLimiter(12, 60000));
 app.use('/api/finanzas-insights-ia', rateLimiter(6, 60000));
 app.use('/api/transcribir', rateLimiter(12, 60000));
 app.use('/api/atajo/movimiento', rateLimiter(20, 60000));
+// Cada verificación consulta a Google con la cuota de la cuenta de servicio.
+app.use('/api/pagos/google/verificar', rateLimiter(20, 60000));
 app.use('/api/transcribir', (req, res, next) => {
   const contenido = Number(req.get('content-length'));
   if (Number.isFinite(contenido) && contenido > MAX_BYTES_AUDIO) {
@@ -100,6 +103,7 @@ app.use(rutasSuperadmin);
 app.use(rutasCuenta);
 app.use(rutasAsesor);
 app.use(rutasPagos);
+app.use(rutasPagosGoogle);
 app.use(rutasExtractosVoz);
 
 /**

@@ -105,3 +105,103 @@ tarjetas, documentos, comprobantes completos ni payloads crudos de la pasarela.
 - En **Planes → Premium vigente**, el superadmin puede cambiar la fecha de vencimiento o retirar Premium como acción de soporte. Si hace falta un reembolso, se gestiona en Wompi; LukApp solo cambia el acceso y deja trazabilidad.
 - El botón de cortesía está pensado para soporte, alianzas y pruebas. Cada acción queda registrada con el superadmin que la hizo.
 - Si falta `SUPABASE_SERVICE_ROLE_KEY` en un servidor, el dictado de ese despliegue falla cerrado: no usa la llave de IA sin poder validar la identidad y el cupo.
+
+## Google Play Billing (app Android)
+
+En la app Android, Premium se compra con la suscripción `lukapp_premium` de
+Google Play (planes base `mensual` y `anual`, paquete `lukApp.App`). Igual que
+con Wompi, la app no activa nada por sí misma:
+
+1. La app compra poniendo `obfuscatedAccountId = sha256hex(id de Supabase)`.
+2. Llama `POST /api/pagos/google/verificar` con su sesión y el `purchaseToken`.
+3. El servidor lee la compra en Google (`purchases.subscriptionsv2.get`),
+   comprueba que el producto sea `lukapp_premium` y que la cuenta ofuscada
+   sea la de quien llama (si no, 403: un token robado no sirve en otra
+   cuenta), la guarda en `compras_google_play` (un token ya ligado a otra
+   cuenta da 409), activa Premium con `activar_premium_pasarela`
+   (`pasarela = 'google_play'`, referencia = `orderId`) y reconoce la compra.
+   Sin reconocerla en 3 días, Google la reembolsa sola.
+4. Las renovaciones, cancelaciones, reembolsos y vencimientos llegan por
+   **notificaciones en tiempo real** (Pub/Sub) a
+   `POST /api/pagos/google/notificaciones`. Cada una vuelve a leer la compra
+   en Google y reconcilia con la misma función (`sincronizarCompraGoogle`):
+   renovada → Premium con el nuevo `orderId`; reembolsada o vencida →
+   `finalizar_premium_pasarela`; cancelada con fecha futura → no se quita
+   nada, vence sola. Durante el periodo de gracia Premium sigue activo.
+
+Cada renovación trae un `orderId` nuevo, así que la RPC crea una fila por
+cobro y repetir una verificación o una notificación no duplica nada.
+
+### Variables de entorno (Render, servicio de `server.ts`)
+
+```dotenv
+# JSON de la cuenta de servicio, codificado en base64 (una sola línea):
+#   base64 -i lukapp-play.json | tr -d '\n'
+GOOGLE_PLAY_SERVICE_ACCOUNT_JSON=eyJ0eXBlIjoic2VydmljZV9hY2NvdW50Ii...
+# Opcional; por defecto lukApp.App
+GOOGLE_PLAY_PACKAGE=lukApp.App
+# Secreto largo y aleatorio (mínimo 16 caracteres): openssl rand -hex 32
+GOOGLE_PLAY_RTDN_TOKEN=...
+```
+
+Si faltan, el servidor arranca igual y las dos rutas responden 503 con un
+texto claro. Ninguna lleva prefijo `VITE_` ni va en el frontend.
+
+### Paso a paso para el dueño
+
+1. **Migración.** En Supabase → SQL Editor ejecuta completo
+   [`../supabase/migrations/20261130120000_compras_google_play.sql`](../supabase/migrations/20261130120000_compras_google_play.sql)
+   (o `supabase db push` si usas la CLI enlazada al proyecto). Crea la tabla
+   `compras_google_play` con RLS cerrado y la función
+   `finalizar_premium_pasarela`. Hazlo antes de desplegar el servidor.
+2. **Cuenta de servicio.** En Google Cloud, proyecto `lukapp-app`:
+   - **APIs y servicios → Biblioteca**: habilita *Google Play Android
+     Developer API*.
+   - **IAM y administración → Cuentas de servicio → Crear**: por ejemplo
+     `lukapp-play`. No necesita roles de Cloud.
+   - En la cuenta creada, **Claves → Agregar clave → JSON**. Guarda el archivo
+     en un lugar seguro, conviértelo a base64 y pégalo en
+     `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. Luego borra la copia local.
+3. **Acceso en Play Console.** **Usuarios y permisos → Invitar usuarios** con
+   el correo de la cuenta de servicio (`…@lukapp-app.iam.gserviceaccount.com`).
+   En la app LukApp dale **Ver datos financieros** y **Gestionar pedidos y
+   suscripciones**. El permiso puede tardar hasta un día en propagarse; mientras
+   tanto Google responde 401/403 y la verificación devuelve error.
+4. **Tema de Pub/Sub.** En Google Cloud → Pub/Sub, crea el tema
+   `play-rtdn` y en **Permisos** agrega a
+   `google-play-developer-notifications@system.gserviceaccount.com` con el rol
+   **Publicador de Pub/Sub**.
+5. **Suscripción push.** En ese tema, **Crear suscripción** → tipo *Push*,
+   con el extremo:
+
+   ```text
+   https://focus-62nt.onrender.com/api/pagos/google/notificaciones?token=EL_VALOR_DE_GOOGLE_PLAY_RTDN_TOKEN
+   ```
+
+   Deja los reintentos por defecto: LukApp responde 200 a lo que no tiene
+   sentido reintentar y error solo ante fallos pasajeros.
+6. **Play Console → Monetización → Configuración de monetización →
+   Notificaciones en tiempo real para desarrolladores**: pon el tema completo
+   `projects/lukapp-app/topics/play-rtdn` y pulsa **Enviar notificación de
+   prueba**. En los logs de Render debe verse la petición respondida con 200.
+7. **Prueba con licencias de prueba.** Agrega tu correo en **Configuración →
+   Pruebas de licencias**, compra el plan mensual desde la app (las
+   renovaciones de prueba ocurren cada pocos minutos) y comprueba en
+   `suscripciones` una fila `pasarela = 'google_play'` por cada renovación.
+   Cancela desde Play Store y verifica que Premium siga hasta su fecha; haz un
+   reembolso con revocación desde Play Console y verifica que Premium se
+   retire.
+
+### Notas de operación
+
+- Si la persona pasa de mensual a anual, Google emite un `purchaseToken`
+  nuevo y vence el viejo. El vencimiento del viejo no retira Premium mientras
+  exista otra compra de Google vigente de la misma cuenta.
+- Durante la gracia, Premium se mantiene con una referencia `orderId:gracia`
+  (como mínimo 3 días si Google no da fecha futura). Si el pago se recupera,
+  llega un pedido nuevo que la reemplaza; si pasa a *en espera*, se retira.
+- Una notificación de un token que el servidor aún no conoce se ignora con 200:
+  la cuenta ofuscada es un hash y no se puede invertir. La app lo verifica al
+  abrir, porque esa compra sigue sin reconocer.
+- Los reembolsos se hacen en Play Console. El botón **Retirar Premium** del
+  superadmin no cancela la suscripción en Google.
