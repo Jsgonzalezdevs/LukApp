@@ -4,7 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lukapp.datos.ClienteAsesor
 import app.lukapp.datos.TurnoChat
+import app.lukapp.dominio.AVISO_CATEGORIA_NO_ENCONTRADA
 import app.lukapp.dominio.AsesorContext
+import app.lukapp.dominio.BloqueAsesor
+import app.lukapp.dominio.Catalogo
+import app.lukapp.dominio.HallazgoAsesor
+import app.lukapp.dominio.PropuestaSugeridaAsesor
+import app.lukapp.dominio.RespuestaVisualAsesor
+import app.lukapp.dominio.convertirPropuestaSugerida
+import app.lukapp.dominio.esPreguntaDeHallazgo
+import app.lukapp.dominio.leerRespuestaVisual
+import app.lukapp.dominio.pideAnalisisIA
+import app.lukapp.dominio.serializarRespuestaVisual
+import app.lukapp.dominio.textoEntregaPropuesta
 import app.lukapp.dominio.ConexionIA
 import app.lukapp.dominio.EntradaMotorFinanciero
 import app.lukapp.dominio.PropuestaAsesor
@@ -34,6 +46,10 @@ import kotlinx.coroutines.withContext
 data class MensajeAsesor(
     val id: String, val esUsuario: Boolean, val texto: String, val sugerencias: List<String> = emptyList(), val proveedor: String? = null,
     val propuesta: PropuestaAsesor? = null, val accion: ParsedTransaction? = null, val acciones: List<ParsedTransaction> = emptyList(), val propuestaGuardando: Boolean = false, val propuestaConfirmada: Boolean = false, val propuestaError: String? = null,
+    /** Vista visual que el servidor ya llenó con cifras reales. */
+    val bloques: List<BloqueAsesor> = emptyList(),
+    /** Lo que Luki notó del expediente sin que se lo preguntaran. */
+    val hallazgo: HallazgoAsesor? = null,
 )
 
 /**
@@ -108,6 +124,12 @@ class ModeloAsesor(
     /** Insignia «Premium» del encabezado. Va ANTES del `init`: sin sesión la consulta termina al instante y la escribe. */
     val premium = MutableStateFlow(false)
     val valoraciones = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    /** Lo que Luki cuenta al abrir, antes de que la persona escriba (v11.16.0). Vacío si no hay sesión o falló. */
+    val resumenProactivo = MutableStateFlow<List<HallazgoAsesor>>(emptyList())
+    /** La respuesta que se está escribiendo en pantalla: lo visual y las sugerencias esperan a que termine. */
+    val escribiendoId = MutableStateFlow<String?>(null)
+    /** Avisos breves de la pantalla (un toast), como `mostrarToast` en la web. */
+    val toast = MutableStateFlow<String?>(null)
 
     init {
         verificar()
@@ -115,7 +137,13 @@ class ModeloAsesor(
             memoria = cliente.memoria().orEmpty()
             cliente.conversaciones()?.let { conversaciones.value = it }
         }
+        // Es un cálculo sobre los datos, sin IA: si falla, la pantalla queda como siempre.
+        viewModelScope.launch { resumenProactivo.value = cliente.resumenProactivo() }
     }
+
+    fun terminoEscritura(id: String) = escribiendoId.update { if (it == id) null else it }
+
+    private fun hallazgosConocidos(): List<HallazgoAsesor?> = resumenProactivo.value + mensajes.value.map { it.hallazgo }
 
     /** Guarda en orden (usuario antes que respuesta) y crea la conversación con el primer mensaje, como `guardarMensaje`. */
     private fun guardar(m: MensajeAsesor) {
@@ -129,7 +157,9 @@ class ModeloAsesor(
                     conversacionId.value = id
                     conversaciones.update { listOf(nueva) + it.filter { c -> c.id != nueva.id } }
                 }
-                if (cliente.guardarMensaje(id, !m.esUsuario, m.texto, m.proveedor)) {
+                // Con lo visual dentro: así el historial y el SuperAdmin conservan la vista.
+                val texto = if (m.esUsuario) m.texto else serializarRespuestaVisual(RespuestaVisualAsesor(m.texto, m.bloques, m.sugerencias, m.hallazgo))
+                if (cliente.guardarMensaje(id, !m.esUsuario, texto, m.proveedor)) {
                     val ahora = java.time.Instant.now().toString()
                     conversaciones.update { l -> l.map { if (it.id == id) it.copy(actualizadoEn = ahora) else it }.sortedByDescending { it.actualizadoEn } }
                 }
@@ -148,7 +178,14 @@ class ModeloAsesor(
             if (guardados == null) aviso.value = "No pudimos abrir esa conversación."
             else {
                 consulta?.cancel(); pensando.value = false; limpiarEstado()
-                mensajes.value = guardados.map { MensajeAsesor(it.id, it.rol != "assistant", it.texto, proveedor = it.proveedor) }
+                mensajes.value = guardados.map {
+                    val visual = if (it.rol == "assistant") leerRespuestaVisual(it.texto) else null
+                    MensajeAsesor(
+                        it.id, it.rol != "assistant", visual?.texto ?: it.texto, visual?.seguimientos.orEmpty(), it.proveedor,
+                        bloques = visual?.bloques.orEmpty(), hallazgo = visual?.hallazgo,
+                    )
+                }
+                escribiendoId.value = null
                 conversacionId.value = c.id; recordar = c.recordar; contexto = AsesorContext(); historialAbierto.value = false
             }
             cargandoConversacion.value = false
@@ -180,10 +217,29 @@ class ModeloAsesor(
     /** «Reintentar con IA»: quita el respaldo local anterior y vuelve a preguntar. */
     fun reintentar(vista: VistaInicio) { ultimoTexto?.let { procesar(it, vista, esReintento = true) } }
 
-    private fun agregarBot(texto: String, sugerencias: List<String> = emptyList(), proveedor: String? = null, propuesta: PropuestaAsesor? = null, accion: ParsedTransaction? = null, acciones: List<ParsedTransaction>? = null) {
-        val m = MensajeAsesor(nuevoId(), false, texto, sugerencias, proveedor, propuesta, accion, acciones.orEmpty())
+    private fun agregarBot(
+        texto: String, sugerencias: List<String> = emptyList(), proveedor: String? = null, propuesta: PropuestaAsesor? = null, accion: ParsedTransaction? = null, acciones: List<ParsedTransaction>? = null,
+        bloques: List<BloqueAsesor> = emptyList(), hallazgo: HallazgoAsesor? = null, escribir: Boolean = false,
+    ) {
+        val m = MensajeAsesor(nuevoId(), false, texto, sugerencias, proveedor, propuesta, accion, acciones.orEmpty(), bloques = bloques, hallazgo = hallazgo)
+        if (escribir) escribiendoId.value = m.id
         mensajes.update { it + m }
         guardar(m)
+    }
+
+    /**
+     * `usarPropuesta`: abre la propuesta editable. Desde un mensaje se pega a él; desde el resumen inicial llega como
+     * una respuesta nueva de Luki. Nada se guarda hasta que la persona pulse Confirmar.
+     */
+    fun usarPropuesta(sugerida: PropuestaSugeridaAsesor, catalogo: Catalogo, mensajeId: String? = null) {
+        val propuesta = convertirPropuestaSugerida(sugerida, catalogo)
+        if (propuesta == null) { toast.value = AVISO_CATEGORIA_NO_ENCONTRADA; return }
+        if (mensajeId != null) {
+            cambiar(mensajeId) { it.copy(propuesta = propuesta, propuestaConfirmada = false, propuestaError = null) }
+            return
+        }
+        val m = MensajeAsesor(nuevoId(), false, textoEntregaPropuesta(propuesta), proveedor = "Luki", propuesta = propuesta)
+        mensajes.update { it + m }
     }
 
     private fun limpiarEstado() { error.value = null; ultimoTexto = null }
@@ -195,7 +251,9 @@ class ModeloAsesor(
         if (esReintento) mensajes.update { if (it.lastOrNull()?.esUsuario == false) it.dropLast(1) else it }
         else MensajeAsesor(nuevoId(), true, t).let { u -> mensajes.update { it + u }; guardar(u) }
 
-        responderAyudaLukApp(t)?.let { agregarBot(it, proveedor = "Guía de LukApp"); limpiarEstado(); return }
+        val deHallazgo = esPreguntaDeHallazgo(t, hallazgosConocidos())
+        val hallazgosVistos = hallazgosConocidos().mapNotNull { it?.id }
+        if (!deHallazgo) responderAyudaLukApp(t)?.let { agregarBot(it, proveedor = "Guía de LukApp"); limpiarEstado(); return }
 
         pensando.value = true
         consulta = viewModelScope.launch {
@@ -207,26 +265,37 @@ class ModeloAsesor(
                 suspend fun local() = withContext(Dispatchers.Default) {
                     responderAsesor(t, libro.transacciones, libro.cajitas, saldos, libro.categorias, lexico, contexto, vista.contexto.liquidez.disponibleDiarioCop)
                 }
-                val simulacion = withContext(Dispatchers.Default) { simularPregunta(t, EntradaMotorFinanciero(libro, vista.hoy, vista.ajustes.periodo)) }
+                val simulacion = if (deHallazgo) null else withContext(Dispatchers.Default) { simularPregunta(t, EntradaMotorFinanciero(libro, vista.hoy, vista.ajustes.periodo)) }
+                // Una respuesta instantánea no dice nada sobre la IA: por eso no cambia el indicador a «Respuestas
+                // locales» (v11.13.3), que confundía al ver que la IA sí estaba.
                 if (simulacion != null) {
-                    agregarBot(simulacion.respuesta, proveedor = "Luki"); conexion.value = ConexionIA.LOCAL; limpiarEstado(); return@launch
+                    agregarBot(simulacion.respuesta, proveedor = "Luki"); limpiarEstado(); return@launch
                 }
-                if (!esReintento && propuesta == null) {
+                // Los análisis («Dime mi resumen») los responde la IA con tarjetas y gráficas; el motor local queda de respaldo.
+                if (!esReintento && propuesta == null && !deHallazgo && !pideAnalisisIA(t)) {
                     val rapida = local()
                     if (!esRespuestaFallbackAsesor(rapida)) {
                         contexto = rapida.newContext
                         agregarBot(rapida.text, rapida.suggestions.orEmpty(), "Luki", accion = rapida.action, acciones = rapida.actions)
-                        conexion.value = ConexionIA.LOCAL; limpiarEstado(); return@launch
+                        limpiarEstado(); return@launch
                     }
                 }
                 error.value = null; ultimoTexto = null
                 val idConsulta = "asesor-${System.currentTimeMillis()}-${java.util.UUID.randomUUID()}"
-                when (val r = cliente.consultar(t, historial, idConsulta, if (recordar) memoria.map { "${it.clave}: ${it.valor}" } else emptyList())) {
+                when (val r = cliente.consultar(t, historial, idConsulta, if (recordar) memoria.map { "${it.clave}: ${it.valor}" } else emptyList(), hallazgosVistos)) {
                     is ClienteAsesor.Respuesta.Texto -> {
                         // El modelo redacta, pero lo que se puede guardar lo decide el parser: sin movimiento real no hay botón.
                         val deteccion = withContext(Dispatchers.Default) { detectarMovimiento(t, libro.transacciones, libro.cajitas, libro.categorias, lexico, contexto) }
                         contexto = deteccion.newContext
-                        agregarBot(r.texto, proveedor = r.proveedor, propuesta = propuesta, accion = if (propuesta != null) null else deteccion.propuesta?.action, acciones = if (propuesta != null) null else deteccion.propuesta?.actions); conexion.value = ConexionIA.EN_LINEA }
+                        agregarBot(
+                            r.texto, r.seguimientos, r.proveedor,
+                            // Lo que la persona escribió manda sobre lo que Luki propone.
+                            propuesta = propuesta ?: convertirPropuestaSugerida(r.propuesta, vista.catalogo),
+                            accion = if (propuesta != null) null else deteccion.propuesta?.action, acciones = if (propuesta != null) null else deteccion.propuesta?.actions,
+                            bloques = r.bloques, hallazgo = r.hallazgo, escribir = true,
+                        )
+                        conexion.value = ConexionIA.EN_LINEA
+                    }
                     is ClienteAsesor.Respuesta.Error -> {
                         conexion.value = ConexionIA.LOCAL
                         error.value = r.mensaje; ultimoTexto = t
@@ -264,7 +333,7 @@ class ModeloAsesor(
 
     fun nuevaConversacion() {
         consulta?.cancel()
-        mensajes.value = emptyList(); limpiarEstado(); pensando.value = false; contexto = AsesorContext()
+        mensajes.value = emptyList(); limpiarEstado(); pensando.value = false; contexto = AsesorContext(); escribiendoId.value = null
         conversacionId.value = null; historialAbierto.value = false
     }
 }

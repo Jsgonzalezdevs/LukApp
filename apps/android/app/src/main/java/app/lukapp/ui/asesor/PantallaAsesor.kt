@@ -38,6 +38,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lukapp.dominio.ConexionIA
+import app.lukapp.dominio.MS_POR_PASO_PENSANDO
+import app.lukapp.dominio.PASOS_PENSANDO
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import app.lukapp.dominio.POSES_LUKI
 import app.lukapp.dominio.SALUDO_ASESOR
 import app.lukapp.dominio.SUGERENCIAS_ASESOR
@@ -59,9 +63,16 @@ private fun Luki(archivo: String, descripcion: String, tamano: androidx.compose.
     AsyncImage(model = "file:///android_asset/brand/$archivo", contentDescription = descripcion, contentScale = ContentScale.Fit, modifier = Modifier.size(tamano))
 }
 
-/** AsesorView.tsx (primer corte): chat con la IA del servidor, sin motor local ni historial guardado. */
+/**
+ * AsesorView.tsx: chat con Luki. Las respuestas de la IA traen tarjetas y barras con cifras del servidor, lo que Luki
+ * notó y preguntas para seguir; al abrir, Luki cuenta primero lo que vio en tus finanzas.
+ */
 @Composable
-fun PantallaAsesor(modelo: ModeloAsesor, vista: app.lukapp.ui.VistaInicio, alFijarPresupuesto: suspend (String, Long) -> Boolean, alCrearMeta: suspend (String, Long, String?) -> Boolean, alRevisarMovimiento: (app.lukapp.dominio.voz.ParsedTransaction) -> Unit, modifier: Modifier = Modifier) {
+fun PantallaAsesor(
+    modelo: ModeloAsesor, vista: app.lukapp.ui.VistaInicio, alFijarPresupuesto: suspend (String, Long) -> Boolean, alCrearMeta: suspend (String, Long, String?) -> Boolean,
+    alRevisarMovimiento: (app.lukapp.dominio.voz.ParsedTransaction) -> Unit, modifier: Modifier = Modifier,
+    alIrASeccion: (app.lukapp.dominio.SeccionAccionAsesor) -> Unit = {},
+) {
     val c = LukApp.colores
     val mensajes by modelo.mensajes.collectAsState()
     val pensando by modelo.pensando.collectAsState()
@@ -69,12 +80,22 @@ fun PantallaAsesor(modelo: ModeloAsesor, vista: app.lukapp.ui.VistaInicio, alFij
     val error by modelo.error.collectAsState()
     val valoraciones by modelo.valoraciones.collectAsState()
     val premium by modelo.premium.collectAsState()
+    val resumen by modelo.resumenProactivo.collectAsState()
+    val escribiendoId by modelo.escribiendoId.collectAsState()
+    val toast by modelo.toast.collectAsState()
+    // Cambiar de paso hace visible que la IA trabaja de verdad, en vez de un texto quieto un minuto.
+    var pasoPensando by remember { mutableStateOf(0) }
+    LaunchedEffect(pensando) {
+        pasoPensando = 0
+        while (pensando && pasoPensando < PASOS_PENSANDO.size - 1) { kotlinx.coroutines.delay(MS_POR_PASO_PENSANDO); pasoPensando++ }
+    }
     LaunchedEffect(Unit) { modelo.actualizarPlan() }
     val contexto = androidx.compose.ui.platform.LocalContext.current
     val lector = remember { LectorVoz(contexto) }
     androidx.compose.runtime.DisposableEffect(lector) { onDispose { lector.liberar() } }
     val hablandoId by lector.hablando.collectAsState()
     val avisoLector by lector.aviso.collectAsState()
+    LaunchedEffect(toast) { toast?.let { android.widget.Toast.makeText(contexto, it, android.widget.Toast.LENGTH_SHORT).show(); modelo.toast.value = null } }
     LaunchedEffect(avisoLector) { avisoLector?.let { android.widget.Toast.makeText(contexto, it, android.widget.Toast.LENGTH_SHORT).show(); lector.aviso.value = null } }
     var entrada by remember { mutableStateOf("") }
     val fase by modelo.faseDictado.collectAsState()
@@ -120,41 +141,54 @@ fun PantallaAsesor(modelo: ModeloAsesor, vista: app.lukapp.ui.VistaInicio, alFij
         }
 
         if (mensajes.isEmpty()) {
-            Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val (archivo, alt) = POSES_LUKI[modelo.poseLuki]
-                Luki(archivo, alt, 144.dp)
+                // Con el resumen, Luki se achica para que todo quepa encima de la caja de texto.
+                Luki(archivo, alt, if (resumen.isNotEmpty()) 96.dp else 144.dp)
                 Text(SALUDO_ASESOR, style = LukApp.tipo.de(15, 400, 1.35f), color = c.inkSoft, textAlign = TextAlign.Center)
+                if (resumen.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                    ResumenProactivo(resumen, pensando, alPreguntar = { enviar(it) }, alUsarPropuesta = { p -> modelo.usarPropuesta(p, vista.catalogo) })
+                }
                 FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SUGERENCIAS_ASESOR.forEach { s ->
+                    // Con el resumen arriba, cuatro atajos bastan: seis empujaban la pantalla debajo de la caja de texto.
+                    (if (resumen.isNotEmpty()) SUGERENCIAS_ASESOR.take(4) else SUGERENCIAS_ASESOR).forEach { s ->
                         Text(s, Modifier.clip(Medidas.formaPildora).background(c.soft).pulsable(alPulsar = { enviar(s) }).padding(horizontal = 12.dp, vertical = 8.dp), style = LukApp.tipo.de(13, 600, 1.4f), color = c.ink)
                     }
                 }
             }
         } else {
+            // Solo la última respuesta ofrece cómo seguir: si la persona ya escribió después, esas sugerencias quedaron viejas.
+            val idUltimaRespuesta = mensajes.lastOrNull()?.takeIf { !it.esUsuario }?.id
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = lista, verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 items(mensajes, key = { it.id }) { m ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (m.esUsuario) Alignment.End else Alignment.Start), verticalAlignment = Alignment.Bottom) {
                         if (!m.esUsuario) Luki("luki-nutria-saludo-transparente.png", "Luki, mascota del asesor", 40.dp)
                         val forma = RoundedCornerShape(20.dp, 20.dp, if (m.esUsuario) 0.dp else 20.dp, if (m.esUsuario) 20.dp else 0.dp)
-                        Column(Modifier.widthIn(max = 280.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            m.texto, Modifier.clip(forma).background(if (m.esUsuario) c.accent else c.soft).padding(12.dp),
-                            style = LukApp.tipo.de(15, if (m.esUsuario) 500 else 400, 1.6f), color = if (m.esUsuario) c.onAccent else c.ink,
-                        )
-                        if (!m.esUsuario && m.texto.isNotBlank()) AccionesMensaje(m.texto, valoraciones[m.id], pensando, { u -> modelo.valorar(m.id, u) }, { modelo.regenerar(m.id, vista) }, hablandoId == m.id, { lector.alternar(m.id, m.texto) })
+                        val escribiendo = m.id == escribiendoId
+                        // Las tarjetas necesitan más ancho que una burbuja de texto.
+                        Column(Modifier.widthIn(max = if (m.bloques.isNotEmpty() || m.hallazgo != null) 320.dp else 280.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (m.esUsuario) Text(
+                            m.texto, Modifier.clip(forma).background(c.accent).padding(12.dp),
+                            style = LukApp.tipo.de(15, 500, 1.6f), color = c.onAccent,
+                        ) else Box(Modifier.clip(forma).background(c.soft).padding(12.dp)) {
+                            RespuestaAsesor(
+                                m, escribiendo, pensando, LukApp.tipo.de(15, 400, 1.6f),
+                                alTerminarEscritura = { modelo.terminoEscritura(m.id) }, alIrASeccion = alIrASeccion,
+                                alPreguntar = { enviar(it) }, alUsarPropuesta = { p -> modelo.usarPropuesta(p, vista.catalogo, m.id) },
+                            )
+                        }
+                        if (!m.esUsuario && m.texto.isNotBlank()) AccionesMensaje(m.texto, valoraciones[m.id], pensando, { u -> modelo.valorar(m.id, u) }, { modelo.regenerar(m.id, vista) }, hablandoId == m.id, { lector.alternar(m.id, m.texto.replace("**", "")) })
                         m.accion?.let { EfectoMovimiento(it, "Revisar y editar movimiento", vista) { alRevisarMovimiento(it) } }
                         m.acciones.forEachIndexed { i, a -> EfectoMovimiento(a, "Revisar y editar movimiento ${i + 1}", vista) { alRevisarMovimiento(a) } }
-                        if (m.propuesta != null) TarjetaPropuesta(m, vista, vista.catalogo, alEditar = { f -> modelo.editarPropuesta(m.id, f) }, alConfirmar = { modelo.confirmarPropuesta(m.id, alFijarPresupuesto, alCrearMeta) })
-                        if (m.sugerencias.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            m.sugerencias.forEach { s -> Text(s, Modifier.clip(Medidas.formaPildora).background(c.soft).pulsable(habilitado = !pensando, alPulsar = { enviar(s) }).padding(horizontal = 12.dp, vertical = 8.dp), style = LukApp.tipo.de(13, 600, 1.4f), color = c.ink) }
-                        }
+                        if (m.propuesta != null && !escribiendo) TarjetaPropuesta(m, vista, vista.catalogo, alEditar = { f -> modelo.editarPropuesta(m.id, f) }, alConfirmar = { modelo.confirmarPropuesta(m.id, alFijarPresupuesto, alCrearMeta) })
+                        if (m.id == idUltimaRespuesta && !pensando && !escribiendo && m.sugerencias.isNotEmpty()) SeguimientosAsesor(m.sugerencias, pensando) { enviar(it) }
                         }
                     }
                 }
                 if (pensando) item {
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Luki("luki-pensando-transparente.webp", "Luki, pensando", 40.dp)
-                        Text("Analizando tus finanzas...", Modifier.clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 0.dp)).background(c.card).padding(horizontal = 16.dp, vertical = 12.dp), style = LukApp.tipo.xs, color = c.inkSoft)
+                        Text(PASOS_PENSANDO[pasoPensando], Modifier.clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 0.dp)).background(c.card).padding(horizontal = 16.dp, vertical = 12.dp), style = LukApp.tipo.xs, color = c.inkSoft)
                     }
                 }
             }
