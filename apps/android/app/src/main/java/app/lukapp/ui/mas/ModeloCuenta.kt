@@ -96,6 +96,16 @@ class ModeloCuenta(private val cliente: ClienteCuenta, private val sesion: Servi
         }
     }
 
+    /**
+     * Devuelve el error para enseñarlo, o null si quedó guardado; el apodo nuevo se
+     * refleja enseguida en la tarjeta de arriba sin volver a consultar.
+     */
+    suspend fun cambiarApodo(entrada: String): String? =
+        when (val r = app.lukapp.dominio.cambiarApodo(entrada, cliente::enviarApodo)) {
+            is app.lukapp.dominio.ResultadoCambioApodo.Guardado -> { _apodo.value = r.apodo; null }
+            is app.lukapp.dominio.ResultadoCambioApodo.Fallo -> r.error
+        }
+
     /** Devuelve el error para enseñarlo, o null si se guardó. */
     suspend fun cambiarContrasena(nueva: String): String? = sesion.cambiarContrasena(nueva)
 

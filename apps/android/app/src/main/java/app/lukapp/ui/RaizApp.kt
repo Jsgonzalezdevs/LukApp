@@ -50,6 +50,7 @@ import app.lukapp.ui.iconos.Lucide
 import app.lukapp.ui.inicio.PantallaInicio
 import app.lukapp.ui.mas.DialogoRegaloPremium
 import app.lukapp.ui.shell.BarraNavegacion
+import app.lukapp.ui.shell.fuenteVidrio
 import app.lukapp.ui.shell.Seccion
 import app.lukapp.ui.tema.LukApp
 import app.lukapp.ui.tema.Medidas
@@ -111,9 +112,11 @@ fun ShellLukApp(
             PantallaCarga()
         } else {
             var refrescando by remember { mutableStateOf(false) }
+            val fondoVidrio = app.lukapp.ui.shell.rememberFondoVidrio()
             LaunchedEffect(estado) { if (estado != EstadoSincronizacion.CARGANDO && refrescando) { refrescando = false; hapticos.disparar(Haptico.SELECTION) } }
             AnimatedContent(
                 targetState = seccion,
+                modifier = Modifier.fuenteVidrio(fondoVidrio),
                 transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(0)) },
                 label = "seccion",
             ) { s ->
@@ -185,7 +188,8 @@ fun ShellLukApp(
                                 else -> PantallaSinMigrar(s)
                             }
                             Box(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                            Box(Modifier.size(136.dp))
+                            // La barra de anotar (64dp) va 12dp sobre la de secciones: el final del contenido no queda tapado.
+                            Box(Modifier.size(Medidas.navAlto + 12.dp + 64.dp + 8.dp))
                         }
                     }
                 }
@@ -200,7 +204,8 @@ fun ShellLukApp(
             BarraNavegacion(
                 actual = seccion,
                 alElegir = { modelo.seccion.value = it },
-                modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 16.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 12.dp),
+                fondo = fondoVidrio,
             )
             val buscar by modelo.buscarAbierto.collectAsState()
             if (buscar) app.lukapp.ui.inicio.PantallaBuscar(
@@ -482,8 +487,8 @@ private fun androidx.compose.foundation.layout.BoxScope.CapaAnotar(
             alMicrofono = alMicrofono,
             alCamara = { eligiendoFoto = true },
             escaneando = escaneando,
-            // 12dp sobre la barra inferior de 60dp (`--fin-nav-h + 0.75rem`).
-            modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 72.dp),
+            // 12dp sobre la barra inferior (`--fin-nav-h + 0.75rem`).
+            modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = Medidas.navAlto + 12.dp),
         )
     }
     if (eligiendoFoto) {

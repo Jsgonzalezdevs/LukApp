@@ -26,8 +26,16 @@ data class SuscripcionPlan(val ciclo: String, val venceEn: String) {
     val esRegalo get() = ciclo == "cortesia"
 }
 
+/** Cuánto lleva la persona este mes de los tres cupos que se gastan (`consumo` de `/api/mi-plan`). */
+data class ConsumoPlan(val dictados: Long, val asesorIa: Long, val extractos: Long)
+
 /** Origen: `BeneficiosPremium.tsx` (`PlanParaBeneficios`): lo que la página de beneficios lee de `GET /api/mi-plan`. */
-data class PlanBeneficios(val codigo: String, val beneficiosPremium: List<BeneficioPlan>, val suscripcion: SuscripcionPlan?) {
+data class PlanBeneficios(
+    val codigo: String,
+    val beneficiosPremium: List<BeneficioPlan>,
+    val suscripcion: SuscripcionPlan?,
+    val consumo: ConsumoPlan? = null,
+) {
     val esPremium get() = codigo == "premium"
     val esRegalo get() = suscripcion?.esRegalo == true
     /** Solo los que el equipo tiene encendidos: uno apagado no se promete. */
@@ -64,7 +72,61 @@ fun leerPlanBeneficios(texto: String): PlanBeneficios? {
         val vence = texto(s, "venceEn") ?: return@let null
         SuscripcionPlan(ciclo, vence)
     }
-    return PlanBeneficios(codigo, lista.mapNotNull(::leerBeneficio), suscripcion)
+    val consumo = (cuerpo["consumo"] as? JsonObject)?.let { c ->
+        ConsumoPlan(numeroSeguro(c["dictados"]), numeroSeguro(c["asesorIa"]), numeroSeguro(c["extractos"]))
+    }
+    return PlanBeneficios(codigo, lista.mapNotNull(::leerBeneficio), suscripcion, consumo)
+}
+
+/** `numeroSeguro` de la web: lo que no sea un número finito y no negativo cuenta como cero. */
+private fun numeroSeguro(valor: Any?): Long {
+    val p = valor as? JsonPrimitive ?: return 0
+    if (p is JsonNull || p.isString) return 0
+    val n = p.doubleOrNull ?: return 0
+    return if (n.isFinite() && n >= 0) n.toLong() else 0
+}
+
+/** Solo estos tres cupos se gastan mes a mes; los demás son capacidad, no consumo. */
+private val USO_DEL_MES: Map<String, Pair<(ConsumoPlan) -> Long, String>> = mapOf(
+    "dictado" to Pair({ c: ConsumoPlan -> c.dictados }, "registros por voz"),
+    "asesor_ia" to Pair({ c: ConsumoPlan -> c.asesorIa }, "consultas al Asesor"),
+    "extracto" to Pair({ c: ConsumoPlan -> c.extractos }, "extractos"),
+)
+
+/** El medidor de un cupo en «Tu mes en Premium» (`MedidorUso` de la web), ya calculado. */
+data class MedidaUso(val beneficio: BeneficioPlan, val usado: Long, val unidad: String) {
+    val limite: Long? get() = beneficio.limite
+    /** De 0 a 1; sin límite no hay barra que llenar. */
+    val proporcion: Float get() = limite?.takeIf { it > 0 }?.let { minOf(1f, usado.toFloat() / it) } ?: 0f
+    val quedan: Long? get() = limite?.let { maxOf(0, it - usado) }
+    /** «de 200» junto al número usado, o la unidad cuando no hay tope. */
+    val contra: String get() = limite?.let { "de ${formatAmountInput(it)}" } ?: unidad
+    val textoQuedan: String get() = when (val q = quedan) {
+        null -> "Sin límite este mes"
+        0L -> "Ya usaste todo el cupo de este mes"
+        else -> "Te quedan ${formatAmountInput(q)} este mes"
+    }
+}
+
+/** Los medidores que se muestran: solo a quien es Premium y solo si el servidor mandó el consumo. */
+fun cuposDelMes(plan: PlanBeneficios): List<MedidaUso> {
+    val consumo = plan.consumo ?: return emptyList()
+    if (!plan.esPremium) return emptyList()
+    return plan.activos.mapNotNull { b ->
+        val (campo, unidad) = USO_DEL_MES[b.clave] ?: return@mapNotNull null
+        if (b.tipoValor != "cupo") null else MedidaUso(b, campo(consumo), unidad)
+    }
+}
+
+/**
+ * `diasDeRegalo` de lib/regaloPremium.ts: días de calendario en Bogotá entre hoy y el
+ * vencimiento. Uno que vence hoy sigue siendo un día de Premium; una fecha rara da 0.
+ */
+fun diasDeRegalo(desde: java.time.Instant, venceEn: String): Int {
+    val hasta = runCatching { java.time.OffsetDateTime.parse(venceEn).toInstant() }.getOrNull() ?: return 0
+    val inicio = desde.atZone(ZONA_BOGOTA).toLocalDate()
+    val fin = hasta.atZone(ZONA_BOGOTA).toLocalDate()
+    return maxOf(1, java.time.temporal.ChronoUnit.DAYS.between(inicio, fin).toInt())
 }
 
 /** El cupo en grande: un número, «Sin límite» o «Incluido». */
