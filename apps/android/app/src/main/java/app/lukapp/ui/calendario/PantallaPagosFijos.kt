@@ -1,5 +1,8 @@
 package app.lukapp.ui.calendario
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import app.lukapp.ui.comun.conCursorAlFinal
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -280,7 +283,7 @@ internal fun CampoTexto(valor: String, alCambiar: (String) -> Unit, marcador: St
     val c = LukApp.colores
     val estilo = LukApp.tipo.de(17, 400, 1.3f)
     BasicTextField(
-        value = valor, onValueChange = alCambiar, singleLine = true, textStyle = estilo.copy(color = c.ink), cursorBrush = SolidColor(c.accent),
+        value = valor.conCursorAlFinal(), onValueChange = { alCambiar(it.text) }, singleLine = true, textStyle = estilo.copy(color = c.ink), cursorBrush = SolidColor(c.accent),
         keyboardOptions = KeyboardOptions(keyboardType = if (numerico) KeyboardType.Number else KeyboardType.Text),
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = descripcion }.clip(Medidas.formaControl).border(1.dp, c.line, Medidas.formaControl).background(c.sobreFondo(c.card)).padding(horizontal = 12.dp, vertical = 12.dp),
         decorationBox = { interno -> Box { if (valor.isEmpty()) Text(marcador, style = estilo, color = c.inkGhost); interno() } },

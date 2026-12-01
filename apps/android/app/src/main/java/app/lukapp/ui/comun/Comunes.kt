@@ -1,5 +1,7 @@
 package app.lukapp.ui.comun
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -109,3 +111,12 @@ fun Emoji(texto: String, tamano: Int, modifier: Modifier = Modifier) {
         overflow = TextOverflow.Clip,
     )
 }
+
+/**
+ * Para los campos de monto que se reformatean con puntos mientras se escribe.
+ *
+ * Con un `String` suelto el cursor se queda en su posición mientras el texto crece
+ * (por los puntos nuevos) y los dígitos siguientes caen en medio: 1.420.000 salía
+ * como 1.002.040. Con el cursor siempre al final, cada dígito entra donde debe.
+ */
+fun String.conCursorAlFinal(): TextFieldValue = TextFieldValue(this, TextRange(length))

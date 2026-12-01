@@ -55,3 +55,20 @@ export const conPuntos = (texto: string): string => {
   const digitos = texto.replace(/\D/g, '');
   return digitos === '' ? '' : formatAmountInput(Number(digitos));
 };
+
+/**
+ * Escribe el texto ya formateado directo en el input y deja el cursor al final.
+ *
+ * El teclado de Android mantiene una "composición" de lo que va tecleando; si React
+ * reemplaza el valor después, el teclado vuelve a pegar lo ya escrito (1.420.000
+ * terminaba como 1.002.040). Poniendo nosotros el mismo valor antes, React no lo
+ * toca y el teclado no se confunde.
+ */
+export const fijarMontoEnInput = (
+  input: { value: string; setSelectionRange: (inicio: number, fin: number) => void },
+  formateado: string,
+): void => {
+  if (input.value !== formateado) input.value = formateado;
+  const fin = formateado.length;
+  try { input.setSelectionRange(fin, fin); } catch { /* algunos tipos de input no lo permiten */ }
+};

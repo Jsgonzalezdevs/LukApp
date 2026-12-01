@@ -87,10 +87,9 @@ export const DineroView: React.FC<DineroViewProps> = ({
         </p>
       </div>
       <p className="-mt-6 text-center text-[13px] text-[var(--fin-ink-faint)]">
-        Saldo total menos ahorros reservados y obligaciones.
+        Saldo total menos ahorros reservados y obligaciones. Toca una cuenta para actualizar su saldo.
       </p>
 
-      {onAbrirHerramienta ? <AccesosFunciones paneles={['metas', 'extractos']} onAbrir={onAbrirHerramienta} /> : null}
       {vivas.length === 0 ? (
         <div className="rounded-[var(--fin-r-card)] border border-dashed border-[var(--fin-line)] px-5 py-8 text-center">
           <p className="text-[17px] font-semibold text-[var(--fin-ink)]">Empieza por tu banco</p>
@@ -244,7 +243,7 @@ export const DineroView: React.FC<DineroViewProps> = ({
           </button>
         </div>
       ) : null}
-      {onAbrirHerramienta ? <details className="rounded-[var(--fin-r-card)] border border-[var(--fin-line)] p-4"><summary className="cursor-pointer font-semibold text-[var(--fin-ink)]">Compartir gastos e impuestos</summary><div className="mt-3"><AccesosFunciones paneles={['compartido', 'vaquitas', 'dividir-cuenta', 'gmf']} onAbrir={onAbrirHerramienta} /></div></details> : null}
+      {onAbrirHerramienta ? <details className="rounded-[var(--fin-r-card)] border border-[var(--fin-line)] p-4"><summary className="cursor-pointer font-semibold text-[var(--fin-ink)]">Más herramientas</summary><div className="mt-3"><AccesosFunciones paneles={['metas', 'extractos', 'compartido', 'vaquitas', 'dividir-cuenta', 'gmf']} onAbrir={onAbrirHerramienta} /></div></details> : null}
     </div>
   );
 };

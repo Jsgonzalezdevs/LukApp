@@ -1,5 +1,8 @@
 package app.lukapp.ui.anotar
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import app.lukapp.ui.comun.conCursorAlFinal
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -350,8 +353,8 @@ fun PantallaCaptura(
                         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (esGasto) "−$" else "+$", style = estiloCifra)
                             BasicTextField(
-                                value = formatAmountInput(amountCop),
-                                onValueChange = { t -> digitos = t.filter(Char::isDigit).replaceFirst(Regex("^0+(?=\\d)"), "").take(12) },
+                                value = formatAmountInput(amountCop).conCursorAlFinal(),
+                                onValueChange = { v -> digitos = v.text.filter(Char::isDigit).replaceFirst(Regex("^0+(?=\\d)"), "").take(12) },
                                 textStyle = estiloCifra, singleLine = true, enabled = !guardando,
                                 cursorBrush = SolidColor(colorMonto),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

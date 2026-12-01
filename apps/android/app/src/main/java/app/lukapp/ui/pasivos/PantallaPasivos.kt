@@ -1,5 +1,8 @@
 package app.lukapp.ui.pasivos
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import app.lukapp.ui.comun.conCursorAlFinal
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -346,7 +349,7 @@ private fun Campo(valor: String, alCambiar: (String) -> Unit, marcador: String, 
     val c = LukApp.colores
     val estilo = if (grande) LukApp.tipo.de(20, 600, 1.2f).copy(fontFeatureSettings = CIFRAS_TABULARES) else LukApp.tipo.de(17, 400, 1.3f)
     BasicTextField(
-        value = valor, onValueChange = alCambiar, singleLine = true, textStyle = estilo.copy(color = c.ink), cursorBrush = SolidColor(c.accent),
+        value = valor.conCursorAlFinal(), onValueChange = { alCambiar(it.text) }, singleLine = true, textStyle = estilo.copy(color = c.ink), cursorBrush = SolidColor(c.accent),
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
         modifier = modifier.let { if (descripcion != null) it.semantics { contentDescription = descripcion } else it },
         decorationBox = { interno -> Box { if (valor.isEmpty()) Text(marcador, style = estilo, color = c.inkGhost); interno() } },

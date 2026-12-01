@@ -1,5 +1,8 @@
 package app.lukapp.ui.cuenta
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import app.lukapp.ui.comun.conCursorAlFinal
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -100,7 +103,7 @@ fun PanelTransferir(origen: Cajita, todas: List<Cajita>, alTransferir: suspend (
         Text("CUÁNTO", Modifier.padding(top = 20.dp), style = LukApp.tipo.de(13, 500, 1.3f, 0.05f), color = c.inkFaint)
         val estilo = LukApp.tipo.de(17, 400, 1.3f).copy(fontFeatureSettings = CIFRAS_TABULARES)
         BasicTextField(
-            value = monto, onValueChange = { monto = conPuntos(it); error = null }, singleLine = true, enabled = !ocupado,
+            value = monto.conCursorAlFinal(), onValueChange = { monto = conPuntos(it.text); error = null }, singleLine = true, enabled = !ocupado,
             textStyle = estilo.copy(color = c.ink), cursorBrush = SolidColor(c.accent), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.padding(top = 8.dp).fillMaxWidth().semantics { contentDescription = "Monto a enviar" }.clip(Medidas.formaCard).border(2.dp, c.line, Medidas.formaCard).background(c.bg).padding(horizontal = 16.dp, vertical = 12.dp),
             decorationBox = { interno -> Box { if (monto.isEmpty()) Text("0", style = estilo, color = c.inkGhost); interno() } },

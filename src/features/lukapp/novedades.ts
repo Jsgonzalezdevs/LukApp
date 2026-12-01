@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '11.21.1', fecha: '2026-12-01', texto: 'Escribir un monto con el teclado del celular ya no se enreda: 1.420.000 queda como 1.420.000. Y en Dinero ahora ves primero tus cuentas, para actualizar los saldos sin pasar por una lista de herramientas. 💸' },
   { version: '11.21.0', fecha: '2026-11-30', texto: 'La pantalla Cuenta de la app de Android se rehízo con más aire y orden: tu perfil, tu plan, la sincronización y las salidas van en grupos limpios, y en Premium el plan anual se destaca frente al mensual. Se ve bien en claro y en oscuro. ✨' },
   { version: '11.20.1', fecha: '2026-11-30', texto: 'En Android, la pantalla de entrada vuelve a decir solo "Tu correo" (se había colado un "o demo"). Además, si el acceso con Google falla, ahora queda registrado el motivo para poder arreglarlo. 🔧' },
   { version: '11.20.0', fecha: '2026-11-30', texto: 'En la app de Android ya puedes pasarte a Premium sin salir de LukApp: elige mensual o anual y paga con tu cuenta de Google Play. Lo cancelas cuando quieras desde Play y tu Premium te sirve igual en la web. 💜' },

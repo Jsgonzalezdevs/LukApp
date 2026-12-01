@@ -142,18 +142,10 @@ fun PantallaDinero(
             )
             // `-mt-6` dentro de un gap-8: la nota queda a 8dp de la cifra.
             Text(
-                "Saldo total menos ahorros reservados y obligaciones.",
+                "Saldo total menos ahorros reservados y obligaciones. Toca una cuenta para actualizar su saldo.",
                 Modifier.padding(top = 8.dp), style = LukApp.tipo.xs, color = c.inkFaint, textAlign = TextAlign.Center,
             )
         }
-
-        // AccesosFunciones de DineroView: lo que se abre desde aquí (Metas y 4x1000; los demás paneles llegan con su versión).
-        if (alAbrirMetas != null) app.lukapp.ui.mes.AccesoFuncion("Metas de ahorro", "Ponte un objetivo y mira cuánto te falta", alAbrirMetas)
-        if (alAbrirGmf != null) app.lukapp.ui.mes.AccesoFuncion("Impuesto 4x1000", "Cuánto te está costando y en qué cuenta", alAbrirGmf)
-        if (alAbrirDivision != null) app.lukapp.ui.mes.AccesoFuncion("Dividir cuenta y propina", "Calcula cuánto le toca a cada uno en salidas y anota tu parte", alAbrirDivision)
-        if (alAbrirExtractos != null) app.lukapp.ui.mes.AccesoFuncion("Importar extractos", "Sube el PDF que te manda el banco", alAbrirExtractos)
-        if (alAbrirEspacios != null) app.lukapp.ui.mes.AccesoFuncion("Finanzas en Pareja / Compartidas", "Cuentas claras con tu pareja, viajes y gastos del hogar", alAbrirEspacios)
-        if (alAbrirVaquitas != null) app.lukapp.ui.mes.AccesoFuncion("Vaquitas y Gastos Compartidos", "Arma vacas para paseos, asados o salidas y salda deudas", alAbrirVaquitas)
 
         if (vivas.isEmpty()) {
             Column(
@@ -220,6 +212,25 @@ fun PantallaDinero(
                 Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.soft).pulsable { alAbrirPasivos(TipoCajita.TARJETA) }.padding(horizontal = 16.dp, vertical = 16.dp),
                 style = LukApp.tipo.de(15, 600, 1.4f), color = c.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
+        }
+
+        // Las cuentas van primero: es donde la gente actualiza sus saldos. Las herramientas quedan plegadas al final.
+        val hayHerramientas = listOf<Any?>(alAbrirMetas, alAbrirGmf, alAbrirDivision, alAbrirExtractos, alAbrirEspacios, alAbrirVaquitas).any { it != null }
+        if (hayHerramientas) {
+            var abiertas by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            Text(
+                if (abiertas) "Más herramientas  ▴" else "Más herramientas  ▾",
+                Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.soft).pulsable { abiertas = !abiertas }.padding(horizontal = 16.dp, vertical = 16.dp),
+                style = LukApp.tipo.de(15, 600, 1.4f), color = c.ink, textAlign = TextAlign.Center,
+            )
+            if (abiertas) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (alAbrirMetas != null) app.lukapp.ui.mes.AccesoFuncion("Metas de ahorro", "Ponte un objetivo y mira cuánto te falta", alAbrirMetas)
+            if (alAbrirGmf != null) app.lukapp.ui.mes.AccesoFuncion("Impuesto 4x1000", "Cuánto te está costando y en qué cuenta", alAbrirGmf)
+            if (alAbrirDivision != null) app.lukapp.ui.mes.AccesoFuncion("Dividir cuenta y propina", "Calcula cuánto le toca a cada uno en salidas y anota tu parte", alAbrirDivision)
+            if (alAbrirExtractos != null) app.lukapp.ui.mes.AccesoFuncion("Importar extractos", "Sube el PDF que te manda el banco", alAbrirExtractos)
+            if (alAbrirEspacios != null) app.lukapp.ui.mes.AccesoFuncion("Finanzas en Pareja / Compartidas", "Cuentas claras con tu pareja, viajes y gastos del hogar", alAbrirEspacios)
+            if (alAbrirVaquitas != null) app.lukapp.ui.mes.AccesoFuncion("Vaquitas y Gastos Compartidos", "Arma vacas para paseos, asados o salidas y salda deudas", alAbrirVaquitas)
+            }
         }
     }
 }

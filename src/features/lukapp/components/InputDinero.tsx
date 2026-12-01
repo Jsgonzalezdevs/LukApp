@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatAmountInput, parseAmountInput, parseSaldoInput } from '../lib/formatCop';
+import { fijarMontoEnInput, formatAmountInput, parseAmountInput, parseSaldoInput } from '../lib/formatCop';
 
 interface InputDineroProps {
   /** El valor en centavos (o null). */
@@ -51,7 +51,6 @@ export const InputDinero = React.forwardRef<HTMLInputElement, InputDineroProps>(
 
     const manejarCambio = (e: React.ChangeEvent<HTMLInputElement>) => {
       const nuevoTexto = e.target.value;
-      setTexto(nuevoTexto);
 
       // Parsea: tolera cualquier formato de entrada.
       const leer = tipo === 'saldo' ? parseSaldoInput : parseAmountInput;
@@ -59,9 +58,9 @@ export const InputDinero = React.forwardRef<HTMLInputElement, InputDineroProps>(
 
       // Devuelve al padre, y reformatea el texto para que se vea bonito.
       onChange(numero);
-      if (numero !== null) {
-        setTexto(formatAmountInput(numero));
-      }
+      const mostrado = numero !== null ? formatAmountInput(numero) : nuevoTexto.replace(/\D/g, '');
+      fijarMontoEnInput(e.target, mostrado);
+      setTexto(mostrado);
     };
 
     return (
@@ -69,6 +68,9 @@ export const InputDinero = React.forwardRef<HTMLInputElement, InputDineroProps>(
         ref={ref}
         type="text"
         inputMode="numeric"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
         value={texto}
         onChange={manejarCambio}
         placeholder={placeholder}

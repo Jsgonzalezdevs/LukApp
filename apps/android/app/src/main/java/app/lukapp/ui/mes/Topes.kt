@@ -1,5 +1,8 @@
 package app.lukapp.ui.mes
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import app.lukapp.ui.comun.conCursorAlFinal
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -272,7 +275,7 @@ private fun FormularioTope(vista: VistaInicio, categoria: String, monto: String,
         }
         val estilo = LukApp.tipo.de(17, 400, 1.3f).copy(fontFeatureSettings = CIFRAS_TABULARES)
         BasicTextField(
-            value = monto, onValueChange = alCambiar, singleLine = true, enabled = !guardando,
+            value = monto.conCursorAlFinal(), onValueChange = { alCambiar(it.text) }, singleLine = true, enabled = !guardando,
             textStyle = estilo.copy(color = c.ink), cursorBrush = SolidColor(c.accent),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.padding(top = 8.dp).fillMaxWidth().focusRequester(foco).semantics { contentDescription = "Máximo por período" }

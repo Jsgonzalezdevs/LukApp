@@ -1,5 +1,8 @@
 package app.lukapp.ui.cuenta
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import app.lukapp.ui.comun.conCursorAlFinal
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -142,7 +145,7 @@ fun PantallaDetalleCuenta(
                     LaunchedEffect(Unit) { foco.requestFocus() }
                     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         BasicTextField(
-                            value = textoSaldo, onValueChange = { textoSaldo = conPuntos(it) }, singleLine = true, enabled = !ocupado,
+                            value = textoSaldo.conCursorAlFinal(), onValueChange = { textoSaldo = conPuntos(it.text) }, singleLine = true, enabled = !ocupado,
                             textStyle = LukApp.tipo.de(28, 700, 1.2f).copy(color = c.ink, fontFeatureSettings = CIFRAS_TABULARES), cursorBrush = SolidColor(c.accent),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth().focusRequester(foco).clip(Medidas.formaCard).border(2.dp, c.accent, Medidas.formaCard).background(c.bg).padding(horizontal = 16.dp, vertical = 16.dp),

@@ -1,5 +1,8 @@
 package app.lukapp.ui.anotar
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import app.lukapp.ui.comun.conCursorAlFinal
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -198,7 +201,7 @@ fun HojaEditar(tx: Transaccion, libro: Libro, catalogo: Catalogo, alGuardar: sus
             Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(Medidas.formaCard).border(2.dp, c.line, Medidas.formaCard).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("$", style = LukApp.tipo.de(20, 600, 1.2f), color = c.inkFaint)
                 BasicTextField(
-                    value = monto, onValueChange = { monto = conPuntos(it) }, singleLine = true, enabled = !guardando,
+                    value = monto.conCursorAlFinal(), onValueChange = { monto = conPuntos(it.text) }, singleLine = true, enabled = !guardando,
                     textStyle = LukApp.tipo.de(20, 600, 1.2f).copy(color = c.ink, fontFeatureSettings = CIFRAS_TABULARES), cursorBrush = SolidColor(c.accent),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f),
                 )

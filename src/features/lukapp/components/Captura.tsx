@@ -8,7 +8,7 @@ import type { CategoriaClave, Transaction, TxKind } from '../types';
 import { etiquetaTipoCajita, type Cajita } from '../data/modelos';
 import type { CategoriaPersonal } from '../categorias';
 import { IconoCuenta } from './IconoCuenta';
-import { formatAmountInput } from '../lib/formatCop';
+import { fijarMontoEnInput, formatAmountInput } from '../lib/formatCop';
 import { parseTransaction } from '../lib/parseTransaction';
 import { LEXICO_VACIO } from '../lib/aprendizaje';
 import type { LexicoAprendido } from '../lib/aprendizaje';
@@ -701,8 +701,12 @@ export const Captura: React.FC<CapturaProps> = ({
           <label className="block text-xs font-semibold tracking-normal text-[var(--fin-ink-soft)]" htmlFor="captura-monto">Monto en pesos colombianos</label>
           {escritorio || editandoMonto ? <div className="mt-2 flex items-baseline gap-2">
             <span aria-hidden="true">{esGasto ? '−' : '+'}$</span>
-            <input id="captura-monto" ref={montoRef} autoFocus={escritorio} inputMode="numeric" type="text" autoComplete="off" value={formatAmountInput(amountCop)}
-              onChange={(e) => setDigitos(e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12))}
+            <input id="captura-monto" ref={montoRef} autoFocus={escritorio} inputMode="numeric" type="text" autoComplete="off" autoCorrect="off" spellCheck={false} value={formatAmountInput(amountCop)}
+              onChange={(e) => {
+                const nuevos = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
+                fijarMontoEnInput(e.target, nuevos === '' ? '' : formatAmountInput(Number(nuevos)));
+                setDigitos(nuevos);
+              }}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); guardar(); } }}
               disabled={guardando} placeholder="0" className="min-w-0 w-full border-0 bg-transparent p-0 tabular-nums text-inherit outline-none focus:ring-0" />
           </div> : <button id="captura-monto" type="button" disabled={guardando} onClick={() => setEditandoMonto(true)} aria-label="Escribir el monto" className="mt-2 w-full text-left">

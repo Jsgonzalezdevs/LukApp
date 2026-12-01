@@ -16,7 +16,7 @@ import {
 import type { CategoriaClave, Transaction } from '../types';
 import type { TxKind } from '../types';
 import { COPY } from '../copy';
-import { formatAmountInput, conPuntos, formatCop, parseAmountInput } from '../lib/formatCop';
+import { formatAmountInput, conPuntos, fijarMontoEnInput, formatCop, parseAmountInput } from '../lib/formatCop';
 import type { ParsedTransaction } from '../lib/parseTransaction';
 import { analizarAnomalias } from '../lib/senalesAvanzadas';
 import { useBloqueoScroll } from '../data/useBloqueoScroll';
@@ -248,7 +248,10 @@ export const ConfirmSheet: React.FC<ConfirmSheetProps> = ({
               id="fin-amount"
               ref={amountRef}
               value={amountText}
-              onChange={(e) => setAmountText(conPuntos(e.target.value))}
+              onChange={(e) => { const t = conPuntos(e.target.value); fijarMontoEnInput(e.target, t); setAmountText(t); }}
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               inputMode="numeric"
               placeholder="0"
               className="w-full bg-transparent text-[20px] font-semibold text-[var(--fin-ink)] tabular-nums placeholder:text-[var(--fin-ink-ghost)] focus:outline-none sm:text-[28px]"
