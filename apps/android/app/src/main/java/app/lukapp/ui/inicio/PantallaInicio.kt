@@ -1,5 +1,6 @@
 package app.lukapp.ui.inicio
 
+import app.lukapp.ui.racha.apagado
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -309,12 +310,7 @@ private fun BotonRacha(info: app.lukapp.dominio.InfoRacha, alPulsar: (() -> Unit
         // IconoSimbolo "Flame" es el emoji 🔥; si no está encendida la web lo pone en gris al 70%.
         Box(
             Modifier
-                .graphicsLayer { alpha = if (encendida) 1f else 0.7f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                .then(if (encendida) Modifier else Modifier.drawWithContent {
-                    drawContent()
-                    // `grayscale` de CSS: se le quita la saturación al emoji pintando gris en modo Saturation.
-                    drawRect(Color.Gray, blendMode = androidx.compose.ui.graphics.BlendMode.Saturation)
-                }),
+                .apagado(!encendida, 0.7f),
         ) { Emoji("🔥", 16) }
         val estilo = LukApp.tipo.de(12, 700, 1.4f).copy(fontFeatureSettings = CIFRAS_TABULARES)
         val tinta = if (encendida) c.warnInk else c.inkSoft
