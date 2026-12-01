@@ -8,8 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -79,7 +79,6 @@ import kotlinx.coroutines.launch
  * Premium se compra aquí con Google Play (mensual o anual); Play no permite mandar a pagar por fuera
  * de la app, así que el pago en la web no se menciona.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PantallaCuenta(
     modelo: ModeloCuenta, estado: EstadoSincronizacion, errorSync: String?, cambiosPendientes: Int,
@@ -119,94 +118,91 @@ fun PantallaCuenta(
     val (textoSync, nivel) = estadoSync(hayError, cambiosPendientes)
 
     Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Cuenta", Modifier.weight(1f), style = LukApp.tipo.titulo, color = c.ink)
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Cuenta", Modifier.weight(1f), style = LukApp.tipo.tituloXl, color = c.ink)
             Box(Modifier.size(36.dp).clip(CircleShape).background(c.soft).semantics { contentDescription = "Cerrar" }.pulsable(alPulsar = alCerrar), contentAlignment = Alignment.Center) {
                 Icono(Lucide.X, tamano = 20.dp, grosor = 2.5f, color = c.inkSoft)
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(c.soft), contentAlignment = Alignment.Center) { Icono(Lucide.User, tamano = 24.dp, grosor = 2f, color = c.inkSoft) }
-                Column(Modifier.weight(1f)) {
-                    Text(apodo ?: correo ?: "Tu cuenta", style = LukApp.tipo.cuerpoB, color = c.ink, maxLines = 1)
-                    if (apodo != null) Text(correo ?: "", style = LukApp.tipo.de(15, 400, 1.4f), color = c.inkSoft, maxLines = 1)
-                    if (apodoGuardado) Text("Listo, así te verán ahora ✨", style = LukApp.tipo.de(13, 600, 1.4f), color = c.entro)
-                }
-                if (correo != null && !editandoApodo) Row(
-                    Modifier.clip(Medidas.formaControl).background(c.soft)
-                        .pulsable(alPulsar = { nuevoApodo = apodo ?: ""; errorApodo = null; apodoGuardado = false; editandoApodo = true })
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icono(Lucide.Pencil, tamano = 14.dp, grosor = 2.5f, color = c.ink)
-                    Text(if (apodo != null) "Cambiar nombre" else "Ponerte nombre", style = LukApp.tipo.de(13, 600, 1.3f), color = c.ink)
-                }
-            }
-
-            if (editandoApodo) Column(
-                Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val foco = remember { FocusRequester() }
-                LaunchedEffect(Unit) { foco.requestFocus() }
-                Text("Tu nombre o apodo", style = LukApp.tipo.de(13, 600, 1.3f), color = c.inkSoft)
-                val guardar: () -> Unit = guardar@{
-                    if (guardandoApodo) return@guardar
-                    // Lo que no cumple las reglas se avisa aquí, sin gastar una llamada al servidor.
-                    val validacion = validarApodo(nuevoApodo)
-                    if (validacion is ResultadoApodo.Invalido) { errorApodo = validacion.error; return@guardar }
-                    guardandoApodo = true; errorApodo = null
-                    ambito.launch {
-                        val error = modelo.cambiarApodo(nuevoApodo)
-                        guardandoApodo = false
-                        if (error != null) errorApodo = error else { editandoApodo = false; apodoGuardado = true }
+        // Mucho aire entre grupos (28 dp) y poco dentro de ellos: así se lee qué va con qué sin necesitar rótulos.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+            GrupoInset {
+                Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(56.dp).clip(CircleShape).background(c.soft).border(0.75.dp, c.line, CircleShape), contentAlignment = Alignment.Center) { Icono(Lucide.User, tamano = 26.dp, grosor = 2f, color = c.inkSoft) }
+                    Column(Modifier.weight(1f)) {
+                        Text(apodo ?: correo ?: "Tu cuenta", style = LukApp.tipo.de(20, 600, 1.25f, -0.01f), color = c.ink, maxLines = 1)
+                        if (apodo != null) Text(correo ?: "", Modifier.padding(top = 2.dp), style = LukApp.tipo.de(14, 400, 1.4f), color = c.inkSoft, maxLines = 1)
+                        if (apodoGuardado) Text("Listo, así te verán ahora ✨", Modifier.padding(top = 4.dp), style = LukApp.tipo.de(13, 600, 1.4f), color = c.entro)
                     }
                 }
-                BasicTextField(
-                    value = nuevoApodo,
-                    onValueChange = { nuevoApodo = it.take(LARGO_MAXIMO_APODO); errorApodo = null },
-                    enabled = !guardandoApodo, singleLine = true,
-                    textStyle = LukApp.tipo.de(16, 400, 1.3f).copy(color = c.ink), cursorBrush = SolidColor(c.accent),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { guardar() }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(foco).semantics { contentDescription = "Tu nombre o apodo" }
-                        .clip(Medidas.formaControl).border(1.dp, c.line, Medidas.formaControl).background(c.bg).padding(horizontal = 12.dp, vertical = 12.dp),
-                )
-                Text("Así te ven los demás en el ranking de racha.", style = LukApp.tipo.de(12, 400, 1.4f), color = c.inkFaint)
-                errorApodo?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, style = LukApp.tipo.de(13, 500, 1.4f), color = c.salioInk) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        Modifier.weight(1f).alpha(if (guardandoApodo) 0.6f else 1f).clip(Medidas.formaControl).background(c.accent)
-                            .semantics { contentDescription = "Guardar" }.pulsable(habilitado = !guardandoApodo, alPulsar = guardar).padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (guardandoApodo) app.lukapp.ui.acceso.Girando(Lucide.Loader2, 16.dp, c.onAccent)
-                        Text("Guardar", style = LukApp.tipo.de(14, 600, 1.3f), color = c.onAccent)
-                    }
-                    Box(
-                        Modifier.clip(Medidas.formaControl).background(c.soft).semantics { contentDescription = "Cancelar" }
-                            .pulsable(habilitado = !guardandoApodo, alPulsar = { editandoApodo = false; errorApodo = null }).padding(horizontal = 16.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("Cancelar", style = LukApp.tipo.de(14, 600, 1.3f), color = c.ink) }
-                }
-            }
-
-            Column(Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).padding(16.dp)) {
-                Text("ID de cuenta", Modifier.padding(bottom = 8.dp), style = LukApp.tipo.de(13, 600, 1.3f), color = c.inkSoft)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        id ?: "—", Modifier.weight(1f).clip(Medidas.formaControl).border(1.dp, c.line, Medidas.formaControl).background(c.bg).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp),
-                        style = LukApp.tipo.de(13, 400, 1.3f), color = c.ink, maxLines = 1, softWrap = false,
+                if (correo != null && !editandoApodo) {
+                    SeparadorFila()
+                    FilaAjuste(
+                        Lucide.Pencil, if (apodo != null) "Cambiar nombre" else "Ponerte nombre", chevron = true,
+                        alPulsar = { nuevoApodo = apodo ?: ""; errorApodo = null; apodoGuardado = false; editandoApodo = true },
                     )
+                }
+                if (editandoApodo) Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val foco = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { foco.requestFocus() }
+                    Text("Tu nombre o apodo", style = LukApp.tipo.de(13, 600, 1.3f), color = c.inkSoft)
+                    val guardar: () -> Unit = guardar@{
+                        if (guardandoApodo) return@guardar
+                        // Lo que no cumple las reglas se avisa aquí, sin gastar una llamada al servidor.
+                        val validacion = validarApodo(nuevoApodo)
+                        if (validacion is ResultadoApodo.Invalido) { errorApodo = validacion.error; return@guardar }
+                        guardandoApodo = true; errorApodo = null
+                        ambito.launch {
+                            val error = modelo.cambiarApodo(nuevoApodo)
+                            guardandoApodo = false
+                            if (error != null) errorApodo = error else { editandoApodo = false; apodoGuardado = true }
+                        }
+                    }
+                    BasicTextField(
+                        value = nuevoApodo,
+                        onValueChange = { nuevoApodo = it.take(LARGO_MAXIMO_APODO); errorApodo = null },
+                        enabled = !guardandoApodo, singleLine = true,
+                        textStyle = LukApp.tipo.de(16, 400, 1.3f).copy(color = c.ink), cursorBrush = SolidColor(c.accent),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { guardar() }),
+                        modifier = Modifier.fillMaxWidth().focusRequester(foco).semantics { contentDescription = "Tu nombre o apodo" }
+                            .clip(Medidas.formaControl).border(1.dp, c.line, Medidas.formaControl).background(c.bg).padding(horizontal = 12.dp, vertical = 12.dp),
+                    )
+                    Text("Así te ven los demás en el ranking de racha.", style = LukApp.tipo.de(12, 400, 1.4f), color = c.inkFaint)
+                    errorApodo?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, style = LukApp.tipo.de(13, 500, 1.4f), color = c.salioInk) }
+                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            Modifier.weight(1f).alpha(if (guardandoApodo) 0.6f else 1f).clip(Medidas.formaControl).background(c.accent)
+                                .semantics { contentDescription = "Guardar" }.pulsable(habilitado = !guardandoApodo, alPulsar = guardar).padding(horizontal = 12.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (guardandoApodo) app.lukapp.ui.acceso.Girando(Lucide.Loader2, 16.dp, c.onAccent)
+                            Text("Guardar", style = LukApp.tipo.de(14, 600, 1.3f), color = c.onAccent)
+                        }
+                        Box(
+                            Modifier.clip(Medidas.formaControl).background(c.soft).semantics { contentDescription = "Cancelar" }
+                                .pulsable(habilitado = !guardandoApodo, alPulsar = { editandoApodo = false; errorApodo = null }).padding(horizontal = 16.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("Cancelar", style = LukApp.tipo.de(14, 600, 1.3f), color = c.ink) }
+                    }
+                }
+                SeparadorFila(desde = 20.dp)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("ID de cuenta", style = LukApp.tipo.de(13, 600, 1.3f), color = c.inkSoft)
+                        Text(
+                            id ?: "—", Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            style = LukApp.tipo.de(14, 400, 1.3f), color = c.ink, maxLines = 1, softWrap = false,
+                        )
+                    }
                     Row(
-                        Modifier.alpha(if (id == null) 0.5f else 1f).clip(Medidas.formaControl).background(c.soft).semantics { contentDescription = "Copiar ID de cuenta" }
+                        Modifier.alpha(if (id == null) 0.5f else 1f).clip(Medidas.formaPildora).background(c.soft).semantics { contentDescription = "Copiar ID de cuenta" }
                             .pulsable(habilitado = id != null, alPulsar = {
                                 contexto.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("ID de cuenta", id))
                                 copiado = true
                                 ambito.launch { delay(2000); copiado = false }
-                            }).padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                            }).padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icono(if (copiado) Lucide.Check else Lucide.Copy, tamano = 14.dp, grosor = 2.5f, color = c.ink)
                         Text(if (copiado) "Copiado" else "Copiar", style = LukApp.tipo.de(13, 600, 1.3f), color = c.ink)
@@ -214,52 +210,64 @@ fun PantallaCuenta(
                 }
             }
 
-            Row(Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(c.soft), contentAlignment = Alignment.Center) { Icono(Lucide.CreditCard, tamano = 20.dp, grosor = 2.25f, color = c.accent) }
-                Column(Modifier.weight(1f)) {
-                    Text("Tu plan", style = LukApp.tipo.de(15, 600, 1.4f), color = c.ink)
-                    val p = plan
-                    if (p == null && cargandoPlan) Text("Consultando tus beneficios…", Modifier.padding(top = 4.dp), style = LukApp.tipo.de(13, 400, 1.4f), color = c.inkSoft)
-                    if (p != null) {
-                        Text(
-                            if (p.esPremium) "Premium" + (p.venceEn?.let { " hasta ${fechaCorta(it)}" } ?: "") else "Normal — gratis para siempre",
-                            Modifier.padding(top = 4.dp), style = LukApp.tipo.de(15, 400, 1.4f), color = c.inkSoft,
-                        )
-                        Text(
-                            if (p.esPremium) "Estas son las prestaciones activas de tu Premium ahora mismo." else "Estas son las prestaciones activas de tu plan Normal.",
-                            Modifier.padding(top = 8.dp), style = LukApp.tipo.de(13, 400, 1.6f), color = c.inkFaint,
-                        )
-                        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            p.beneficios.forEach { Text(it, Modifier.clip(CircleShape).background(c.soft).padding(horizontal = 12.dp, vertical = 4.dp), style = LukApp.tipo.de(13, 600, 1.3f), color = c.inkSoft) }
-                        }
-                        Row(
-                            Modifier.padding(top = 12.dp).pulsable(escala = 1f, alPulsar = modelo::abrirBeneficios),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
-                        ) {
+            Column {
+                EncabezadoGrupo("Tu plan")
+                GrupoInset {
+                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                        val p = plan
+                        if (p == null && cargandoPlan) Text("Consultando tus beneficios…", style = LukApp.tipo.de(14, 400, 1.4f), color = c.inkSoft)
+                        if (p != null) {
+                            // El nombre del plan manda; lo que lo acompaña («gratis para siempre», «hasta…») baja de tono.
+                            val (nombrePlan, detallePlan) = if (p.esPremium) "Premium" to (p.venceEn?.let { " hasta ${fechaCorta(it)}" } ?: "") else "Normal" to " — gratis para siempre"
                             Text(
-                                "Ver beneficios de Premium",
-                                style = LukApp.tipo.de(13, 600, 1.4f).copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
-                                color = c.accent,
+                                androidx.compose.ui.text.buildAnnotatedString {
+                                    append(nombrePlan)
+                                    addStyle(LukApp.tipo.de(24, 700, 1.2f, -0.02f).toSpanStyle(), 0, length)
+                                    val inicio = length
+                                    append(detallePlan)
+                                    addStyle(LukApp.tipo.de(15, 400, 1.2f).toSpanStyle().copy(color = c.inkSoft), inicio, length)
+                                },
+                                style = LukApp.tipo.de(24, 700, 1.3f), color = c.ink,
                             )
-                            Icono(Lucide.ChevronRight, tamano = 14.dp, grosor = 2.5f, color = c.accent)
+                            Text(
+                                if (p.esPremium) "Estas son las prestaciones activas de tu Premium ahora mismo." else "Estas son las prestaciones activas de tu plan Normal.",
+                                Modifier.padding(top = 8.dp, bottom = 16.dp), style = LukApp.tipo.de(13, 400, 1.55f), color = c.inkSoft,
+                            )
+                            PrestacionesPlan(p.beneficios)
                         }
-                        if (!p.esPremium) Text(
-                            "Premium incluye ${p.beneficiosPremium} prestaciones configuradas actualmente.",
-                            Modifier.padding(top = 8.dp), style = LukApp.tipo.de(13, 400, 1.6f), color = c.inkFaint,
-                        )
+                    }
+                    val p = plan
+                    if (p != null) {
+                        SeparadorFila(desde = 20.dp)
+                        Row(
+                            Modifier.fillMaxWidth().pulsable(escala = 0.99f, alPulsar = modelo::abrirBeneficios).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Ver beneficios de Premium", Modifier.weight(1f), style = LukApp.tipo.de(15, 600, 1.4f), color = c.accent)
+                            Icono(Lucide.ChevronRight, tamano = 16.dp, grosor = 2.5f, color = c.accent)
+                        }
                         val suscritoEnPlay by modelo.suscritoEnPlay.collectAsState()
-                        OpcionesCompraPremium(
-                            modelo, esPremium = p.esPremium,
-                            administraEnPlay = administraEnPlay(p.esPremium, p.origen, suscritoEnPlay),
-                            piel = PielCompra(
-                                texto = c.ink, textoSuave = c.inkFaint, boton = SolidColor(c.accent), tintaBoton = c.onAccent,
-                                borde = androidx.compose.ui.graphics.Color.Transparent, secundario = c.soft, error = c.salioInk,
-                            ),
-                            modifier = Modifier.padding(top = 12.dp),
-                        )
+                        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+                            if (!p.esPremium) Text(
+                                "Premium incluye ${p.beneficiosPremium} prestaciones configuradas actualmente.",
+                                Modifier.padding(top = 4.dp, bottom = 16.dp), style = LukApp.tipo.de(13, 400, 1.55f), color = c.inkSoft,
+                            )
+                            OpcionesCompraPremium(
+                                modelo, esPremium = p.esPremium,
+                                administraEnPlay = administraEnPlay(p.esPremium, p.origen, suscritoEnPlay),
+                                piel = PielCompra(
+                                    texto = c.ink, textoSuave = c.inkSoft, boton = SolidColor(c.accent), tintaBoton = c.onAccent,
+                                    borde = Color.Transparent, secundario = c.soft, error = c.salioInk,
+                                    realce = RealcePlanes(
+                                        fondoSecundario = c.soft, bordeSecundario = c.line, textoSecundario = c.ink,
+                                        fondoInsignia = c.bg, tintaInsignia = c.accent, bordeInsignia = c.accent,
+                                    ),
+                                ),
+                            )
+                        }
                     }
                     errorPlan?.let {
-                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(it, Modifier.weight(1f, fill = false), style = LukApp.tipo.de(13, 600, 1.4f), color = c.salioInk)
                             Text("Reintentar", Modifier.pulsable(escala = 1f, alPulsar = { modelo.cargarPlan() }), style = LukApp.tipo.de(13, 600, 1.4f), color = c.accent)
                         }
@@ -267,95 +275,104 @@ fun PantallaCuenta(
                 }
             }
 
-            Row(Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(when (nivel) { NivelSync.ERROR -> c.salio; NivelSync.PENDIENTE -> androidx.compose.ui.graphics.Color(0xFFF59E0B); NivelSync.BIEN -> c.entro }))
-                Column(Modifier.weight(1f)) {
-                    Text("Sincronización", style = LukApp.tipo.de(13, 600, 1.3f), color = c.inkSoft)
-                    Text(textoSync, style = LukApp.tipo.de(15, 600, 1.4f), color = c.ink)
-                    Text(detalleSync(hayError, cambiosPendientes), Modifier.padding(top = 4.dp), style = LukApp.tipo.de(13, 400, 1.6f), color = c.inkFaint)
-                }
-                Row(
-                    Modifier.alpha(if (sincronizando) 0.6f else 1f).clip(Medidas.formaControl).background(c.soft).semantics { contentDescription = "Sincronizar" }
-                        .pulsable(habilitado = !sincronizando, alPulsar = { sincronizando = true; ambito.launch { try { alSincronizar() } finally { sincronizando = false } } }).padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icono(Lucide.RefreshCw, tamano = 14.dp, grosor = 2.5f, color = c.ink)
-                    Text("Sincronizar", style = LukApp.tipo.de(13, 600, 1.3f), color = c.ink)
+            Column {
+                EncabezadoGrupo("Sincronización")
+                GrupoInset {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                            // Mismos colores que el resto de la app: verde al día, ámbar pendiente, rojo con error.
+                            Box(Modifier.padding(top = 7.dp).size(10.dp).clip(CircleShape).background(when (nivel) { NivelSync.ERROR -> c.salio; NivelSync.PENDIENTE -> c.warn; NivelSync.BIEN -> c.entro }))
+                            Column(Modifier.weight(1f)) {
+                                Text(textoSync, style = LukApp.tipo.de(17, 600, 1.4f), color = c.ink)
+                                Text(detalleSync(hayError, cambiosPendientes), Modifier.padding(top = 2.dp), style = LukApp.tipo.de(13, 400, 1.55f), color = c.inkSoft)
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().alpha(if (sincronizando) 0.6f else 1f).clip(Medidas.formaControl).background(c.soft).border(0.75.dp, c.line, Medidas.formaControl)
+                                .semantics { contentDescription = "Sincronizar" }
+                                .pulsable(habilitado = !sincronizando, alPulsar = { sincronizando = true; ambito.launch { try { alSincronizar() } finally { sincronizando = false } } })
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (sincronizando) app.lukapp.ui.acceso.Girando(Lucide.RefreshCw, 14.dp, c.ink) else Icono(Lucide.RefreshCw, tamano = 14.dp, grosor = 2.5f, color = c.ink)
+                            Text("Sincronizar", style = LukApp.tipo.de(14, 600, 1.3f), color = c.ink)
+                        }
+                    }
                 }
             }
 
-            Text(
-                "Cerrar sesión", Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).semantics { contentDescription = "Cerrar sesión" }.pulsable(escala = 0.99f, alPulsar = alPedirCerrarSesion).padding(16.dp),
-                style = LukApp.tipo.cuerpoB, color = c.ink,
-            )
+            GrupoInset {
+                if (!cambiando) FilaAjuste(
+                    Lucide.KeyRound, "Restablecer contraseña", chevron = true, descripcion = "Restablecer contraseña",
+                    alPulsar = { cambiando = true; errorClave = null },
+                    final = if (claveActualizada) ({
+                        Icono(Lucide.Check, tamano = 14.dp, grosor = 2.5f, color = c.entro); Text("Actualizada", style = LukApp.tipo.de(13, 600, 1.3f), color = c.entro)
+                    }) else null,
+                ) else Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FichaIcono(Lucide.KeyRound)
+                        Text("Nueva contraseña", style = LukApp.tipo.de(16, 600, 1.4f), color = c.ink)
+                    }
+                    CampoClave(nueva, { nueva = it }, "Mínimo 6 caracteres", "Nueva contraseña", ver, !guardando) { ver = !ver }
+                    CampoClave(confirmar, { confirmar = it }, "Confirmar contraseña", "Confirmar contraseña", ver, !guardando, null)
+                    errorClave?.let { Text(it, style = LukApp.tipo.de(13, 600, 1.4f), color = c.salioInk) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Boton("Cancelar", Modifier.weight(1f), c.soft, c.ink, !guardando) { cambiando = false; nueva = ""; confirmar = ""; errorClave = null }
+                        Boton(if (guardando) "Guardando…" else "Guardar", Modifier.weight(1f), c.accent, c.onAccent, !guardando) {
+                            errorClave = null
+                            val seguridad = validarContrasenaSegura(nueva, listOf(apodo, correo))
+                            if (seguridad != null) { errorClave = seguridad; return@Boton }
+                            if (nueva != confirmar) { errorClave = "Las contraseñas no coinciden."; return@Boton }
+                            guardando = true
+                            ambito.launch {
+                                val error = modelo.cambiarContrasena(nueva)
+                                guardando = false
+                                if (error != null) errorClave = error else {
+                                    nueva = ""; confirmar = ""; cambiando = false; claveActualizada = true
+                                    launch { delay(4000); claveActualizada = false }
+                                }
+                            }
+                        }
+                    }
+                }
+                SeparadorFila()
+                FilaAjuste(Lucide.LogOut, "Cerrar sesión", chevron = true, descripcion = "Cerrar sesión", alPulsar = alPedirCerrarSesion)
+            }
 
-            if (!cambiando) Row(
-                Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).semantics { contentDescription = "Restablecer contraseña" }.pulsable(escala = 0.99f, alPulsar = { cambiando = true; errorClave = null }).padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icono(Lucide.KeyRound, tamano = 16.dp, grosor = 2.5f, color = c.accent)
-                Text("Restablecer contraseña", Modifier.weight(1f), style = LukApp.tipo.cuerpoB, color = c.ink)
-                if (claveActualizada) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icono(Lucide.Check, tamano = 14.dp, grosor = 2.5f, color = c.entro); Text("Actualizada", style = LukApp.tipo.de(13, 600, 1.3f), color = c.entro)
-                }
-            } else Column(Modifier.fillMaxWidth().clip(Medidas.formaCard).border(1.dp, c.accent.copy(alpha = 0.25f), Medidas.formaCard).background(c.card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icono(Lucide.KeyRound, tamano = 16.dp, grosor = 2.5f, color = c.accent)
-                    Text("Nueva contraseña", style = LukApp.tipo.de(15, 600, 1.4f), color = c.ink)
-                }
-                CampoClave(nueva, { nueva = it }, "Mínimo 6 caracteres", "Nueva contraseña", ver, !guardando) { ver = !ver }
-                CampoClave(confirmar, { confirmar = it }, "Confirmar contraseña", "Confirmar contraseña", ver, !guardando, null)
-                errorClave?.let { Text(it, style = LukApp.tipo.de(13, 600, 1.4f), color = c.salioInk) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Boton("Cancelar", Modifier.weight(1f), c.soft, c.ink, !guardando) { cambiando = false; nueva = ""; confirmar = ""; errorClave = null }
-                    Boton(if (guardando) "Guardando…" else "Guardar", Modifier.weight(1f), c.accent, c.onAccent, !guardando) {
-                        errorClave = null
-                        val seguridad = validarContrasenaSegura(nueva, listOf(apodo, correo))
-                        if (seguridad != null) { errorClave = seguridad; return@Boton }
-                        if (nueva != confirmar) { errorClave = "Las contraseñas no coinciden."; return@Boton }
-                        guardando = true
-                        ambito.launch {
-                            val error = modelo.cambiarContrasena(nueva)
-                            guardando = false
-                            if (error != null) errorClave = error else {
-                                nueva = ""; confirmar = ""; cambiando = false; claveActualizada = true
-                                launch { delay(4000); claveActualizada = false }
+            // Discreta a propósito: no hay que esconder la salida, pero tampoco ponerla a la altura de lo cotidiano.
+            Column {
+                EncabezadoGrupo("Zona de riesgo")
+                if (!confirmandoBorrado) GrupoInset {
+                    FilaAjuste(
+                        Lucide.Trash2, "Eliminar cuenta", tinta = c.salioInk, tintaFicha = c.salioInk, descripcion = "Eliminar cuenta",
+                        alPulsar = { confirmandoBorrado = true },
+                    )
+                } else GrupoInset(contorno = c.salio.copy(alpha = 0.4f)) {
+                    Column(Modifier.fillMaxWidth().background(c.salioBg).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                            Icono(Lucide.AlertTriangle, Modifier.padding(top = 2.dp), tamano = 18.dp, grosor = 2.5f, color = c.salioInk)
+                            Text(
+                                "Esto borra tu cuenta y todos tus datos para siempre: movimientos, cuentas, metas, categorías propias. No se puede deshacer.",
+                                style = LukApp.tipo.de(15, 400, 1.55f), color = c.salioInk,
+                            )
+                        }
+                        errorEliminar?.let { Text(it, style = LukApp.tipo.de(13, 600, 1.4f), color = c.salioInk) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Boton("Cancelar", Modifier.weight(1f), c.card, c.ink, !eliminando) { confirmandoBorrado = false; errorEliminar = null }
+                            Boton(if (eliminando) "Eliminando…" else "Sí, eliminar mi cuenta", Modifier.weight(1f), c.salio, c.onOut, !eliminando) {
+                                eliminando = true; errorEliminar = null
+                                ambito.launch {
+                                    val error = modelo.eliminarCuenta()
+                                    if (error == null) alCerrarSesion() else { errorEliminar = error; eliminando = false }
+                                }
                             }
                         }
                     }
                 }
             }
 
-            Text("Zona de riesgo", Modifier.padding(start = 4.dp, top = 8.dp), style = LukApp.tipo.de(13, 600, 1.3f), color = c.inkFaint)
-            if (!confirmandoBorrado) Row(
-                Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.salioBg).semantics { contentDescription = "Eliminar cuenta" }.pulsable(escala = 0.99f, alPulsar = { confirmandoBorrado = true }).padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icono(Lucide.Trash2, tamano = 16.dp, grosor = 2.5f, color = c.salioInk)
-                Text("Eliminar cuenta", style = LukApp.tipo.cuerpoB, color = c.salioInk)
-            } else Column(Modifier.fillMaxWidth().clip(Medidas.formaCard).border(1.dp, c.salio.copy(alpha = 0.4f), Medidas.formaCard).background(c.salioBg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                    Icono(Lucide.AlertTriangle, tamano = 16.dp, grosor = 2.5f, color = c.salioInk)
-                    Text(
-                        "Esto borra tu cuenta y todos tus datos para siempre: movimientos, cuentas, metas, categorías propias. No se puede deshacer.",
-                        style = LukApp.tipo.de(15, 400, 1.6f), color = c.salioInk,
-                    )
-                }
-                errorEliminar?.let { Text(it, style = LukApp.tipo.de(13, 600, 1.4f), color = c.salioInk) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Boton("Cancelar", Modifier.weight(1f), c.card, c.ink, !eliminando) { confirmandoBorrado = false; errorEliminar = null }
-                    Boton(if (eliminando) "Eliminando…" else "Sí, eliminar mi cuenta", Modifier.weight(1f), c.salio, c.onOut, !eliminando) {
-                        eliminando = true; errorEliminar = null
-                        ambito.launch {
-                            val error = modelo.eliminarCuenta()
-                            if (error == null) alCerrarSesion() else { errorEliminar = error; eliminando = false }
-                        }
-                    }
-                }
-            }
-
             // La versión, al pie: es lo primero que alguien va a decir al reportar un problema.
-            Text("LukApp v${BuildConfig.VERSION_NAME.removePrefix("v").removeSuffix("-debug")}", Modifier.fillMaxWidth().padding(top = 8.dp), style = LukApp.tipo.xs, color = c.inkFaint, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text("LukApp v${BuildConfig.VERSION_NAME.removePrefix("v").removeSuffix("-debug")}", Modifier.fillMaxWidth(), style = LukApp.tipo.xs, color = c.inkFaint, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }

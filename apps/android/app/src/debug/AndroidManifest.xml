@@ -6,5 +6,9 @@
             android:name="app.lukapp.VistaPreviaRegalo"
             android:exported="true"
             android:theme="@style/Tema.LukApp" />
+        <activity
+            android:name="app.lukapp.VistaPreviaCuenta"
+            android:exported="true"
+            android:theme="@style/Tema.LukApp" />
     </application>
 </manifest>

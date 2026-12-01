@@ -85,6 +85,7 @@ object Lucide {
     val Link2Off = IconoLucide("Link2Off", listOf("M9 17H7A5 5 0 0 1 7 7", "M15 7h2a5 5 0 0 1 4 8", "M8 12L12 12", "M2 2L22 22"))
     val Loader2 = IconoLucide("Loader2", listOf("M21 12a9 9 0 1 1-6.219-8.56"))
     val LoaderCircle = IconoLucide("LoaderCircle", listOf("M21 12a9 9 0 1 1-6.219-8.56"))
+    val LogOut = IconoLucide("LogOut", listOf("M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"))
     val Lock = IconoLucide("Lock", listOf("M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2Z", "M7 11V7a5 5 0 0 1 10 0v4"))
     val Mail = IconoLucide("Mail", listOf("m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7", "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2Z"))
     val MailCheck = IconoLucide("MailCheck", listOf("M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8", "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7", "m16 19 2 2 4-4"))
@@ -245,6 +246,7 @@ object Lucide {
             "Loader2" to Loader2,
             "LoaderCircle" to LoaderCircle,
             "Lock" to Lock,
+            "LogOut" to LogOut,
             "Mail" to Mail,
             "MailCheck" to MailCheck,
             "MapPin" to MapPin,

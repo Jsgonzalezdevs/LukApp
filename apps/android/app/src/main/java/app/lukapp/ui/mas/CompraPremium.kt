@@ -4,11 +4,14 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +56,18 @@ data class PielCompra(
     val borde: Color,
     val secundario: Color,
     val error: Color,
+    /** Sin esto los dos planes se pintan igual (Beneficios); con esto el anual se destaca y el mensual queda en segundo plano. */
+    val realce: RealcePlanes? = null,
+)
+
+/** Cómo se distinguen los planes en Cuenta: el mensual es una superficie discreta y el anual lleva el color de acento. */
+data class RealcePlanes(
+    val fondoSecundario: Color,
+    val bordeSecundario: Color,
+    val textoSecundario: Color,
+    val fondoInsignia: Color,
+    val tintaInsignia: Color,
+    val bordeInsignia: Color,
 )
 
 /**
@@ -116,21 +131,35 @@ fun OpcionesCompraPremium(
 
 @Composable
 private fun BotonPlan(opcion: OpcionPremium, ocupada: Boolean, piel: PielCompra, modifier: Modifier, alPulsar: () -> Unit) {
-    val forma = RoundedCornerShape(14.dp)
+    val forma = RoundedCornerShape(18.dp)
     val periodo = if (opcion.plan == PlanPremium.ANUAL) "por año" else "por mes"
-    Column(
-        modifier.heightIn(min = 64.dp).alpha(if (ocupada) 0.6f else 1f).clip(forma).background(piel.boton).border(1.dp, piel.borde, forma)
-            .semantics(mergeDescendants = true) { contentDescription = "${opcion.plan.titulo}, ${opcion.precio} $periodo" }
-            .pulsable(escala = 0.98f, habilitado = !ocupada, alPulsar = alPulsar)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(opcion.plan.titulo, style = estilo(13, FontWeight.SemiBold, color = piel.tintaBoton.copy(alpha = 0.85f)), textAlign = TextAlign.Center)
-        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
-            Text(opcion.precio, style = estilo(17, FontWeight.Bold, color = piel.tintaBoton))
-            Text(opcion.plan.sufijo, Modifier.padding(start = 2.dp, bottom = 1.dp), style = estilo(12, FontWeight.Medium, color = piel.tintaBoton.copy(alpha = 0.8f)))
+    val realce = piel.realce
+    val destacado = realce == null || opcion.plan == PlanPremium.ANUAL
+    val tinta = if (destacado) piel.tintaBoton else realce!!.textoSecundario
+    val tintaSuave = tinta.copy(alpha = 0.85f)
+    // La insignia cabalga sobre el borde de arriba; los dos planes reservan ese hueco para quedar alineados.
+    Box(modifier.padding(top = if (realce != null) 10.dp else 0.dp)) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = if (realce != null) 96.dp else 64.dp).alpha(if (ocupada) 0.6f else 1f).clip(forma)
+                .then(if (destacado) Modifier.background(piel.boton) else Modifier.background(realce!!.fondoSecundario))
+                .border(1.dp, if (destacado) piel.borde else realce!!.bordeSecundario, forma)
+                .semantics(mergeDescendants = true) { contentDescription = "${opcion.plan.titulo}, ${opcion.precio} $periodo" }
+                .pulsable(escala = 0.98f, habilitado = !ocupada, alPulsar = alPulsar)
+                .padding(horizontal = if (realce != null) 16.dp else 10.dp, vertical = if (realce != null) 16.dp else 10.dp),
+            horizontalAlignment = if (realce != null) Alignment.Start else Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(opcion.plan.titulo, style = estilo(13, FontWeight.Medium, color = tintaSuave), textAlign = if (realce != null) TextAlign.Start else TextAlign.Center)
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
+                Text(opcion.precio, style = estilo(if (realce != null) 20 else 17, FontWeight.Bold, tracking = -0.01f, color = tinta))
+                Text(opcion.plan.sufijo, Modifier.padding(start = 2.dp, bottom = 2.dp), style = estilo(12, FontWeight.Medium, color = tintaSuave))
+            }
         }
+        if (realce != null && opcion.plan == PlanPremium.ANUAL) Text(
+            "Recomendado", Modifier.align(Alignment.TopCenter).offset(y = (-10).dp).clip(CircleShape).background(realce.fondoInsignia)
+                .border(1.dp, realce.bordeInsignia, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp),
+            style = estilo(11, FontWeight.SemiBold, tracking = 0.01f, color = realce.tintaInsignia),
+        )
     }
 }
 
