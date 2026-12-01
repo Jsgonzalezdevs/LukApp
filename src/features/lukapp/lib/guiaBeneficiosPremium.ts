@@ -25,7 +25,7 @@ export const GUIA_BENEFICIOS: Record<ClaveBeneficioPlan, GuiaBeneficio> = {
     destino: { tipo: 'seccion', id: 'inicio' },
   },
   asesor_ia: {
-    explicacion: 'Pregúntale a la Estrella si te alcanza para ese viaje o cómo armar tu colchón. Te responde con tus números, no con consejos de manual.',
+    explicacion: 'Pregúntale a Luki si te alcanza para ese viaje o cómo armar tu colchón. Te responde con tus números, no con consejos de manual.',
     accion: 'Hablar con el Asesor',
     destino: { tipo: 'seccion', id: 'asesor' },
   },

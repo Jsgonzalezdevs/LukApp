@@ -7,7 +7,7 @@ import { obtenerSupabase } from '../data/supabase';
 import { beneficiosActivos, iconoDeBeneficio, type BeneficioPlan, type ClaveBeneficioPlan } from '../lib/beneficiosPlan';
 import { GUIA_BENEFICIOS, type DestinoBeneficio } from '../lib/guiaBeneficiosPremium';
 import { diasDeRegalo, fechaVencimientoRegalo, palabraDias } from '../lib/regaloPremium';
-import { EstrellaAvatar } from './EstrellaAvatar';
+import { MascotaLuki } from './landing/MascotaLuki';
 
 interface ConsumoDelMes {
   dictados: number;
@@ -528,7 +528,7 @@ const TarjetaBeneficio: React.FC<{
 }> = ({ beneficio, indice, onIrA, sinMovimiento }) => {
   const guia = GUIA_BENEFICIOS[beneficio.clave];
   const Icono = iconoDeBeneficio(beneficio.clave);
-  // La Estrella es la cara de la IA: aparece en el Asesor y en ningún otro beneficio.
+  // Luki es la cara del Asesor: aparece ahí y en ningún otro beneficio.
   const esAsesor = beneficio.clave === 'asesor_ia';
 
   return (
@@ -544,7 +544,7 @@ const TarjetaBeneficio: React.FC<{
       <div className="relative flex items-start gap-3.5">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[linear-gradient(140deg,#8a43f5,#3b1380)] text-[#B6F246] shadow-[0_10px_24px_-12px_rgba(119,42,234,0.9)] ring-1 ring-white/15">
           {esAsesor ? (
-            <EstrellaAvatar size={44} emotion="happy" />
+            <MascotaLuki className="h-full w-full" src="/brand/luki-idea.webp" alt="" />
           ) : (
             <Icono className="h-5.5 w-5.5" strokeWidth={2.3} aria-hidden="true" />
           )}

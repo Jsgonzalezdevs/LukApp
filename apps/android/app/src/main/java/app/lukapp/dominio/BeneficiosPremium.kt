@@ -153,7 +153,7 @@ val GUIA_BENEFICIOS: Map<String, GuiaBeneficio> = mapOf(
         "Anotar por voz", DestinoBeneficio.INICIO,
     ),
     "asesor_ia" to GuiaBeneficio(
-        "Pregúntale a la Estrella si te alcanza para ese viaje o cómo armar tu colchón. Te responde con tus números, no con consejos de manual.",
+        "Pregúntale a Luki si te alcanza para ese viaje o cómo armar tu colchón. Te responde con tus números, no con consejos de manual.",
         "Hablar con el Asesor", DestinoBeneficio.ASESOR,
     ),
     "extracto" to GuiaBeneficio(

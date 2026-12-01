@@ -875,20 +875,6 @@
   text-wrap: balance;
 }
 
-/* El personaje del cierre. Alto fijo en `em` del h2 para que crezca con el
-   titular en pantallas grandes sin necesidad de otra media query. */
-.landing-finanzas .cta-estrella {
-  width: clamp(88px, 12vw, 132px);
-  margin-bottom: 0.6rem;
-}
-
-/* La cabecera de registro centra sus hijos con `text-align`, que no mueve un
-   inline-flex: se centra a mano. */
-.landing-finanzas .registro-cabecera .cta-estrella {
-  align-self: center;
-  margin-inline: auto;
-}
-
 .landing-finanzas .final-cta h2 {
   font-size: clamp(1.7rem, 3.4vw, 2.6rem);
   font-weight: 700;

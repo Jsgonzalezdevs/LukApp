@@ -122,5 +122,6 @@ npm run build    # tsc -b && vite build
   quita ese significado.
 - **La marca**: el logo y el manual están en `public/brand/`. Los iconos no se
   editan a mano — salen de `python3 scripts/generar-iconos-marca.py`.
-- **La Estrella IA** es el personaje que representa a la inteligencia
-  artificial. Va donde vive la IA (el asesor) y no repartida de adorno.
+- **Luki** (la nutria) es la mascota de LukApp y la cara del asesor. Sus poses
+  vienen de `public/brand/luki-*.webp` y se usan tal cual, sin redibujar. La
+  «Estrella IA» se eliminó en la v11.21.3: no la vuelvas a crear.

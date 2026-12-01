@@ -267,7 +267,7 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
   const [input, setInput] = useState('');
   const [pensando, setPensando] = useState(false);
   /* Cuál es la respuesta más reciente del asesor: solo esa lleva el rebote de
-     la Estrella al aparecer. */
+     Luki al aparecer. */
   const haptic = useHapticFeedback();
   const audio = useAudioFeedback();
   const manejarDictadoFinal = useCallback((texto: string) => {
