@@ -54,11 +54,14 @@ class AccesoGoogle(private val supabase: SupabaseClient) {
             CredentialManager.create(contexto)
                 .getCredential(contexto, GetCredentialRequest.Builder().addCredentialOption(opcion).build())
                 .credential
-        } catch (_: GetCredentialCancellationException) {
+        } catch (e: GetCredentialCancellationException) {
+            // Google también cierra así el flujo cuando rechaza a la app (paquete o SHA-1 sin registrar), no solo cuando la persona cancela.
+            android.util.Log.w("AccesoGoogle", "Flujo cancelado: ${e.message}", e)
             return Resultado.Cancelado
         } catch (_: NoCredentialException) {
             return Resultado.Error("No encontramos una cuenta de Google en este teléfono.")
         } catch (e: GetCredentialException) {
+            android.util.Log.e("AccesoGoogle", "Credential Manager falló: ${e.type}", e)
             return Resultado.Error("No pudimos abrir Google. Intenta de nuevo.")
         }
 
@@ -74,7 +77,10 @@ class AccesoGoogle(private val supabase: SupabaseClient) {
                 nonce = nonceCrudo
             }
             Resultado.Listo
-        }.getOrElse { Resultado.Error("Google te reconoció, pero LukApp no pudo abrir tu sesión. Intenta de nuevo.") }
+        }.getOrElse {
+            android.util.Log.e("AccesoGoogle", "Supabase rechazó el token de Google", it)
+            Resultado.Error("Google te reconoció, pero LukApp no pudo abrir tu sesión. Intenta de nuevo.")
+        }
     }
 
     /** Olvida la cuenta elegida para que el próximo "Continuar con Google" vuelva a preguntar. */

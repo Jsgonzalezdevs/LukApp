@@ -332,7 +332,8 @@ private fun Formulario(modelo: ModeloAcceso, e: EstadoAcceso, alGoogle: () -> Un
             }
             if (modo != ModoAcceso.ACTUALIZAR) {
                 Column {
-                    Etiqueta(if (modo == ModoAcceso.ENTRAR) "Tu correo o demo" else "Tu correo", Modifier.padding(bottom = 8.dp))
+                    // Sin "o demo": ese alias solo lo conoce el admin; el campo sigue aceptando texto libre para él.
+                    Etiqueta("Tu correo", Modifier.padding(bottom = 8.dp))
                     Campo(e.identidad, modelo::identidad, Lucide.Mail, "tu@correo.com",
                         if (modo == ModoAcceso.ENTRAR) KeyboardType.Text else KeyboardType.Email)
                 }

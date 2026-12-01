@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '11.20.1', fecha: '2026-11-30', texto: 'En Android, la pantalla de entrada vuelve a decir solo "Tu correo" (se había colado un "o demo"). Además, si el acceso con Google falla, ahora queda registrado el motivo para poder arreglarlo. 🔧' },
   { version: '11.20.0', fecha: '2026-11-30', texto: 'En la app de Android ya puedes pasarte a Premium sin salir de LukApp: elige mensual o anual y paga con tu cuenta de Google Play. Lo cancelas cuando quieras desde Play y tu Premium te sirve igual en la web. 💜' },
   { version: '11.19.0', fecha: '2026-11-30', texto: '¡Luki estrena look! Ahora es una nutria en 3D, con su buzo morado de LukApp y 15 gestos nuevos: te saluda, revisa tus números con lupa, ahorra en su alcancía, se le ocurren ideas… y si tienes suerte, lo pillas bailando. 🦦' },
   { version: '11.18.2', fecha: '2026-11-30', texto: 'En la app de Android, «Cerrar sesión» ahora te pregunta antes de salir, y si tienes cambios que aún no se subieron te avisa para que no los pierdas. 🔐' },
