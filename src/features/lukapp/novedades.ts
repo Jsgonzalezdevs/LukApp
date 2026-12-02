@@ -22,6 +22,8 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '11.22.1', fecha: '2026-12-02', texto: 'Tu Wrapped ahora se comparte como imagen, lista para subirla de estado o mandarla por chat, y va acompañada del link de LukApp para que tus amigos hagan el suyo. 📸' },
+  { version: '11.22.0', fecha: '2026-12-02', texto: '¡Llegó tu LukApp Wrapped! En Mes encuentras «Tu 2026 en LukApp»: tu año en plata contado como historia animada — tu top de categorías, el mes más gastador, tu día de gastar, tu racha y tu personalidad financiera. Disponible hasta febrero. 🎉' },
   { version: '11.21.3', fecha: '2026-12-01', texto: 'Luki queda como la única cara de LukApp: la Estrella ya no existe en la app. En Beneficios, el Asesor ahora lo muestra Luki. 🦦' },
   { version: '11.21.2', fecha: '2026-12-01', texto: 'En Android, el fueguito de la racha ya no sale con un cuadro gris detrás cuando no has anotado hoy: ahora solo el fuego se ve apagado. 🔥' },
   { version: '11.21.1', fecha: '2026-12-01', texto: 'Escribir un monto con el teclado del celular ya no se enreda: 1.420.000 queda como 1.420.000. Y en Dinero ahora ves primero tus cuentas, para actualizar los saldos sin pasar por una lista de herramientas. 💸' },

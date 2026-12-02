@@ -98,6 +98,7 @@ Importar extractos sirve para traer movimientos que faltan, no para corregir un 
 - Pagos fijos: Mes > Pagos fijos > Nuevo recurrente (qué es, cuánto, qué día, si sale o entra, categoría y cuenta) > Guardar. Cuando pasa la fecha, toca Sí pasó para registrarlo. No se editan: se borran y se crean de nuevo.
 - Proyección financiera: cómo podría verse tu liquidez.
 - «Tu resumen de {mes}» se abre en los últimos días del mes.
+- «Tu {año} en LukApp» (el Wrapped anual) aparece en Mes de diciembre a febrero: tu año contado como historia animada.
 - Exportar el período a Excel con el botón del final.`,
   },
   {

@@ -1,7 +1,7 @@
 import type { PanelAjustes } from '../sections';
 import { AccesosFunciones } from './AccesosFunciones';
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Lock, Sparkles } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Download, Lock, PartyPopper, Sparkles } from 'lucide-react';
 import type { Transaction } from '../types';
 import type { CategorySlice, MonthTotals } from '../lib/aggregate';
 import { formatCop } from '../lib/formatCop';
@@ -12,6 +12,8 @@ import { descargarExcel } from '../lib/exportarExcel';
 import { CategoryBreakdown } from './CategoryBreakdown';
 import { DetalleMes } from './DetalleMes';
 import { ResumenWrapped } from './ResumenWrapped';
+import { ResumenAnualWrapped } from './ResumenAnualWrapped';
+import { anioDelResumen, delAnio, resumenDelAnio } from '../lib/resumenAnio';
 import { TendenciasView } from './TendenciasView';
 import { RippleButton } from './RippleButton';
 import { AnimatedNumber } from './AnimatedNumber';
@@ -99,6 +101,18 @@ export const MesView: React.FC<MesViewProps> = ({
     [resumenAbierto, habilitado, transacciones, mesCalendario, hoy],
   );
 
+  // El anual tiene temporada (diciembre a febrero) y solo sale si ese año
+  // tiene algo que contar.
+  const [anualAbierto, setAnualAbierto] = useState(false);
+  const anioResumen = useMemo(() => {
+    const anio = anioDelResumen(hoy);
+    return anio !== null && delAnio(transacciones, anio).length > 0 ? anio : null;
+  }, [hoy, transacciones]);
+  const tarjetasAnuales = useMemo(
+    () => (anualAbierto && anioResumen !== null ? resumenDelAnio(transacciones, anioResumen, hoy) : []),
+    [anualAbierto, anioResumen, transacciones, hoy],
+  );
+
   return (
     <div className="fin-mes min-w-0 w-full flex flex-col gap-8">
       {/* El selector de mes, que aquí sí merece su fila: es el control principal
@@ -140,6 +154,23 @@ export const MesView: React.FC<MesViewProps> = ({
         </button>
       </div>
       {onAbrirHerramienta ? <AccesosFunciones paneles={['recurrentes', 'forecast']} onAbrir={onAbrirHerramienta} /> : null}
+
+      {anioResumen !== null ? (
+        <RippleButton
+          type="button"
+          onClick={() => setAnualAbierto(true)}
+          rippleColor="rgba(255,255,255,0.5)"
+          className="flex items-center gap-3 rounded-[var(--fin-r-card)] px-4 py-4 text-left text-white transition-transform active:scale-[0.99]"
+          style={{ background: 'linear-gradient(120deg, #7c3aed 0%, #db2777 55%, #f59e0b 100%)' }}
+        >
+          <PartyPopper className="h-5 w-5 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">Tu {anioResumen} en LukApp</span>
+            <span className="mt-1 block text-[13px] opacity-80">El año de tu plata, contado como un Wrapped</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 opacity-70" strokeWidth={2.5} aria-hidden="true" />
+        </RippleButton>
+      ) : null}
 
       {habilitado ? (
         <RippleButton
@@ -246,6 +277,10 @@ export const MesView: React.FC<MesViewProps> = ({
             Exportar {etiquetaPeriodo} a Excel (.xls)
           </button>
         </div>
+      ) : null}
+
+      {anualAbierto ? (
+        <ResumenAnualWrapped tarjetas={tarjetasAnuales} onCerrar={() => setAnualAbierto(false)} />
       ) : null}
 
       {resumenAbierto ? (
