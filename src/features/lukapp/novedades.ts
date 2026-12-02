@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '11.23.1', fecha: '2026-12-02', texto: 'En la app de Android ya puedes entrar con tu cuenta de Google. 🔑' },
   { version: '11.23.0', fecha: '2026-12-02', texto: 'Tu LukApp Wrapped llega a la app de Android: en Mes toca «Tu 2026 en LukApp» para ver tu año animado y compártelo como imagen de estado, con el link de LukApp. 🎉' },
   { version: '11.22.1', fecha: '2026-12-02', texto: 'Tu Wrapped ahora se comparte como imagen, lista para subirla de estado o mandarla por chat, y va acompañada del link de LukApp para que tus amigos hagan el suyo. 📸' },
   { version: '11.22.0', fecha: '2026-12-02', texto: '¡Llegó tu LukApp Wrapped! En Mes encuentras «Tu 2026 en LukApp»: tu año en plata contado como historia animada — tu top de categorías, el mes más gastador, tu día de gastar, tu racha y tu personalidad financiera. Disponible hasta febrero. 🎉' },
