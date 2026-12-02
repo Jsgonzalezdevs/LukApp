@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,6 +77,7 @@ import kotlin.math.max
 fun PantallaMes(
     vista: VistaInicio, alElegirPeriodo: (String) -> Unit, alAbrirCalendario: () -> Unit, topes: AccionesTopes,
     alAbrirPagosFijos: () -> Unit, alAbrirProyeccion: () -> Unit, alAbrirResumen: (String) -> Unit,
+    alAbrirResumenAnual: (Int) -> Unit = {},
 ) {
     val c = LukApp.colores
     val config = vista.ajustes.periodo
@@ -109,6 +111,26 @@ fun PantallaMes(
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AccesoFuncion("Pagos fijos", "Lo que te cobran todos los meses", alAbrirPagosFijos)
             AccesoFuncion("Proyección financiera", "Mira cómo podría verse tu liquidez", alAbrirProyeccion)
+        }
+
+        // El Wrapped anual tiene temporada (diciembre a febrero) y solo sale si ese año tiene algo que contar.
+        val anioResumen = remember(vista.libro.transacciones, vista.hoy) {
+            app.lukapp.dominio.anioDelResumen(vista.hoy)?.takeIf { app.lukapp.dominio.delAnio(vista.libro.transacciones, it).isNotEmpty() }
+        }
+        if (anioResumen != null) {
+            Row(
+                Modifier.fillMaxWidth().clip(Medidas.formaCard)
+                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF59E0B))))
+                    .pulsable(alPulsar = { alAbrirResumenAnual(anioResumen) }).padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icono(Lucide.PartyPopper, tamano = 20.dp, grosor = 2f, color = Color.White)
+                Column(Modifier.weight(1f)) {
+                    Text("Tu $anioResumen en LukApp", style = LukApp.tipo.de(15, 600, 1.4f), color = Color.White)
+                    Text("El año de tu plata, contado como un Wrapped", Modifier.padding(top = 4.dp), style = LukApp.tipo.xs, color = Color.White.copy(alpha = 0.8f))
+                }
+                Icono(Lucide.ChevronRight, tamano = 16.dp, grosor = 2.5f, color = Color.White.copy(alpha = 0.7f))
+            }
         }
 
         val habilitado = esResumenMesHabilitado(mesCalendario, vista.hoy)

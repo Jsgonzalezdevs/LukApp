@@ -149,6 +149,9 @@ class ModeloApp(
     val proyeccionAbierta = MutableStateFlow(false)
     /** Clave 'YYYY-MM' del mes cuyo resumen tipo historia está abierto, o null. */
     val resumenMes = MutableStateFlow<String?>(null)
+
+    /** Año cuyo Wrapped anual está abierto, o null. */
+    val resumenAnio = MutableStateFlow<Int?>(null)
     /** «cuenta» o «cajita» mientras el formulario de nuevo está abierto. */
     val nuevaCajitaTipo = MutableStateFlow<String?>(null)
 
@@ -282,7 +285,7 @@ class ModeloApp(
         listOf(
             calendarioAbierto, pagosFijosAbierto, buscarAbierto, proyeccionAbierta, periodoAbierto, categoriasAbierto, revisionesAbierto,
             nombresAbierto, respaldoAbierto, funcionesAbierto, cuentaAbiertaPanel, metasAbierto, gmfAbierto, divisionAbierta, vaquitasAbierto, espaciosAbierto, extractosAbierto, reporteAbierto,
-            rachaAbierta, resumenMes.map { it != null }, nuevaCajitaTipo.map { it != null }, cuentaAbierta.map { it != null }, panelPasivos.map { it != null },
+            rachaAbierta, resumenMes.map { it != null }, resumenAnio.map { it != null }, nuevaCajitaTipo.map { it != null }, cuentaAbierta.map { it != null }, panelPasivos.map { it != null },
         ),
     ) { estados -> estados.any { it } }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
 }

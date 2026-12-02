@@ -170,7 +170,7 @@ fun ShellLukApp(
                                 Seccion.MES -> app.lukapp.ui.mes.PantallaMes(actual, modelo::elegirPeriodo, alAbrirCalendario = { modelo.calendarioAbierto.value = true },
                                     topes = app.lukapp.ui.mes.AccionesTopes(modelo::fijarPresupuesto, modelo::quitarPresupuesto, modelo::alertasPresupuesto, modelo::umbralAlerta),
                                     alAbrirPagosFijos = { modelo.pagosFijosAbierto.value = true }, alAbrirProyeccion = { modelo.proyeccionAbierta.value = true },
-                                    alAbrirResumen = { modelo.resumenMes.value = it })
+                                    alAbrirResumen = { modelo.resumenMes.value = it }, alAbrirResumenAnual = { modelo.resumenAnio.value = it })
                                 Seccion.AJUSTES -> app.lukapp.ui.mas.PantallaMas(
                                     contarAhorros = actual.ajustes.contarAhorros, alContarAhorros = modelo::contarAhorros,
                                     proximosPagos = actual.ajustes.proximosPagos, alProximosPagos = modelo::proximosPagos,
@@ -339,6 +339,11 @@ fun ShellLukApp(
             resumen?.let { mes ->
                 val tarjetas = remember(actual.libro.transacciones, mes, actual.hoy) { app.lukapp.dominio.resumenDelMes(actual.libro.transacciones, mes, actual.hoy) }
                 app.lukapp.ui.mes.PantallaResumen(tarjetas, actual.catalogo, actual.hoy, alCerrar = { modelo.resumenMes.value = null })
+            }
+            val anioAbierto by modelo.resumenAnio.collectAsState()
+            anioAbierto?.let { anio ->
+                val tarjetas = remember(actual.libro.transacciones, anio, actual.hoy) { app.lukapp.dominio.resumenDelAnio(actual.libro.transacciones, anio, actual.hoy) }
+                app.lukapp.ui.mes.PantallaResumenAnual(tarjetas, actual.catalogo, actual.hoy, alCerrar = { modelo.resumenAnio.value = null })
             }
             val abierta by modelo.cuentaAbierta.collectAsState()
             actual.libro.cajitas.firstOrNull { it.id == abierta && it.archivedAt == null }?.let { cuenta ->
