@@ -5,7 +5,7 @@
 // Debe avanzar junto con la versión de la app. Al hacerlo, activate elimina
 // recursos de lanzamientos anteriores en vez de dejar una PWA instalada con
 // cachés viejos acumulados.
-const VERSION = 'v11.23.1';
+const VERSION = 'v11.24.0';
 const SHELL = `lukapp-shell-${VERSION}`;
 const ASSETS = `lukapp-assets-${VERSION}`;
 
@@ -34,7 +34,10 @@ const NUNCA_CACHEAR = (url) =>
   url.pathname.startsWith('/api/') ||
   url.hostname.endsWith('.supabase.co') ||
   url.pathname.includes('/auth/') ||
-  url.pathname.endsWith('.webmanifest');
+  url.pathname.endsWith('.webmanifest') ||
+  // Los atajos firmados se vuelven a firmar cada año: una copia vieja en caché
+  // dejaría instalando un archivo con la firma vencida.
+  url.pathname.startsWith('/atajos/');
 
 self.addEventListener('install', (evento) => {
   evento.waitUntil(

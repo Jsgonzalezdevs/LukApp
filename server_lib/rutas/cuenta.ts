@@ -7,7 +7,7 @@ import { CUENTA_DEMO, clienteAdmin, contextoDe, exigirUsuario, rateLimiter, regi
 import { type DestinoAviso, cronAutorizado, enviarAvisosRacha } from '../avisosRacha.ts';
 import { esUltimoAdmin } from '../superadmin.ts';
 import express from 'express';
-import { generarLlave, hashLlave, idDesdeClaveIdempotencia, llaveDeCabecera, movimientoDesdeAtajo, normalizarNotificacionNequi, pistaDeLlave, seleccionarCuentaNequi, vistaPreviaDesdeAtajo } from '../atajos.ts';
+import { type CategoriaPropia, type CuerpoAtajo, type MovimientoPrevio, categoriaPorHistorial, generarLlave, hashLlave, idDesdeClaveIdempotencia, llaveDeCabecera, mensajeDeError, mensajeDeOmision, mensajeDeRegistro, movimientoDesdeAtajo, nombreDeCategoria, normalizarMensajeBancolombia, normalizarNotificacionNequi, pistaDeLlave, resolverCategoria, seleccionarCuentaDeBanco, seleccionarCuentaNequi } from '../atajos.ts';
 import { randomUUID } from 'node:crypto';
 import { validarApodo } from '../../src/lib/apodo.ts';
 import { validarFirmaWebhookResend } from '../firmaWebhookResend.ts';
@@ -426,14 +426,37 @@ rutasCuenta.post('/api/atajos/revocar', async (req, res) => {
 });
 
 rutasCuenta.post('/api/atajo/movimiento', async (req, res) => {
+  // Toda respuesta lleva `mensaje`: es la línea que el Atajo enseña en la
+  // notificación. Sin ella, un rechazo se veía como «no pasó nada».
+  // `estado` es texto llano a propósito: en Atajos comparar un texto con «es»
+  // es un paso; comparar un booleano de JSON depende del idioma del teléfono.
+  const fallar = (status: number, error: string, extra: { pedir_datos?: boolean } = {}) =>
+    res.status(status).json({
+      success: false,
+      estado: extra.pedir_datos ? 'pedir_datos' : 'error',
+      error,
+      mensaje: mensajeDeError(error),
+      ...extra,
+    });
+
+  // Un aviso que no es un movimiento (código, promoción) llega con cada
+  // notificación del banco: se responde sin mensaje para que el atajo calle.
+  const omitir = (error: string, motivo: 'ignorar' | 'omitir') =>
+    res.status(200).json({
+      success: false,
+      estado: motivo === 'ignorar' ? 'ignorado' : 'omitido',
+      error,
+      mensaje: motivo === 'ignorar' ? '' : mensajeDeOmision(error),
+    });
+
   const llave =
     llaveDeCabecera(req.headers.authorization) ||
     llaveDeCabecera(req.headers['x-api-key'] as string | undefined);
 
-  if (!llave) return res.status(401).json({ error: 'Falta la llave' });
+  if (!llave) return fallar(401, 'Falta la llave. Pégala en el atajo, en el encabezado x-api-key');
 
   const cliente = clienteAdmin();
-  if (!cliente) return res.status(500).json({ error: 'Falta configurar Supabase en el servidor' });
+  if (!cliente) return fallar(500, 'Falta configurar Supabase en el servidor');
 
   try {
     const { data: fila, error: errorLlave } = await cliente
@@ -446,11 +469,28 @@ rutasCuenta.post('/api/atajo/movimiento', async (req, res) => {
     // "esta llave fue revocada" a quien no la tiene confirmaría que otra
     // llave, la que sí probó, existe de verdad.
     if (errorLlave || !fila || fila.revocada_en) {
-      return res.status(401).json({ error: 'Llave inválida o revocada' });
+      return fallar(401, 'Llave inválida o revocada. Crea una nueva en LukApp → Ajustes → Atajos');
     }
 
-    let cuerpo = req.body ?? {};
-    if (cuerpo.origen === 'nequi') {
+    const cuerpoOriginal = (req.body && typeof req.body === 'object' ? req.body : {}) as CuerpoAtajo & { solo_prueba?: unknown };
+    const soloPrueba = cuerpoOriginal.solo_prueba === true || cuerpoOriginal.solo_prueba === 'true';
+    const origen = typeof cuerpoOriginal.origen === 'string' ? cuerpoOriginal.origen.trim().toLowerCase() : '';
+    let cuerpo: CuerpoAtajo = { ...cuerpoOriginal, origen: origen || undefined };
+    let idempotente = false;
+
+    const cargarCuentas = async () => {
+      const { data, error } = await cliente
+        .from('cajitas')
+        .select('id, nombre, tipo, clase_cuenta, archived_at')
+        .eq('user_id', fila.user_id)
+        .in('tipo', ['cuenta', 'tarjeta'])
+        .is('archived_at', null);
+      if (error) throw error;
+      return data ?? [];
+    };
+    let cuenta: { id: string; nombre: string } | null = null;
+
+    if (origen === 'nequi') {
       const idCliente = cuerpo.id ?? cuerpo.uuid ?? cuerpo.transaction_id;
       const idEstable = typeof idCliente === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idCliente);
       const claveIdempotencia = cuerpo.idempotency_key;
@@ -459,68 +499,125 @@ rutasCuenta.post('/api/atajo/movimiento', async (req, res) => {
         || !claveIdempotencia.trim()
         || claveIdempotencia.length > 256
       )) {
-        return res.status(400).json({ error: 'La clave de idempotencia debe ser texto de hasta 256 caracteres' });
+        return fallar(400, 'La clave de idempotencia debe ser texto de hasta 256 caracteres');
       }
-      const idConClave = !idCliente && typeof claveIdempotencia === 'string'
-        && typeof cuerpo.notificacion === 'string'
-        ? idDesdeClaveIdempotencia(fila.user_id, claveIdempotencia, cuerpo.notificacion)
+      const textoAviso = [cuerpo.notificacion, cuerpo.mensaje, cuerpo.texto].find((v): v is string => typeof v === 'string' && v.trim().length > 0);
+      // Sin clave del Atajo no se deduce una: dos cafés iguales el mismo día
+      // dan dos avisos idénticos de Nequi y son dos gastos de verdad.
+      const idConClave = !idEstable && textoAviso && typeof claveIdempotencia === 'string'
+        ? idDesdeClaveIdempotencia(fila.user_id, claveIdempotencia, textoAviso)
         : null;
-      const idempotente = idEstable || idConClave !== null;
-      if (cuerpo.solo_prueba !== true && !idempotente) {
-        return res.status(400).json({
-          error: 'Antes de guardar, el Atajo debe enviar «id» o una «idempotency_key» estable y reutilizarla si reintenta el mismo aviso',
-        });
-      }
+      idempotente = idEstable || idConClave !== null;
 
-      const normalizacion = normalizarNotificacionNequi(
-        idConClave ? { ...cuerpo, id: idConClave } : cuerpo,
-      );
-      if ('error' in normalizacion) return res.status(400).json({ error: normalizacion.error });
-      cuerpo = { ...normalizacion.cuerpo, solo_prueba: cuerpo.solo_prueba, id_estable: idempotente };
+      const normalizacion = normalizarNotificacionNequi({
+        ...cuerpo,
+        notificacion: textoAviso,
+        ...(idConClave ? { id: idConClave } : {}),
+      });
+      // Nequi también notifica promociones, códigos y Transfiya pendientes:
+      // nada de eso es un movimiento confirmado, y avisarlo sería ruido.
+      if ('error' in normalizacion) return omitir(normalizacion.error, 'ignorar');
+      cuerpo = { ...normalizacion.cuerpo, categoria: cuerpoOriginal.categoria };
 
-      const { data: cuentas, error: errorCuentas } = await cliente
-        .from('cajitas')
-        .select('id, nombre, tipo, clase_cuenta, archived_at')
-        .eq('user_id', fila.user_id)
-        .eq('tipo', 'cuenta')
-        .is('archived_at', null);
-      if (errorCuentas) throw errorCuentas;
-
+      const cuentas = await cargarCuentas();
       const cuentaId = cuerpo.cuentaId;
-      const cuenta = seleccionarCuentaNequi(cuentas ?? [], cuentaId);
-      if (!cuenta) {
-        return res.status(400).json({
-          error: typeof cuentaId === 'string'
-            ? 'La cuenta seleccionada no es una billetera Nequi activa de tu usuario'
-            : 'Crea o selecciona una única cuenta activa tipo billetera cuyo nombre incluya Nequi',
-        });
+      cuenta = seleccionarCuentaNequi(cuentas, cuentaId);
+      if (!cuenta && typeof cuentaId === 'string') {
+        return fallar(400, 'La cuenta seleccionada no es una billetera Nequi activa de tu usuario');
       }
-      cuerpo = { ...cuerpo, cuenta_id: cuenta.id };
-      if (cuerpo.solo_prueba === true) cuerpo.cuenta = cuenta.nombre;
+      cuerpo = { ...cuerpo, cuentaId: cuenta?.id };
+    } else if (origen === 'bancolombia' && [cuerpo.mensaje, cuerpo.sms, cuerpo.texto, cuerpo.notificacion].some((v) => typeof v === 'string' && v.trim())) {
+      const lectura = normalizarMensajeBancolombia(cuerpo);
+      if ('error' in lectura) {
+        return lectura.motivo === 'pedir' ? fallar(400, lectura.error, { pedir_datos: true }) : omitir(lectura.error, lectura.motivo);
+      }
+      const textoSms = [cuerpo.mensaje, cuerpo.sms, cuerpo.texto, cuerpo.notificacion].find((v): v is string => typeof v === 'string' && v.trim().length > 0) ?? '';
+      // El SMS trae fecha y hora al minuto: el mismo texto es el mismo
+      // movimiento, así que reenviarlo no debe crear un segundo gasto.
+      const idSms = typeof lectura.cuerpo.id === 'string' ? lectura.cuerpo.id : idDesdeClaveIdempotencia(fila.user_id, 'sms', textoSms, 'bancolombia');
+      idempotente = true;
+      const { medio, ...resto } = lectura.cuerpo;
+      cuerpo = { ...resto, id: idSms };
+      if (!cuerpo.cuentaId) {
+        cuenta = seleccionarCuentaDeBanco(await cargarCuentas(), /bancolombia/i, medio);
+        cuerpo = { ...cuerpo, cuentaId: cuenta?.id };
+      }
+    } else if (origen === 'bancolombia' && !cuerpo.cuentaId) {
+      // Datos escritos a mano desde el atajo de Bancolombia: misma cuenta.
+      cuenta = seleccionarCuentaDeBanco(await cargarCuentas(), /bancolombia/i, 'cuenta');
+      cuerpo = { ...cuerpo, cuentaId: cuenta?.id };
     }
 
-    if (cuerpo.solo_prueba === true) {
-      const previa = vistaPreviaDesdeAtajo(cuerpo);
-      if ('error' in previa) return res.status(400).json({ error: previa.error });
+    const { data: propiasData, error: errorPropias } = await cliente
+      .from('categorias').select('id, nombre').eq('user_id', fila.user_id).is('archived_at', null);
+    // Sin categorías propias el movimiento igual se guarda: son una mejora, no un requisito.
+    const propias: CategoriaPropia[] = errorPropias ? [] : (propiasData ?? []);
+    const categoriaElegida = resolverCategoria(cuerpo.categoria ?? cuerpo.category ?? cuerpo.Categoria, propias);
+    // Elegir «💰 Ingreso» en el atajo manual ya dice qué es: no hace falta
+    // preguntar el tipo aparte.
+    if (categoriaElegida === 'ingreso' && !(cuerpo.tipo ?? cuerpo.type ?? cuerpo.kind)) cuerpo = { ...cuerpo, tipo: 'ingreso' };
+
+    // Validación antes de ir por el historial: un dato malo se rechaza sin más consultas.
+    const previa = movimientoDesdeAtajo(cuerpo, fila.user_id, new Date(), { categoria: categoriaElegida });
+    if ('error' in previa) return fallar(400, previa.error, { pedir_datos: origen === 'bancolombia' });
+
+    let categoria = categoriaElegida;
+    if (!categoria && previa.fila.kind === 'gasto') {
+      const { data: historial, error: errorHistorial } = await cliente
+        .from('transacciones')
+        .select('description, category, kind, raw_transcript')
+        .eq('user_id', fila.user_id)
+        .order('created_at', { ascending: false })
+        .limit(400);
+      // Sin historial manda el diccionario general de comercios.
+      categoria = categoriaPorHistorial(previa.fila.description, errorHistorial ? [] : ((historial ?? []) as MovimientoPrevio[]));
+    }
+
+    const resultado = movimientoDesdeAtajo(cuerpo, fila.user_id, new Date(), { categoria });
+    if ('error' in resultado) return fallar(400, resultado.error);
+    const filaNueva = resultado.fila;
+
+    if (!cuenta && filaNueva.cuenta_id) {
+      const cuentas = await cargarCuentas();
+      cuenta = cuentas.find((c) => c.id === filaNueva.cuenta_id) ?? null;
+      if (!cuenta) return fallar(400, 'La cuenta indicada no es una cuenta activa de tu usuario');
+    }
+
+    const datos = {
+      tipo: filaNueva.kind,
+      monto: filaNueva.amount_cop,
+      comercio: filaNueva.description,
+      categoria: nombreDeCategoria(filaNueva.category, propias),
+      cuenta: cuenta?.nombre ?? null,
+    };
+    const movimiento = {
+      monto: filaNueva.amount_cop,
+      comercio: filaNueva.description,
+      fecha: filaNueva.occurred_on,
+      tipo: filaNueva.kind,
+      categoria: filaNueva.category,
+      categoria_nombre: datos.categoria,
+      ...(cuenta ? { cuenta: cuenta.nombre } : {}),
+    };
+
+    if (soloPrueba) {
       return res.status(200).json({
         success: true,
+        estado: 'prueba',
         solo_prueba: true,
-        idempotencia: cuerpo.id_estable === true,
-        movimiento: { ...previa.vista, ...(typeof cuerpo.cuenta === 'string' ? { cuenta: cuerpo.cuenta } : {}) },
+        idempotencia: idempotente,
+        movimiento,
+        mensaje: mensajeDeRegistro(datos, 'prueba'),
       });
     }
 
-    const resultado = movimientoDesdeAtajo(cuerpo, fila.user_id);
-    if ('error' in resultado) return res.status(400).json({ error: resultado.error });
-
-    const { error: errorInsertar } = await cliente.from('transacciones').insert(resultado.fila);
+    const { error: errorInsertar } = await cliente.from('transacciones').insert(filaNueva);
     // Un choque de id primario es un reintento del propio Atajo repitiendo la
     // misma petición, no un fallo: el movimiento ya quedó guardado la primera
     // vez, así que se responde éxito en vez de un error que Atajos le mostraría
     // a la persona sin que haya nada roto de verdad.
-    if (errorInsertar && !errorInsertar.message.includes('duplicate key')) {
-      throw errorInsertar;
-    }
+    const repetido = Boolean(errorInsertar && errorInsertar.message.includes('duplicate key'));
+    if (errorInsertar && !repetido) throw errorInsertar;
 
     // Best-effort: si esto falla no se pierde el gasto, solo la fecha de "última
     // vez usada" que se enseña en el panel.
@@ -530,9 +627,16 @@ rutasCuenta.post('/api/atajo/movimiento', async (req, res) => {
       .eq('hash', hashLlave(llave))
       .then(() => {});
 
-    return res.status(201).json({ success: true, id: resultado.fila.id });
+    return res.status(repetido ? 200 : 201).json({
+      success: true,
+      estado: repetido ? 'repetido' : 'anotado',
+      id: filaNueva.id,
+      repetido,
+      movimiento,
+      mensaje: mensajeDeRegistro(datos, repetido ? 'repetido' : 'guardado'),
+    });
   } catch (error: any) {
     console.error('Error registrando movimiento de atajo:', error);
-    return res.status(500).json({ error: 'No se pudo registrar el movimiento. Inténtalo de nuevo.' });
+    return fallar(500, 'No se pudo registrar el movimiento. Inténtalo de nuevo.');
   }
 });

@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   PREFIJO_LLAVE,
+  categoriaPorHistorial,
   diaBogota,
   diaBogotaHoy,
   generarLlave,
   hashLlave,
+  idDesdeClaveIdempotencia,
   llaveDeCabecera,
+  mensajeDeError,
+  mensajeDeRegistro,
   montoEnPesos,
   movimientoDesdeAtajo,
+  nombreDeCategoria,
+  normalizarMensajeBancolombia,
   normalizarNotificacionNequi,
+  normalizarTipo,
   pistaDeLlave,
+  resolverCategoria,
+  seleccionarCuentaDeBanco,
   seleccionarCuentaNequi,
   transferenciaDesdeSmsBancolombia,
   vistaPreviaDesdeAtajo,
@@ -489,5 +498,175 @@ describe('transferenciaDesdeSmsBancolombia', () => {
         'Bancolombia: Usuario, transferiste $18,000.00 a la llave 1234567890 desde tu cuenta *6674 a Cliente De Prueba el 31/02/26 a las 21:12.',
       ),
     ).toBeNull();
+  });
+});
+
+describe('normalizarMensajeBancolombia', () => {
+  const ahora = new Date('2026-12-03T20:00:00Z');
+  const leer = (mensaje: string) => normalizarMensajeBancolombia({ mensaje }, ahora);
+
+  it('lee una compra con tarjeta débito en el formato nuevo', () => {
+    expect(leer('Bancolombia: Compraste COP45.000,00 en EXITO CALLE 80 con tu T.Deb *1234, el 03/12/2026 a las 16:25. Si tienes dudas, encuentranos aqui: 6045109095.')).toEqual({
+      cuerpo: expect.objectContaining({ origen: 'bancolombia', tipo: 'gasto', monto: 45000, comercio: 'EXITO CALLE 80', fecha: '2026-12-03', medio: 'cuenta' }),
+    });
+  });
+
+  it('lee el formato antiguo «le informa Compra por» y reconoce la tarjeta de crédito', () => {
+    expect(leer('Bancolombia le informa Compra por $45.000,00 en EXITO CALLE 80 16:25. 02/12/2026 T.Cred *1234. Inquietudes al 018000931987.')).toEqual({
+      cuerpo: expect.objectContaining({ tipo: 'gasto', monto: 45000, comercio: 'EXITO CALLE 80', fecha: '2026-12-02', medio: 'tarjeta' }),
+    });
+  });
+
+  it('lee pagos de servicios y transferencias a cuentas', () => {
+    expect(leer('Bancolombia: Pagaste $120.000,00 a CLARO COLOMBIA desde tu producto *1234 el 03/12/2026 a las 08:00.')).toEqual({
+      cuerpo: expect.objectContaining({ tipo: 'gasto', monto: 120000, comercio: 'CLARO COLOMBIA' }),
+    });
+    expect(leer('Bancolombia: Transferiste $50,000.00 desde tu cuenta *1234 a la cuenta *5678 el 03/12/2026 a las 10:15.')).toEqual({
+      cuerpo: expect.objectContaining({ tipo: 'gasto', monto: 50000, comercio: 'Cuenta *5678' }),
+    });
+  });
+
+  it('lee una transferencia Bre-B con el destinatario después de la cuenta de origen', () => {
+    expect(leer('Bancolombia: USUARIO, transferiste $18,000.00 a la llave 1234567890 desde tu cuenta *6674 a Cliente De Prueba el 09/10/26 a las 21:12. Con Bre-b es de una.')).toEqual({
+      cuerpo: expect.objectContaining({ tipo: 'gasto', monto: 18000, comercio: 'Cliente De Prueba', fecha: '2026-10-09' }),
+    });
+  });
+
+  it('reconoce ingresos y quién los mandó, antes o después del monto', () => {
+    expect(leer('Bancolombia: Recibiste una transferencia por $200,000.00 de MARIA PEREZ en tu cuenta *1234, el 03/12/2026 a las 11:20.')).toEqual({
+      cuerpo: expect.objectContaining({ tipo: 'ingreso', monto: 200000, comercio: 'MARIA PEREZ' }),
+    });
+    expect(leer('Bancolombia: Recibiste un pago de Nomina de EMPRESA SAS por $2,500,000.00 en tu cuenta de Ahorros el 30/11/2026 a las 06:00.')).toEqual({
+      cuerpo: expect.objectContaining({ tipo: 'ingreso', monto: 2500000, comercio: 'Nomina de EMPRESA SAS', fecha: '2026-11-30' }),
+    });
+  });
+
+  it('no confunde el saldo con el monto del movimiento', () => {
+    expect(leer('Bancolombia: Saldo disponible $1.500.000. Compraste $30.000 en CINE COLOMBIA el 03/12/2026.')).toEqual({
+      cuerpo: expect.objectContaining({ monto: 30000, comercio: 'CINE COLOMBIA' }),
+    });
+  });
+
+  it('rechaza lo que no es un gasto ni un ingreso real', () => {
+    expect(leer('Bancolombia: Retiraste $100.000,00 en BOGOTA CALLE 72 de tu cuenta *1234 el 03/12/2026.')).toHaveProperty('error');
+    expect(leer('Bancolombia: Tu compra por $45.000 en EXITO fue rechazada por fondos insuficientes.')).toHaveProperty('error');
+    expect(leer('Bancolombia: Pagaste $300.000 a tu tarjeta de credito *4321 el 03/12/2026.')).toHaveProperty('error');
+    expect(leer('Bancolombia: Tu clave dinamica es 123456. No la compartas.')).toHaveProperty('error');
+    expect(normalizarMensajeBancolombia({}, ahora)).toEqual({ error: 'Falta el texto del mensaje de Bancolombia', motivo: 'pedir' });
+  });
+
+  it('distingue lo que se ignora, lo que se omite y lo que hay que preguntar', () => {
+    expect(leer('Bancolombia: Tu clave dinamica es 123456. No la compartas.')).toMatchObject({ motivo: 'ignorar' });
+    expect(leer('Bancolombia: Haz tu compra con tu tarjeta y gana $50.000 en bonos.')).toMatchObject({ motivo: 'ignorar' });
+    expect(leer('Bancolombia: Retiraste $100.000,00 en BOGOTA CALLE 72.')).toMatchObject({ motivo: 'omitir' });
+    expect(leer('Bancolombia: Compraste en EXITO con tu T.Deb *1234.')).toMatchObject({ motivo: 'pedir' });
+  });
+
+  it('sin fecha legible o con una fecha futura usa el día de hoy en Bogotá', () => {
+    expect(leer('Bancolombia: Compraste $9.000 en PANADERIA.')).toEqual({ cuerpo: expect.objectContaining({ fecha: '2026-12-03' }) });
+    expect(leer('Bancolombia: Compraste $9.000 en PANADERIA el 25/12/2026.')).toEqual({ cuerpo: expect.objectContaining({ fecha: '2026-12-03' }) });
+  });
+
+  it('el mismo SMS siempre da el mismo id, para que reenviarlo no duplique', () => {
+    const sms = 'Bancolombia: Compraste $9.000 en PANADERIA el 02/12/2026 a las 07:10.';
+    expect(idDesdeClaveIdempotencia('u1', 'sms', sms, 'bancolombia')).toBe(idDesdeClaveIdempotencia('u1', 'sms', sms, 'bancolombia'));
+    expect(idDesdeClaveIdempotencia('u1', 'sms', sms, 'bancolombia')).not.toBe(idDesdeClaveIdempotencia('u1', 'sms', sms, 'nequi'));
+  });
+});
+
+describe('seleccionarCuentaDeBanco', () => {
+  const base = { clase_cuenta: null, archived_at: null };
+  it('asocia solo cuando hay una única cuenta o tarjeta del banco', () => {
+    const cuentas = [
+      { ...base, id: 'a', nombre: 'Bancolombia Ahorros', tipo: 'cuenta' },
+      { ...base, id: 't', nombre: 'Visa Bancolombia', tipo: 'tarjeta' },
+      { ...base, id: 'n', nombre: 'Nequi', tipo: 'cuenta' },
+    ];
+    expect(seleccionarCuentaDeBanco(cuentas, /bancolombia/i, 'cuenta')?.id).toBe('a');
+    expect(seleccionarCuentaDeBanco(cuentas, /bancolombia/i, 'tarjeta')?.id).toBe('t');
+    expect(seleccionarCuentaDeBanco([...cuentas, { ...base, id: 'b', nombre: 'Bancolombia Corriente', tipo: 'cuenta' }], /bancolombia/i, 'cuenta')).toBeNull();
+    expect(seleccionarCuentaDeBanco([{ ...base, id: 'x', nombre: 'Bancolombia', tipo: 'cuenta', archived_at: '2026-01-01' }], /bancolombia/i, 'cuenta')).toBeNull();
+  });
+});
+
+describe('resolverCategoria', () => {
+  const propias = [{ id: 'cat-mascotas', nombre: 'Mascotas 🐶' }];
+  it('acepta la clave, el nombre, el nombre con emoji y sin tilde', () => {
+    expect(resolverCategoria('comida')).toBe('comida');
+    expect(resolverCategoria('🍔 Comida')).toBe('comida');
+    expect(resolverCategoria('Educación')).toBe('educacion');
+    expect(resolverCategoria('EDUCACION')).toBe('educacion');
+    expect(resolverCategoria('📦 Otros')).toBe('otros');
+  });
+
+  it('reconoce las categorías propias por su nombre', () => {
+    expect(resolverCategoria('mascotas', propias)).toBe('cat-mascotas');
+  });
+
+  it('deduce por palabras conocidas y devuelve null si no hay pista', () => {
+    expect(resolverCategoria('restaurante')).toBe('comida');
+    expect(resolverCategoria('cosa rara')).toBeNull();
+    expect(resolverCategoria('')).toBeNull();
+    expect(resolverCategoria(42)).toBeNull();
+  });
+});
+
+describe('categoriaPorHistorial', () => {
+  it('reutiliza la categoría que ese comercio ya tuvo', () => {
+    const historial = [{ description: 'Tostao Calle 72', category: 'comida', kind: 'gasto' }];
+    expect(categoriaPorHistorial('TOSTAO CALLE 72', historial)).toBe('comida');
+  });
+
+  it('aprende palabra por palabra cuando el comercio exacto no aparece', () => {
+    const historial = [
+      { description: 'Agrocampo Norte', category: 'cat-mascotas', kind: 'gasto' },
+      { description: 'Agrocampo Sur', category: 'cat-mascotas', kind: 'gasto' },
+    ];
+    expect(categoriaPorHistorial('AGROCAMPO CENTRO', historial)).toBe('cat-mascotas');
+  });
+
+  it('ignora ingresos y devuelve null sin evidencia', () => {
+    expect(categoriaPorHistorial('Empresa SAS', [{ description: 'Empresa SAS', category: 'ingreso', kind: 'ingreso' }])).toBeNull();
+    expect(categoriaPorHistorial('Nuevo', [])).toBeNull();
+  });
+});
+
+describe('normalizarTipo', () => {
+  it('acepta mayúsculas y sinónimos', () => {
+    expect(normalizarTipo('Gasto')).toBe('gasto');
+    expect(normalizarTipo('INGRESO')).toBe('ingreso');
+    expect(normalizarTipo('egreso')).toBe('gasto');
+    expect(normalizarTipo('entrada')).toBe('ingreso');
+    expect(normalizarTipo('')).toBeUndefined();
+    expect(normalizarTipo('transferencia')).toBeNull();
+  });
+});
+
+describe('mensajes para la notificación del Atajo', () => {
+  const datos = { tipo: 'gasto' as const, monto: 24000, comercio: 'Éxito', categoria: '🥑 Mercado', cuenta: 'Bancolombia' };
+  it('dice si quedó guardado, cuánto, dónde y en qué categoría', () => {
+    expect(mensajeDeRegistro(datos, 'guardado')).toBe('✅ Anotado en LukApp: Gasto de $24.000 en Éxito · 🥑 Mercado · Bancolombia');
+    expect(mensajeDeRegistro({ ...datos, tipo: 'ingreso', cuenta: null }, 'repetido')).toBe('ℹ️ Ya estaba en LukApp: Ingreso de $24.000 de Éxito · 🥑 Mercado');
+    expect(mensajeDeRegistro(datos, 'prueba')).toMatch(/^🧪 Prueba correcta \(no se guardó\)/);
+    expect(mensajeDeError('Falta el comercio')).toBe('⚠️ LukApp no anotó el movimiento: Falta el comercio');
+  });
+
+  it('nombra categorías base con emoji y las propias por su nombre', () => {
+    expect(nombreDeCategoria('mercado')).toBe('🥑 Mercado');
+    expect(nombreDeCategoria('cat-x', [{ id: 'cat-x', nombre: 'Mascotas' }])).toBe('Mascotas');
+    expect(nombreDeCategoria('cat-borrada')).toBe('Otra categoría');
+  });
+});
+
+describe('movimientoDesdeAtajo con lo que pide el atajo manual', () => {
+  const AHORA = new Date('2026-12-03T20:00:00Z');
+  it('acepta «lugar» y «precio» como los pregunta el atajo', () => {
+    const r = movimientoDesdeAtajo({ precio: '32.500', lugar: 'Crepes & Waffles' }, 'u1', AHORA);
+    expect(r).toEqual({ fila: expect.objectContaining({ amount_cop: 32500, description: 'Crepes & Waffles' }) });
+  });
+
+  it('respeta la categoría resuelta por quien llama, también en ingresos', () => {
+    expect(movimientoDesdeAtajo({ monto: 5000, comercio: 'X' }, 'u1', AHORA, { categoria: 'salud' })).toEqual({ fila: expect.objectContaining({ category: 'salud' }) });
+    expect(movimientoDesdeAtajo({ monto: 5000, comercio: 'X', tipo: 'Ingreso' }, 'u1', AHORA, { categoria: 'cat-x' })).toEqual({ fila: expect.objectContaining({ kind: 'ingreso', category: 'cat-x' }) });
   });
 });

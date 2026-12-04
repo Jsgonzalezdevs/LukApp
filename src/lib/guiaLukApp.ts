@@ -133,7 +133,7 @@ Importar extractos sirve para traer movimientos que faltan, no para corregir un 
     texto: `MÁS (ajustes y herramientas):
 - Categorías: Nueva > nombre, emoji y color > Crear categoría. El lápiz edita; la caneca borra si no tiene movimientos o la archiva si sí.
 - Período: Semanal, Cada 2 semanas, Dos veces al mes, Mensual (con Ajustar día de inicio), Personalizado o Sin reinicio.
-- Registro automático: conecta los Atajos del iPhone (Crear mi llave y Añadir atajo de Nequi o manual) para anotar solo.
+- Registro automático: conecta los Atajos del iPhone (Crear mi llave y Añadir el atajo de Bancolombia, Nequi, Apple Pay o LukApp Anotar). Cada atajo avisa si anotó el movimiento.
 - Revisar movimientos: avisos pendientes con Ver movimiento, Marcar revisado o Descartar aviso.
 - Nombres repetidos: une a la misma persona escrita de dos formas (Sí, únelos).
 - Copia de seguridad: Generar informe / PDF, Descargar respaldo completo, Exportar a Excel, Movimientos en CSV o Restaurar desde un respaldo (reemplaza todo y no se deshace).

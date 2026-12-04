@@ -4,7 +4,8 @@ import { Check, Play, Pause, Smartphone, Wand2, Zap } from 'lucide-react';
 import { Reveal } from './primitivas';
 import { useMovimientoReducido } from '../../lib/useMovimientoReducido';
 
-const URL_ATAJO_ICLOUD = 'https://www.icloud.com/shortcuts/5331c6951e0e411c96a6bf39adaeb95c';
+// El atajo firmado que sirve la web (scripts/atajos/generar_atajos.py); el de iCloud apuntaba a un servidor inexistente.
+const URL_ATAJO_APPLE_PAY = `/atajos/${encodeURIComponent('LukApp Apple Pay')}.shortcut`;
 
 export const SeccionApplePay: React.FC = () => {
   const movimientoReducido = useMovimientoReducido();
@@ -54,7 +55,7 @@ export const SeccionApplePay: React.FC = () => {
           {/* Botón principal CTA */}
           <Reveal delay={0.3} className="mt-7 flex flex-col items-center">
             <a
-              href={URL_ATAJO_ICLOUD}
+              href={URL_ATAJO_APPLE_PAY}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2.5 rounded-full bg-[var(--lp-in)] hover:opacity-90 text-white font-bold px-7 py-3.5 text-[16px] shadow-lg shadow-emerald-600/25 transition-[transform,opacity] hover:scale-102 active:scale-98"
@@ -315,7 +316,7 @@ export const SeccionApplePay: React.FC = () => {
               {/* Botón final */}
               <div className="mt-4 pt-2">
                 <a
-                  href={URL_ATAJO_ICLOUD}
+                  href={URL_ATAJO_APPLE_PAY}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 rounded-full bg-[var(--lp-in)] hover:opacity-90 text-white font-bold px-6 py-3 text-[15px] shadow-md shadow-emerald-600/20 transition-[transform,opacity] hover:scale-102 active:scale-98"

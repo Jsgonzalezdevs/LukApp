@@ -1,0 +1,216 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import express from 'express';
+import type { AddressInfo } from 'node:net';
+import { type Server, request } from 'node:http';
+import { hashLlave } from '../atajos.ts';
+
+/**
+ * La ruta que llama el iPhone, de punta a punta: llave, lectura del aviso,
+ * categoría, cuenta, guardado y la frase que el Atajo enseña. La base es un
+ * doble en memoria con la misma forma encadenada del cliente de Supabase.
+ */
+
+type Fila = Record<string, unknown>;
+type Tablas = Record<string, Fila[]>;
+
+const estado = vi.hoisted(() => ({ cliente: null as unknown }));
+
+vi.mock('../nucleo.ts', async (original) => ({
+  ...(await original<typeof import('../nucleo.ts')>()),
+  clienteAdmin: () => estado.cliente,
+}));
+
+const crearCliente = (tablas: Tablas) => ({
+  from: (tabla: string) => {
+    let filas = [...(tablas[tabla] ?? [])];
+    let modo: 'select' | 'insert' | 'update' = 'select';
+    let unica = false;
+    let carga: Fila = {};
+    const resolver = () => {
+      if (modo === 'insert') {
+        const lista = (tablas[tabla] ??= []);
+        if (lista.some((f) => f.id === carga.id)) return { error: { message: 'duplicate key value violates unique constraint' } };
+        lista.push(carga);
+        return { error: null };
+      }
+      if (modo === 'update') return { error: null };
+      if (unica) return filas.length === 1 ? { data: filas[0], error: null } : { data: null, error: { message: 'sin filas' } };
+      return { data: filas, error: null };
+    };
+    const consulta = {
+      select: () => consulta,
+      eq: (c: string, v: unknown) => { filas = filas.filter((f) => f[c] === v); return consulta; },
+      in: (c: string, vs: unknown[]) => { filas = filas.filter((f) => vs.includes(f[c])); return consulta; },
+      is: (c: string, v: unknown) => { filas = filas.filter((f) => (f[c] ?? null) === v); return consulta; },
+      order: () => consulta,
+      limit: (n: number) => { filas = filas.slice(0, n); return consulta; },
+      single: () => { unica = true; return consulta; },
+      insert: (fila: Fila) => { modo = 'insert'; carga = fila; return consulta; },
+      update: (cambios: Fila) => { modo = 'update'; carga = cambios; return consulta; },
+      then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => Promise.resolve(resolver()).then(ok, ko),
+    };
+    return consulta;
+  },
+});
+
+const LLAVE = 'atj_llave-de-prueba';
+const USUARIO = '11111111-1111-4111-8111-111111111111';
+const BANCO = '22222222-2222-4222-8222-222222222222';
+const VISA = '33333333-3333-4333-8333-333333333333';
+let tablas: Tablas;
+let servidor: Server;
+let base = '';
+
+beforeAll(async () => {
+  const { rutasCuenta } = await import('./cuenta.ts');
+  const app = express();
+  app.use(express.json());
+  app.use(rutasCuenta);
+  servidor = app.listen(0);
+  await new Promise((listo) => servidor.once('listening', listo));
+  base = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
+});
+
+afterAll(() => new Promise<void>((listo) => servidor.close(() => listo())));
+
+beforeEach(() => {
+  tablas = {
+    llaves_atajo: [
+      { hash: hashLlave(LLAVE), user_id: USUARIO, revocada_en: null },
+      { hash: hashLlave('atj_revocada'), user_id: USUARIO, revocada_en: '2026-11-01T00:00:00Z' },
+    ],
+    cajitas: [
+      { id: BANCO, user_id: USUARIO, nombre: 'Bancolombia Ahorros', tipo: 'cuenta', clase_cuenta: 'banco', archived_at: null },
+      { id: VISA, user_id: USUARIO, nombre: 'Visa Bancolombia', tipo: 'tarjeta', clase_cuenta: null, archived_at: null },
+    ],
+    categorias: [{ id: 'cat-mascotas', user_id: USUARIO, nombre: 'Mascotas', archived_at: null }],
+    transacciones: [
+      { id: 'viejo', user_id: USUARIO, description: 'EXITO CALLE 80', category: 'cat-mascotas', kind: 'gasto', raw_transcript: 'EXITO CALLE 80' },
+    ],
+  };
+  estado.cliente = crearCliente(tablas);
+});
+
+const enviar = (cuerpo: unknown, llave: string | null = LLAVE) =>
+  new Promise<{ status: number; json: Record<string, any> }>((listo, fallo) => {
+    const datos = JSON.stringify(cuerpo);
+    const peticion = request(`${base}/api/atajo/movimiento`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(datos), ...(llave ? { 'x-api-key': llave } : {}) },
+    }, (res) => {
+      let texto = '';
+      res.setEncoding('utf8');
+      res.on('data', (trozo) => { texto += trozo; });
+      res.on('end', () => listo({ status: res.statusCode ?? 0, json: JSON.parse(texto) }));
+    });
+    peticion.on('error', fallo);
+    peticion.end(datos);
+  });
+
+const guardados = () => tablas.transacciones.filter((t) => t.id !== 'viejo');
+
+describe('POST /api/atajo/movimiento', () => {
+  it('sin llave o con una revocada responde 401 con un mensaje para la notificación', async () => {
+    const sin = await enviar({ monto: 1000, comercio: 'X' }, null);
+    expect(sin.status).toBe(401);
+    expect(sin.json.mensaje).toMatch(/^⚠️ LukApp no anotó el movimiento: Falta la llave/);
+
+    const revocada = await enviar({ monto: 1000, comercio: 'X' }, 'atj_revocada');
+    expect(revocada.status).toBe(401);
+    expect(revocada.json.success).toBe(false);
+    expect(revocada.json.estado).toBe('error');
+  });
+
+  it('guarda lo que pide el atajo manual: precio, lugar y categoría elegida', async () => {
+    const r = await enviar({ precio: '32.500', lugar: 'Crepes & Waffles', categoria: '🍔 Comida', tipo: 'Gasto' });
+    expect(r.status).toBe(201);
+    expect(r.json.mensaje).toBe('✅ Anotado en LukApp: Gasto de $32.500 en Crepes & Waffles · 🍔 Comida');
+    expect(r.json.estado).toBe('anotado');
+    expect(guardados()).toEqual([expect.objectContaining({ user_id: USUARIO, kind: 'gasto', amount_cop: 32500, category: 'comida', description: 'Crepes & Waffles', cuenta_id: null })]);
+  });
+
+  it('elegir la categoría «💰 Ingreso» registra un ingreso', async () => {
+    const r = await enviar({ monto: '150000', lugar: 'Mamá', categoria: '💰 Ingreso' });
+    expect(r.status).toBe(201);
+    expect(guardados()[0]).toMatchObject({ kind: 'ingreso', category: 'ingreso' });
+    expect(r.json.mensaje).toBe('✅ Anotado en LukApp: Ingreso de $150.000 de Mamá · 💰 Ingreso');
+  });
+
+  it('acepta una categoría propia por su nombre', async () => {
+    const r = await enviar({ monto: 50000, comercio: 'Veterinaria', categoria: 'mascotas' });
+    expect(r.status).toBe(201);
+    expect(guardados()[0]).toMatchObject({ category: 'cat-mascotas' });
+    expect(r.json.mensaje).toContain('· Mascotas');
+  });
+
+  it('lee el SMS de Bancolombia, lo asocia a la tarjeta y usa la categoría de tu historial', async () => {
+    const sms = 'Bancolombia: Compraste $45.000,00 en EXITO CALLE 80 con tu T.Cred *4321, el 03/12/2026 a las 16:25.';
+    const r = await enviar({ origen: 'bancolombia', mensaje: sms });
+    expect(r.status).toBe(201);
+    expect(guardados()).toEqual([expect.objectContaining({ amount_cop: 45000, description: 'EXITO CALLE 80', category: 'cat-mascotas', cuenta_id: VISA, occurred_on: '2026-12-03' })]);
+    expect(r.json.mensaje).toBe('✅ Anotado en LukApp: Gasto de $45.000 en EXITO CALLE 80 · Mascotas · Visa Bancolombia');
+    // El texto completo del SMS nunca llega a la fila.
+    expect(JSON.stringify(guardados()[0])).not.toContain('4321');
+
+    const otraVez = await enviar({ origen: 'bancolombia', mensaje: sms });
+    expect(otraVez.status).toBe(200);
+    expect(otraVez.json.repetido).toBe(true);
+    expect(otraVez.json.estado).toBe('repetido');
+    expect(otraVez.json.mensaje).toMatch(/^ℹ️ Ya estaba en LukApp/);
+    expect(guardados()).toHaveLength(1);
+  });
+
+  it('un movimiento sin monto legible pide los datos a mano en vez de guardar basura', async () => {
+    const r = await enviar({ origen: 'bancolombia', mensaje: 'Bancolombia: Compraste en EXITO con tu T.Deb *1234.' });
+    expect(r.status).toBe(400);
+    expect(r.json.pedir_datos).toBe(true);
+    expect(r.json.estado).toBe('pedir_datos');
+    expect(guardados()).toHaveLength(0);
+  });
+
+  it('un código o una promoción se ignora sin mensaje, para que el atajo no notifique', async () => {
+    for (const mensaje of ['Bancolombia: Tu clave dinamica es 123456.', 'Bancolombia: Haz tu compra con tu tarjeta y gana $50.000.']) {
+      const r = await enviar({ origen: 'bancolombia', mensaje });
+      expect(r.status).toBe(200);
+      expect(r.json).toMatchObject({ estado: 'ignorado', mensaje: '' });
+    }
+    const nequi = await enviar({ origen: 'nequi', notificacion: '¡Activa tu Colchón y ahorra más!' });
+    expect(nequi.json).toMatchObject({ estado: 'ignorado', mensaje: '' });
+    expect(guardados()).toHaveLength(0);
+  });
+
+  it('un retiro se informa pero no se anota', async () => {
+    const r = await enviar({ origen: 'bancolombia', mensaje: 'Bancolombia: Retiraste $100.000,00 en CAJERO CALLE 72 de tu cuenta *1234 el 03/12/2026.' });
+    expect(r.status).toBe(200);
+    expect(r.json.estado).toBe('omitido');
+    expect(r.json.mensaje).toMatch(/^ℹ️ LukApp no lo anotó: Un retiro/);
+    expect(guardados()).toHaveLength(0);
+  });
+
+  it('los datos escritos a mano desde el atajo de Bancolombia van a la cuenta de Bancolombia', async () => {
+    const r = await enviar({ origen: 'bancolombia', monto: '12000', comercio: 'Panadería', categoria: 'Comida' });
+    expect(r.status).toBe(201);
+    expect(guardados()[0]).toMatchObject({ cuenta_id: BANCO, category: 'comida' });
+  });
+
+  it('un aviso de Nequi se guarda aunque no exista una cuenta Nequi, sin asociarlo', async () => {
+    const r = await enviar({ origen: 'nequi', notificacion: 'Pagaste $18.500 COP en Café Central.', idempotency_key: '2026-12-03T10:00:00-05:00' });
+    expect(r.status).toBe(201);
+    expect(guardados()[0]).toMatchObject({ amount_cop: 18500, description: 'Café Central', cuenta_id: null });
+  });
+
+  it('solo_prueba devuelve la vista previa y no guarda nada', async () => {
+    const r = await enviar({ monto: 9000, comercio: 'Tienda', solo_prueba: true });
+    expect(r.status).toBe(200);
+    expect(r.json.solo_prueba).toBe(true);
+    expect(r.json.estado).toBe('prueba');
+    expect(r.json.mensaje).toMatch(/^🧪 Prueba correcta/);
+    expect(guardados()).toHaveLength(0);
+  });
+
+  it('un dato inválido se explica en la notificación', async () => {
+    const r = await enviar({ monto: 'cero', comercio: 'Tienda' });
+    expect(r.status).toBe(400);
+    expect(r.json.mensaje).toBe('⚠️ LukApp no anotó el movimiento: El monto no se entiende o no es positivo');
+  });
+});

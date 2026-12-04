@@ -1,12 +1,72 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, ChevronDown, Copy, ExternalLink, Info, KeyRound, Plus, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, Info, KeyRound, Plus, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { apiUrl } from '../../../lib/api';
 import { obtenerSupabase } from '../data/supabase';
 
-/** El Atajo publicado en iCloud para registrar movimientos manualmente. */
-const URL_ATAJO_ICLOUD = 'https://www.icloud.com/shortcuts/5331c6951e0e411c96a6bf39adaeb95c';
-/** Plantilla de Nequi con el disparador y la pregunta de llave ya enlazados. */
-const URL_ATAJO_NEQUI = 'https://www.icloud.com/shortcuts/6bbf9bd68868420da3c493554bbf83da';
+/**
+ * Los atajos firmados que sirve la propia web (public/atajos). Salen de
+ * scripts/atajos/generar_atajos.py: los de iCloud se editaban a mano y dos
+ * quedaron rotos sin que nadie lo notara (uno apuntaba a un servidor que no
+ * existe y el de Nequi nunca guardaba). El archivo se llama como el atajo
+ * porque el iPhone lo importa con ese nombre.
+ */
+const urlAtajo = (nombre: string): string => `/atajos/${encodeURIComponent(nombre)}.shortcut`;
+
+type TipoAtajo = 'bancolombia' | 'nequi' | 'applepay' | 'manual';
+
+interface GuiaAtajo {
+  titulo: string;
+  archivo: string;
+  resumen: string;
+  requisito: string;
+  pasos: React.ReactNode[];
+}
+
+const GUIAS: Record<TipoAtajo, GuiaAtajo> = {
+  bancolombia: {
+    titulo: 'Bancolombia',
+    archivo: 'LukApp Bancolombia',
+    resumen: 'Lee el SMS de cada compra, pago o transferencia y lo anota con su categoría.',
+    requisito: 'iPhone · cualquier iOS con Automatización',
+    pasos: [
+      <>Abre <strong>Atajos → Automatización → +</strong> y elige <strong>Mensaje</strong>.</>,
+      <>En <strong>El mensaje contiene</strong> escribe <code>Bancolombia</code>. Marca <strong>Ejecutar de inmediato</strong>.</>,
+      <>Agrega la acción <strong>Ejecutar atajo</strong>, elige <strong>LukApp Bancolombia</strong> y en su entrada pon <strong>Entrada del atajo</strong> (el mensaje).</>,
+      <>Listo: con cada SMS te llega «✅ Anotado en LukApp». Si un aviso no se puede leer, el atajo te pregunta monto, categoría y lugar.</>,
+    ],
+  },
+  nequi: {
+    titulo: 'Nequi',
+    archivo: 'LukApp Nequi',
+    resumen: 'Convierte los avisos de pagos y plata recibida de Nequi en movimientos.',
+    requisito: 'iPhone · iOS 27 o posterior',
+    pasos: [
+      <>Al añadirlo, permite que se ejecute con las <strong>notificaciones de Nequi Colombia</strong>.</>,
+      <>Las promociones y los códigos de Nequi se ignoran solos; solo entran pagos y plata recibida confirmados.</>,
+      <>Si creaste una cuenta cuyo nombre incluye <strong>Nequi</strong>, el movimiento queda en esa cuenta.</>,
+    ],
+  },
+  applepay: {
+    titulo: 'Apple Pay',
+    archivo: 'LukApp Apple Pay',
+    resumen: 'Cada pago con Apple Pay entra con su comercio y su monto.',
+    requisito: 'iPhone con Apple Pay · iOS 27 o posterior',
+    pasos: [
+      <>Al añadirlo, permite que se ejecute con las <strong>transacciones de Wallet</strong>.</>,
+      <>Paga con Apple Pay: en segundos te llega «✅ Anotado en LukApp».</>,
+    ],
+  },
+  manual: {
+    titulo: 'Registro rápido',
+    archivo: 'LukApp Anotar',
+    resumen: 'Anota cualquier gasto en tres toques: monto, categoría y lugar.',
+    requisito: 'iPhone · funciona con Siri, el widget o el botón de acción',
+    pasos: [
+      <>Ejecútalo desde Atajos, con «Oye Siri, LukApp Anotar» o ponlo en tu pantalla de inicio.</>,
+      <>Elige <strong>💰 Ingreso</strong> como categoría para anotar plata que entra; <strong>✍️ Otra</strong> para una categoría tuya.</>,
+    ],
+  },
+};
 
 interface LlaveAtajo {
   id: string;
@@ -70,7 +130,7 @@ export const PanelAtajos: React.FC = () => {
   const [llaves, setLlaves] = useState<LlaveAtajo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
-  const [tipoAtajo, setTipoAtajo] = useState<'nequi' | 'manual'>('nequi');
+  const [tipoAtajo, setTipoAtajo] = useState<TipoAtajo>('bancolombia');
   const [nueva, setNueva] = useState<{ llave: string; pista: string } | null>(null);
 
   const conToken = useCallback(async <T,>(hacer: (token: string) => Promise<T>): Promise<T> => {
@@ -135,13 +195,14 @@ export const PanelAtajos: React.FC = () => {
   };
 
   const vivas = (llaves ?? []).filter((l) => !l.revocada_en);
+  const guia = GUIAS[tipoAtajo];
   const urlEndpoint = apiUrl('/api/atajo/movimiento');
 
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <div className="px-1">
         <h2 className="text-[20px] font-semibold tracking-tight text-[var(--fin-ink)]">Conecta tu iPhone</h2>
-        <p className="mt-1 text-[14px] text-[var(--fin-ink-soft)]">Una llave para tus ingresos y gastos. Se configura una sola vez.</p>
+        <p className="mt-1 text-[14px] text-[var(--fin-ink-soft)]">Tus pagos de Bancolombia, Nequi y Apple Pay entran solos. Se configura una sola vez.</p>
       </div>
 
       {error ? (
@@ -205,103 +266,51 @@ export const PanelAtajos: React.FC = () => {
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--fin-soft)] text-[14px] font-bold text-[var(--fin-accent)]">2</span>
         <div className="min-w-0 flex-1">
           <h3 className="flex items-center gap-2 text-[16px] font-semibold text-[var(--fin-ink)]"><Smartphone className="h-4 w-4" aria-hidden="true" /> Añade tu atajo</h3>
-          <div role="group" aria-label="Tipo de atajo" className="mt-3 flex gap-1 rounded-[var(--fin-r-control)] bg-[var(--fin-bg)] p-1">
-            {([['nequi', 'Nequi Colombia'], ['manual', 'Otros movimientos']] as const).map(([tipo, titulo]) => (
-              <button key={tipo} type="button" aria-pressed={tipoAtajo === tipo} onClick={() => setTipoAtajo(tipo)} className={`flex-1 rounded-[var(--fin-r-control)] px-2 py-2.5 text-[12px] font-semibold transition-colors ${tipoAtajo === tipo ? 'bg-[var(--fin-card)] text-[var(--fin-ink)] shadow-sm' : 'text-[var(--fin-ink-faint)]'}`}>{titulo}</button>
+          <div role="group" aria-label="Tipo de atajo" className="mt-3 grid grid-cols-2 gap-1 rounded-[var(--fin-r-control)] bg-[var(--fin-bg)] p-1 sm:grid-cols-4">
+            {(Object.keys(GUIAS) as TipoAtajo[]).map((tipo) => (
+              <button key={tipo} type="button" aria-pressed={tipoAtajo === tipo} onClick={() => setTipoAtajo(tipo)} className={`rounded-[var(--fin-r-control)] px-2 py-2.5 text-[12px] font-semibold transition-colors ${tipoAtajo === tipo ? 'bg-[var(--fin-card)] text-[var(--fin-ink)] shadow-sm' : 'text-[var(--fin-ink-faint)]'}`}>{GUIAS[tipo].titulo}</button>
             ))}
           </div>
-          <p className="mt-3 text-[13px] leading-relaxed text-[var(--fin-ink-soft)]">{tipoAtajo === 'nequi' ? 'Convierte los avisos de Nequi en ingresos y gastos.' : 'Registra un monto y una persona o comercio desde Atajos.'}</p>
-          <a href={tipoAtajo === 'nequi' ? URL_ATAJO_NEQUI : URL_ATAJO_ICLOUD} target="_blank" rel="noopener noreferrer" className="mt-3 flex items-center justify-center gap-2 rounded-[var(--fin-r-control)] bg-[var(--fin-accent)] px-4 py-3 text-[14px] font-semibold text-[var(--fin-on-accent)]">
-            <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />{tipoAtajo === 'nequi' ? 'Añadir atajo de Nequi' : 'Añadir atajo manual'}
+          <p className="mt-3 text-[13px] leading-relaxed text-[var(--fin-ink-soft)]">{guia.resumen}</p>
+          <a href={urlAtajo(guia.archivo)} download={`${guia.archivo}.shortcut`} className="mt-3 flex items-center justify-center gap-2 rounded-[var(--fin-r-control)] bg-[var(--fin-accent)] px-4 py-3 text-[14px] font-semibold text-[var(--fin-on-accent)]">
+            <Download className="h-4 w-4 shrink-0" aria-hidden="true" />Añadir «{guia.archivo}»
           </a>
-          <p className="mt-2 text-[12px] text-[var(--fin-ink-faint)]">{tipoAtajo === 'nequi' ? 'iPhone · iOS 27 o posterior' : 'Se abre en Atajos de tu iPhone'}</p>
-          <p className="mt-3 text-[13px] leading-relaxed text-[var(--fin-ink-soft)]">{tipoAtajo === 'nequi' ? 'Toca «Agregar atajo» y pega tu llave cuando te la pida.' : <>Abre el editor y pega tu llave en <strong>Encabezados → x-api-key</strong>.</>}</p>
+          <p className="mt-2 text-[12px] text-[var(--fin-ink-faint)]">{guia.requisito}</p>
+          <p className="mt-3 text-[13px] leading-relaxed text-[var(--fin-ink-soft)]">Ábrelo desde el iPhone, toca <strong>Añadir atajo</strong> y pega tu llave cuando te la pida.</p>
         </div>
       </div>
 
       <div className="flex gap-3 rounded-[var(--fin-r-card)] border border-[var(--fin-line)] bg-[var(--fin-card)] p-4 sm:gap-4 sm:p-5">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--fin-soft)] text-[14px] font-bold text-[var(--fin-accent)]">3</span>
         <div className="min-w-0 flex-1">
-          <h3 className="flex items-center gap-2 text-[16px] font-semibold text-[var(--fin-ink)]"><ShieldCheck className="h-4 w-4" aria-hidden="true" /> Revisa y activa</h3>
-          <p className="mt-2 text-[13px] leading-relaxed text-[var(--fin-ink-soft)]">{tipoAtajo === 'nequi' ? 'Revisa la vista previa antes de activar el registro de avisos.' : 'Prueba la conexión antes de guardar tu primer movimiento.'}</p>
-          <details className="mt-3 rounded-[var(--fin-r-control)] bg-[var(--fin-bg)] px-3 py-1 text-[13px] text-[var(--fin-ink-soft)]">
-            <summary className="cursor-pointer py-2 font-semibold">Ver cómo activarlo</summary>
-            <ol className="mb-2 flex list-decimal flex-col gap-3 pl-4 leading-relaxed">
-              <li>En el editor del atajo, usa <code>solo_prueba: true</code> y añade <strong>Mostrar contenido</strong> después del envío para ver el resultado.</li>
-              <li>Comprueba monto, tipo y cuenta. Luego cambia <code>solo_prueba</code> a Booleano <code>false</code> para guardar movimientos.</li>
-              {tipoAtajo === 'nequi' ? <li>Revisa <strong>Automatización → Notificación → Nequi Colombia</strong> y permite la conexión con LukApp.</li> : <li>Ejecuta el atajo e indica el monto y la persona o comercio.</li>}
-            </ol>
-          </details>
+          <h3 className="flex items-center gap-2 text-[16px] font-semibold text-[var(--fin-ink)]"><ShieldCheck className="h-4 w-4" aria-hidden="true" /> Actívalo</h3>
+          <ol className="mt-2 flex list-decimal flex-col gap-2 pl-4 text-[13px] leading-relaxed text-[var(--fin-ink-soft)]">
+            {guia.pasos.map((paso, i) => <li key={i}>{paso}</li>)}
+          </ol>
+          <p className="mt-3 rounded-[var(--fin-r-control)] bg-[var(--fin-bg)] px-3 py-2 text-[12px] leading-relaxed text-[var(--fin-ink-faint)]">Cada atajo te avisa con una notificación si anotó el movimiento, en qué categoría quedó o por qué no lo anotó.</p>
         </div>
       </div>
 
       <details className="group rounded-[var(--fin-r-card)] border border-[var(--fin-line)] px-4 py-1 text-[13px] text-[var(--fin-ink-faint)]">
         <summary className="flex cursor-pointer list-none items-center gap-2 py-3 font-medium"><Info className="h-4 w-4 shrink-0" aria-hidden="true" /> Ayuda y configuración avanzada<ChevronDown className="ml-auto h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
         <div className="flex flex-col gap-3 pb-3">
-          <p className="leading-relaxed">Tu llave permite registrar movimientos en LukApp. No es la clave de Nequi. Guárdala en el atajo y revócala desde aquí si dejas de usarla. Nunca la incluyas en un enlace.</p>
-        <details className="rounded-[var(--fin-r-control)] border border-[var(--fin-line)] bg-[var(--fin-bg)] px-3 py-2 text-[13px] text-[var(--fin-ink-faint)]">
-          <summary className="cursor-pointer font-semibold text-[var(--fin-ink-soft)]">
-            Preparar avisos de Nequi en iPhone
-          </summary>
-          <ol className="mt-2 flex flex-col gap-2 leading-relaxed">
-            <li>En un iPhone con iOS 27 o posterior, abre el editor del atajo y busca <strong>Automatización → Notificación</strong>. Elige <strong>Nequi Colombia</strong>. No hace falta filtrar por “COP”: LukApp revisa el texto y rechaza los avisos que no confirman un movimiento. En iOS 26 no existe este disparador de notificación.</li>
-            <li>Agrega <strong>Obtener texto de</strong>, selecciona la variable <strong>Notificación</strong> y su propiedad <strong>Cuerpo</strong>. Ese texto debe incluir la frase y el monto. Luego agrega <strong>Obtener contenido de URL</strong>: elige POST, usa la dirección de LukApp que aparece en «Configuración manual» y añade el encabezado <code>x-api-key</code> con la llave creada arriba.</li>
-            <li>Antes de la petición, agrega <strong>Fecha actual</strong>, conviértela a texto con <strong>Formatear fecha</strong> en formato <strong>ISO 8601</strong> y usa esa salida como <code>idempotency_key</code>. En el cuerpo JSON inserta la salida de <strong>Obtener texto de Cuerpo</strong> en <code>notificacion</code>; no dejes “Entrada” vacía ni escribas el nombre de la variable como texto. LukApp combina fecha y aviso para formar el ID; si reintentas la misma ejecución, reutiliza esa salida. La vista previa también exige una llave válida, pero no guarda el movimiento.</li>
-            <pre className="overflow-x-auto rounded-[var(--fin-r-control)] bg-[var(--fin-card)] p-3 text-[12px] leading-relaxed text-[var(--fin-ink)]">{`{
-  "origen": "nequi",
-  "notificacion": "[Texto del cuerpo de la notificación]",
-  "idempotency_key": "[Salida de Fecha actual]",
-  "solo_prueba": true
-}`}</pre>
-            <li>Mantén <code>solo_prueba</code> como Booleano <code>true</code> hasta revisar monto, tipo, cuenta e idempotencia en la vista previa. Luego cambia a Booleano <code>false</code> para guardar avisos reconocidos; el servidor rechazará el registro real si falta el UUID o la clave estable.</li>
-            <li>LukApp reconoce confirmaciones como «Acabas de recibir plata de…» y «Pagaste… en…». Rechaza textos ambiguos y avisos de Transfiya pendientes. La fecha usa el día de Bogotá en que se procesa el aviso, salvo que envíes <code>fecha</code>.</li>
-            <li>No incluyas la llave en el cuerpo ni en la URL: viaja solo en el encabezado. La vista previa requiere una cuenta activa cuyo nombre incluya <strong>Nequi</strong> y cuya clase sea billetera, o una cuenta antigua que todavía no tenga clase. Si tienes varias, configura cuál usar antes de guardar.</li>
-          </ol>
-        </details>
-
-        <details className="rounded-[var(--fin-r-control)] border border-[var(--fin-line)] bg-[var(--fin-bg)] px-3 py-2 text-[13px] text-[var(--fin-ink-faint)]">
-          <summary className="cursor-pointer font-semibold text-[var(--fin-ink-soft)]">
-            Probar la conexión sin registrar un movimiento
-          </summary>
-          <ol className="mt-2 flex flex-col gap-2 leading-relaxed">
-            <li>
-              En <strong>Obtener contenido de URL → Cuerpo de la solicitud → JSON</strong>, agrega
-              <code>solo_prueba</code> con tipo <strong>Booleano</strong> y valor <strong>true</strong>.
-            </li>
-            <li>
-              Después de la petición agrega <strong>Vista rápida</strong> para revisar el monto,
-              destinatario, fecha, tipo y cuenta que LukApp entendió.
-            </li>
-            <li>
-              Ejecuta el Atajo con datos ficticios. LukApp exige una llave válida y devuelve una vista previa, pero no crea ni modifica movimientos.
-            </li>
-          </ol>
-        </details>
-
-        <details className="mt-1 text-[13px] text-[var(--fin-ink-faint)]">
-          <summary className="cursor-pointer font-semibold text-[var(--fin-ink-soft)]">
-            Configuración manual (avanzada)
-          </summary>
-          <ol className="mt-2 flex flex-col gap-2 leading-relaxed">
-            <li>
-              En <strong>Obtener contenido de URL</strong>, usa método <strong>POST</strong> y esta dirección:
-            </li>
-          </ol>
-          <div className="mt-2 flex items-center gap-2">
-            <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-[var(--fin-r-control)] border border-[var(--fin-line)] bg-[var(--fin-bg)] px-3 py-3 text-[13px] text-[var(--fin-ink)]">
-              {urlEndpoint}
-            </code>
-            <BotonCopiar valor={urlEndpoint} etiqueta="la dirección" />
-          </div>
-          <ol start={2} className="mt-2 flex flex-col gap-2 leading-relaxed">
-            <li>
-              En Encabezados, añade <code>x-api-key</code> y pega tu llave, sin “Bearer”.
-            </li>
-            <li>
-              En el cuerpo JSON, envía <code>monto</code> y <code>comercio</code> con los datos de la transferencia.
-            </li>
-          </ol>
-        </details>
+          <p className="leading-relaxed">Tu llave permite registrar movimientos en LukApp. No es la clave de tu banco ni de Nequi. Guárdala solo en tus atajos y revócala desde aquí si dejas de usarla. Nunca la incluyas en un enlace.</p>
+          <p className="leading-relaxed">Si un atajo dice «Llave inválida o revocada», crea otra llave arriba y vuelve a añadir el atajo. Si no ves ninguna notificación, revisa que Atajos tenga permiso para enviar notificaciones.</p>
+          <details className="rounded-[var(--fin-r-control)] border border-[var(--fin-line)] bg-[var(--fin-bg)] px-3 py-2 text-[13px] text-[var(--fin-ink-faint)]">
+            <summary className="cursor-pointer font-semibold text-[var(--fin-ink-soft)]">Crear tu propio atajo</summary>
+            <ol className="mt-2 flex flex-col gap-2 leading-relaxed">
+              <li>En <strong>Obtener contenido de URL</strong>, usa método <strong>POST</strong> y esta dirección:</li>
+            </ol>
+            <div className="mt-2 flex items-center gap-2">
+              <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-[var(--fin-r-control)] border border-[var(--fin-line)] bg-[var(--fin-card)] px-3 py-3 text-[13px] text-[var(--fin-ink)]">{urlEndpoint}</code>
+              <BotonCopiar valor={urlEndpoint} etiqueta="la dirección" />
+            </div>
+            <ol start={2} className="mt-2 flex flex-col gap-2 leading-relaxed">
+              <li>En Encabezados, añade <code>x-api-key</code> con tu llave, sin «Bearer».</li>
+              <li>En el cuerpo JSON envía <code>monto</code> y <code>comercio</code>. Opcionales: <code>categoria</code> (por ejemplo «Comida» o el nombre de una tuya), <code>tipo</code> (gasto o ingreso) y <code>fecha</code>. Para que LukApp lea un SMS, envía <code>origen: bancolombia</code> y el texto en <code>mensaje</code>.</li>
+              <li>Agrega <strong>Obtener valor de diccionario</strong> con la clave <code>mensaje</code> y <strong>Mostrar notificación</strong> para ver el resultado. Con <code>solo_prueba</code> (Booleano true) LukApp responde sin guardar nada.</li>
+            </ol>
+          </details>
         </div>
       </details>
     </section>
