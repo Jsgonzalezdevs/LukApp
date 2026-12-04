@@ -30,10 +30,13 @@ const crearCliente = (tablas: Tablas) => ({
       if (modo === 'insert') {
         const lista = (tablas[tabla] ??= []);
         if (lista.some((f) => f.id === carga.id)) return { error: { message: 'duplicate key value violates unique constraint' } };
-        lista.push(carga);
+        lista.push({ created_at: new Date().toISOString(), ...carga });
         return { error: null };
       }
-      if (modo === 'update') return { error: null };
+      if (modo === 'update') {
+        for (const f of filas) Object.assign(f, carga);
+        return { error: null };
+      }
       if (unica) return filas.length === 1 ? { data: filas[0], error: null } : { data: null, error: { message: 'sin filas' } };
       return { data: filas, error: null };
     };
@@ -42,6 +45,8 @@ const crearCliente = (tablas: Tablas) => ({
       eq: (c: string, v: unknown) => { filas = filas.filter((f) => f[c] === v); return consulta; },
       in: (c: string, vs: unknown[]) => { filas = filas.filter((f) => vs.includes(f[c])); return consulta; },
       is: (c: string, v: unknown) => { filas = filas.filter((f) => (f[c] ?? null) === v); return consulta; },
+      neq: (c: string, v: unknown) => { filas = filas.filter((f) => f[c] !== v); return consulta; },
+      gte: (c: string, v: string) => { filas = filas.filter((f) => typeof f[c] === 'string' && (f[c] as string) >= v); return consulta; },
       order: () => consulta,
       limit: (n: number) => { filas = filas.slice(0, n); return consulta; },
       single: () => { unica = true; return consulta; },
@@ -206,6 +211,41 @@ describe('POST /api/atajo/movimiento', () => {
     expect(r.json.estado).toBe('prueba');
     expect(r.json.mensaje).toMatch(/^🧪 Prueba correcta/);
     expect(guardados()).toHaveLength(0);
+  });
+
+  it('Apple Pay y luego el SMS del mismo pago: queda uno solo y toma la tarjeta del SMS', async () => {
+    const pago = await enviar({ origen: 'apple_pay', monto: '$45.000,00', comercio: 'Éxito', fecha: '2026-12-03' });
+    expect(pago.status).toBe(201);
+    const sms = await enviar({ origen: 'bancolombia', automatico: 'si', mensaje: 'Bancolombia: Compraste $45.000,00 en EXITO CALLE 80 con tu T.Cred *4321, el 03/12/2026 a las 16:25.' });
+    expect(sms.status).toBe(200);
+    expect(sms.json).toMatchObject({ estado: 'repetido', repetido: true, id: pago.json.id });
+    expect(guardados()).toEqual([expect.objectContaining({ description: 'Éxito', amount_cop: 45000, cuenta_id: VISA })]);
+  });
+
+  it('el SMS y luego Apple Pay del mismo pago: Apple Pay no lo duplica', async () => {
+    const sms = await enviar({ origen: 'bancolombia', mensaje: 'Bancolombia: Compraste $45.000,00 en EXITO CALLE 80 con tu T.Cred *4321, el 03/12/2026 a las 16:25.' });
+    expect(sms.status).toBe(201);
+    const pago = await enviar({ origen: 'apple_pay', monto: '45000', comercio: 'Éxito', fecha: '2026-12-03' });
+    expect(pago.json).toMatchObject({ estado: 'repetido', id: sms.json.id });
+    expect(pago.json.mensaje).toMatch(/^ℹ️ Ya estaba en LukApp/);
+    expect(guardados()).toHaveLength(1);
+  });
+
+  it('dos compras iguales por el mismo camino son dos gastos', async () => {
+    await enviar({ origen: 'bancolombia', mensaje: 'Bancolombia: Compraste $5.000,00 en CAFE con tu T.Cred *4321, el 03/12/2026 a las 08:00.' });
+    await enviar({ origen: 'bancolombia', mensaje: 'Bancolombia: Compraste $5.000,00 en CAFE con tu T.Cred *4321, el 03/12/2026 a las 08:04.' });
+    await enviar({ origen: 'apple_pay', monto: '7000', comercio: 'Tienda' });
+    await enviar({ origen: 'apple_pay', monto: '7000', comercio: 'Tienda' });
+    expect(guardados()).toHaveLength(4);
+  });
+
+  it('con el disparador de mensajes, una conversación que nombra a Bancolombia no se anota', async () => {
+    const charla = await enviar({ origen: 'bancolombia', automatico: 'si', mensaje: 'Oye, ¿ya me pagaste los $20.000 que te presté? Te paso mi Bancolombia' });
+    expect(charla.json).toMatchObject({ estado: 'ignorado', mensaje: '' });
+    // Compartido a mano, el mismo texto sí se intenta leer: la persona lo eligió.
+    const compartido = await enviar({ origen: 'bancolombia', mensaje: 'Pagaste $20.000 a JUAN' });
+    expect(compartido.status).toBe(201);
+    expect(guardados()).toHaveLength(1);
   });
 
   it('un dato inválido se explica en la notificación', async () => {

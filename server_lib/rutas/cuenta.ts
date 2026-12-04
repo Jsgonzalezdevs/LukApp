@@ -7,7 +7,7 @@ import { CUENTA_DEMO, clienteAdmin, contextoDe, exigirUsuario, rateLimiter, regi
 import { type DestinoAviso, cronAutorizado, enviarAvisosRacha } from '../avisosRacha.ts';
 import { esUltimoAdmin } from '../superadmin.ts';
 import express from 'express';
-import { type CategoriaPropia, type CuerpoAtajo, type MovimientoPrevio, categoriaPorHistorial, generarLlave, hashLlave, idDesdeClaveIdempotencia, llaveDeCabecera, mensajeDeError, mensajeDeOmision, mensajeDeRegistro, movimientoDesdeAtajo, nombreDeCategoria, normalizarMensajeBancolombia, normalizarNotificacionNequi, pistaDeLlave, resolverCategoria, seleccionarCuentaDeBanco, seleccionarCuentaNequi } from '../atajos.ts';
+import { type CategoriaPropia, type CuerpoAtajo, type MovimientoPrevio, type MovimientoReciente, MINUTOS_GEMELO, buscarGemelo, categoriaPorHistorial, generarLlave, hashLlave, idDesdeClaveIdempotencia, llaveDeCabecera, mensajeDeError, mensajeDeOmision, mensajeDeRegistro, movimientoDesdeAtajo, nombreDeCategoria, normalizarMensajeBancolombia, normalizarNotificacionNequi, pareceAvisoDelBanco, pistaDeLlave, resolverCategoria, seleccionarCuentaDeBanco, seleccionarCuentaNequi } from '../atajos.ts';
 import { randomUUID } from 'node:crypto';
 import { validarApodo } from '../../src/lib/apodo.ts';
 import { validarFirmaWebhookResend } from '../firmaWebhookResend.ts';
@@ -527,11 +527,17 @@ rutasCuenta.post('/api/atajo/movimiento', async (req, res) => {
       }
       cuerpo = { ...cuerpo, cuentaId: cuenta?.id };
     } else if (origen === 'bancolombia' && [cuerpo.mensaje, cuerpo.sms, cuerpo.texto, cuerpo.notificacion].some((v) => typeof v === 'string' && v.trim())) {
+      const textoSms = [cuerpo.mensaje, cuerpo.sms, cuerpo.texto, cuerpo.notificacion].find((v): v is string => typeof v === 'string' && v.trim().length > 0) ?? '';
+      // El atajo salta solo con cada mensaje que dice «Bancolombia». Lo que no
+      // tiene forma de aviso del banco es una conversación: ni se anota ni se
+      // pregunta nada.
+      const automatico = cuerpo.automatico === true
+        || (typeof cuerpo.automatico === 'string' && /^(si|sí|true|1)$/i.test(cuerpo.automatico.trim()));
+      if (automatico && !pareceAvisoDelBanco(textoSms)) return omitir('El mensaje no es un aviso de Bancolombia', 'ignorar');
       const lectura = normalizarMensajeBancolombia(cuerpo);
       if ('error' in lectura) {
         return lectura.motivo === 'pedir' ? fallar(400, lectura.error, { pedir_datos: true }) : omitir(lectura.error, lectura.motivo);
       }
-      const textoSms = [cuerpo.mensaje, cuerpo.sms, cuerpo.texto, cuerpo.notificacion].find((v): v is string => typeof v === 'string' && v.trim().length > 0) ?? '';
       // El SMS trae fecha y hora al minuto: el mismo texto es el mismo
       // movimiento, así que reenviarlo no debe crear un segundo gasto.
       const idSms = typeof lectura.cuerpo.id === 'string' ? lectura.cuerpo.id : idDesdeClaveIdempotencia(fila.user_id, 'sms', textoSms, 'bancolombia');
@@ -609,6 +615,38 @@ rutasCuenta.post('/api/atajo/movimiento', async (req, res) => {
         movimiento,
         mensaje: mensajeDeRegistro(datos, 'prueba'),
       });
+    }
+
+    // Apple Pay con una tarjeta del banco avisa dos veces: por Wallet y por el
+    // SMS o la notificación. El segundo aviso se reconoce y no se anota.
+    if (origen === 'apple_pay' || origen === 'bancolombia' || origen === 'nequi') {
+      const desde = new Date(Date.now() - MINUTOS_GEMELO * 60_000).toISOString();
+      const { data: recientes, error: errorRecientes } = await cliente
+        .from('transacciones')
+        .select('id, cuenta_id')
+        .eq('user_id', fila.user_id)
+        .eq('kind', filaNueva.kind)
+        .eq('amount_cop', filaNueva.amount_cop)
+        .eq('occurred_on', filaNueva.occurred_on)
+        .gte('created_at', desde)
+        .neq('id', filaNueva.id)
+        .limit(10);
+      const gemelo = errorRecientes ? null : buscarGemelo(origen, filaNueva.cuenta_id, (recientes ?? []) as MovimientoReciente[]);
+      if (gemelo) {
+        // El aviso del banco sabe de qué cuenta salió; Apple Pay no. Se completa
+        // el que ya estaba en vez de duplicarlo.
+        if (filaNueva.cuenta_id && gemelo.cuenta_id === null) {
+          await cliente.from('transacciones').update({ cuenta_id: filaNueva.cuenta_id }).eq('id', gemelo.id).eq('user_id', fila.user_id);
+        }
+        return res.status(200).json({
+          success: true,
+          estado: 'repetido',
+          id: gemelo.id,
+          repetido: true,
+          movimiento,
+          mensaje: mensajeDeRegistro(datos, 'repetido'),
+        });
+      }
     }
 
     const { error: errorInsertar } = await cliente.from('transacciones').insert(filaNueva);

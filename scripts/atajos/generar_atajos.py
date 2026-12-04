@@ -13,6 +13,12 @@ Uso (en un Mac con sesión de iCloud):
 
     python3 scripts/atajos/generar_atajos.py            # genera y firma en public/atajos/
     python3 scripts/atajos/generar_atajos.py --sin-firmar
+    python3 scripts/atajos/generar_atajos.py --si-vence-en 120   # solo si a la firma le quedan < 120 días
+
+La firma de Apple dura un año. Un atajo ya instalado no caduca, pero un archivo
+vencido ya no se puede añadir desde la web, así que el Mac la renueva solo:
+scripts/atajos/renovar_firma.sh corre cada semana con launchd y vuelve a firmar
+cuando faltan menos de 120 días (ver scripts/atajos/README.md).
 
 La llave NUNCA va dentro del archivo: cada atajo la pide al instalarlo
 (WFWorkflowImportQuestions), así los mismos archivos sirven para cualquiera.
@@ -21,10 +27,12 @@ from __future__ import annotations
 
 import argparse
 import plistlib
+import struct
 import subprocess
 import sys
 import tempfile
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 API = 'https://focus-62nt.onrender.com/api/atajo/movimiento'
@@ -75,12 +83,12 @@ def entrada_del_atajo() -> dict:
     return {'Type': 'ExtensionInput'}
 
 
-def del_disparador(disparador: str, propiedad: str) -> dict:
-    return {
-        'Type': 'TriggerOutput',
-        'TriggerIdentifier': disparador,
-        'Aggrandizements': [{'Type': 'WFPropertyVariableAggrandizement', 'PropertyName': propiedad}],
-    }
+def del_disparador(disparador: str, propiedad: str | None = None) -> dict:
+    """Lo que entrega el disparador; sin `propiedad`, el objeto entero (un mensaje se vuelve su texto)."""
+    v: dict = {'Type': 'TriggerOutput', 'TriggerIdentifier': disparador}
+    if propiedad:
+        v['Aggrandizements'] = [{'Type': 'WFPropertyVariableAggrandizement', 'PropertyName': propiedad}]
+    return v
 
 
 def texto(*partes: str | dict) -> dict:
@@ -185,7 +193,7 @@ class Atajo:
                         WFNotificationActionBody=texto(mensaje), WFNotificationActionSound=True)
 
     def si(self, entrada: dict, condicion: int, comparar: str | None = None):
-        """Bloque «Si … Fin». 4 = es, 100 = tiene algún valor, 101 = no tiene valor."""
+        """Bloque «Si … Fin». 4 = es, 99 = contiene, 100 = tiene algún valor, 101 = no tiene valor."""
         atajo = self
         grupo = nuevo_id()
 
@@ -247,18 +255,38 @@ def registro_rapido() -> Atajo:
 
 def bancolombia() -> Atajo:
     """
-    Lee el SMS o el aviso de Bancolombia que recibe como entrada y lo anota.
-    Si no hay texto (lo abriste a mano) o LukApp no lo entiende, pregunta los
-    datos. La automatización solo tiene que pasarle el mensaje como entrada.
+    Anota el SMS de Bancolombia apenas llega.
+
+    Trae su propio disparador de Mensaje (iOS 27): «contiene Bancolombia». No
+    hace falta crear una automatización; si alguien ya la tiene con «Ejecutar
+    atajo», el mensaje llega como entrada y también sirve, igual que compartir
+    un mensaje a mano. Si no hay texto (lo abriste tú) o LukApp no lo entiende,
+    pregunta monto, categoría y lugar.
+
+    Privacidad: solo sale del teléfono un mensaje que diga «Bancolombia». Lo
+    demás se descarta aquí mismo, aunque el disparador se configure distinto.
     """
     a = Atajo('LukApp Bancolombia', AMARILLO, 59511)
     a.acepta_entrada = True
+    a.disparadores = [{
+        'WFTriggerUUID': nuevo_id(), 'WFTriggerIdentifier': 'WFMessageTrigger',
+        'WFTriggerSerializedParameters': {'WFMessageContains': 'Bancolombia'},
+    }]
     llave = a.llave()
-    sms = a.texto(entrada_del_atajo())
-    estado_inicial = a.texto('pedir_datos')
-    a.guardar_en('Estado', salida(estado_inicial, 'Texto'))
-    with a.si(salida(sms, 'Texto'), 100):
-        respuesta = a.enviar(llave, [('origen', 'bancolombia'), ('mensaje', salida(sms, 'Texto'))])
+    a.guardar_en('SMS', salida(a.texto(entrada_del_atajo()), 'Texto'))
+    a.guardar_en('Automatico', salida(a.texto('no'), 'Texto'))
+    with a.si(del_disparador('WFMessageTrigger'), 100):
+        a.guardar_en('SMS', salida(a.texto(del_disparador('WFMessageTrigger')), 'Texto'))
+        a.guardar_en('Automatico', salida(a.texto('si'), 'Texto'))
+    a.guardar_en('Estado', salida(a.texto('pedir_datos'), 'Texto'))
+    with a.si(variable('SMS'), 100):
+        a.guardar_en('Estado', salida(a.texto('ignorado'), 'Texto'))
+    with a.si(variable('SMS'), 99, 'Bancolombia'):
+        respuesta = a.enviar(llave, [
+            ('origen', 'bancolombia'),
+            ('automatico', variable('Automatico')),
+            ('mensaje', variable('SMS')),
+        ])
         a.guardar_en('Estado', salida(a.valor(respuesta, 'estado'), 'Valor de diccionario'))
         a.guardar_en('Mensaje', salida(a.valor(respuesta, 'mensaje'), 'Valor de diccionario'))
     with a.si(variable('Estado'), 4, 'pedir_datos'):
@@ -320,15 +348,41 @@ def apple_pay() -> Atajo:
 ATAJOS = [registro_rapido, bancolombia, nequi, apple_pay]
 
 
+def vence(archivo: Path) -> datetime | None:
+    """Cuándo vence el certificado con que Apple firmó el archivo (None si no se puede leer)."""
+    try:
+        datos = archivo.read_bytes()
+        if datos[:4] != b'AEA1':
+            return None
+        largo = struct.unpack('<I', datos[8:12])[0]
+        cadena = plistlib.loads(datos[12:12 + largo]).get('SigningCertificateChain') or []
+        if not cadena:
+            return None
+        fin = subprocess.run(['openssl', 'x509', '-inform', 'DER', '-noout', '-enddate'],
+                             input=cadena[0], capture_output=True, check=True).stdout.decode()
+        fecha = ' '.join(fin.strip().split('=', 1)[1].split())  # «Dec 22 18:17:18 2027 GMT»
+        return datetime.strptime(fecha, '%b %d %H:%M:%S %Y %Z').replace(tzinfo=timezone.utc)
+    except (OSError, ValueError, KeyError, struct.error, plistlib.InvalidFileException, subprocess.CalledProcessError):
+        return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--salida', default=str(Path(__file__).resolve().parents[2] / 'public' / 'atajos'))
     parser.add_argument('--sin-firmar', action='store_true', help='deja solo los plist, sin pasar por `shortcuts sign`')
     parser.add_argument('--modo', default='anyone', choices=['anyone', 'people-who-know-me'])
+    parser.add_argument('--si-vence-en', type=int, metavar='DIAS',
+                        help='no hace nada si todas las firmas siguen vigentes al menos DIAS días más')
     args = parser.parse_args()
 
     destino = Path(args.salida)
     destino.mkdir(parents=True, exist_ok=True)
+    if args.si_vence_en is not None:
+        limite = datetime.now(timezone.utc) + timedelta(days=args.si_vence_en)
+        fechas = [vence(destino / f'{construir().nombre}.shortcut') for construir in ATAJOS]
+        if all(f is not None and f > limite for f in fechas):
+            print(f'vigente: la primera firma vence el {min(fechas):%Y-%m-%d}')  # type: ignore[type-var]
+            return 0
     # Sin firmar el iPhone no los importa: van a una carpeta temporal y a la
     # web solo llegan los firmados.
     crudos = destino if args.sin_firmar else Path(tempfile.mkdtemp(prefix='atajos-lukapp-'))

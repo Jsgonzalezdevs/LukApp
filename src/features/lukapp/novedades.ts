@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '11.25.0', fecha: '2026-12-03', texto: 'El atajo de Bancolombia ya no necesita que crees una automatización: trae su propio disparador y anota cada SMS apenas llega. Si pagas con Apple Pay una tarjeta de Bancolombia o de Nequi, el pago se anota una sola vez aunque avisen los dos, y los mensajes de conversación que nombran al banco ya no se cuelan. 📲' },
   { version: '11.24.0', fecha: '2026-12-03', texto: 'Los atajos del iPhone ahora sí anotan solos: llegan atajos nuevos para Bancolombia (lee el SMS de cada compra, pago o transferencia), Nequi, Apple Pay y uno para anotar a mano en tres toques con monto, categoría y lugar. Cada uno te avisa con una notificación qué anotó y en qué categoría, recuerda la categoría que le das a cada comercio y no te molesta con códigos ni promociones. Los encuentras en Ajustes → Atajos. 📲' },
   { version: '11.23.1', fecha: '2026-12-02', texto: 'En la app de Android ya puedes entrar con tu cuenta de Google. 🔑' },
   { version: '11.23.0', fecha: '2026-12-02', texto: 'Tu LukApp Wrapped llega a la app de Android: en Mes toca «Tu 2026 en LukApp» para ver tu año animado y compártelo como imagen de estado, con el link de LukApp. 🎉' },

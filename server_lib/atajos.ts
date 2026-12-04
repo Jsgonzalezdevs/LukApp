@@ -84,6 +84,58 @@ export const seleccionarCuentaDeBanco = (
   return candidatas.length === 1 ? candidatas[0] : null;
 };
 
+/**
+ * ¿Es un aviso del banco o el mensaje de alguien que nombra a Bancolombia?
+ *
+ * Importa cuando el atajo salta solo con cada mensaje que dice «Bancolombia»:
+ * un amigo que escribe «¿ya me pagaste los $20.000 por Bancolombia?» trae verbo
+ * y monto, y no debe volverse un gasto. Los avisos de verdad empiezan por el
+ * nombre del banco («Bancolombia: …», «Bancolombia le informa …») o traen el
+ * producto enmascarado (*1234) o la fecha del movimiento.
+ */
+export const pareceAvisoDelBanco = (texto: string): boolean =>
+  /^\W*bancolombia\b/i.test(texto.trim())
+  || /\b(le|te) informa\b/i.test(texto)
+  || /\*{1,2}\s?\d{3,4}\b/.test(texto)
+  || /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/.test(texto);
+
+/** Ventana en la que dos avisos del mismo monto se tienen por el mismo pago. */
+export const MINUTOS_GEMELO = 10;
+
+export interface MovimientoReciente {
+  id: string;
+  cuenta_id: string | null;
+}
+
+/**
+ * El mismo pago visto por dos caminos.
+ *
+ * Pagar con Apple Pay una tarjeta de Bancolombia o de Nequi dispara el atajo de
+ * Wallet y, segundos después, llega el SMS o el aviso del banco: sin esto el
+ * gasto quedaría dos veces. Quien llama ya filtró por persona, tipo, monto, día
+ * y los últimos MINUTOS_GEMELO; aquí se decide cuál es el gemelo sin confundir
+ * dos compras iguales por el mismo camino (dos cafés de $5.000 son dos gastos):
+ *
+ * - Apple Pay nunca trae cuenta, así que su gemelo es uno que sí la trae (el
+ *   del banco, o uno anotado a mano en esa cuenta). Otro de Apple Pay no cuenta.
+ * - El banco trae su cuenta, así que su gemelo es uno sin cuenta (el de Apple
+ *   Pay o el que anotaste a mano). Otro aviso del banco ya tiene cuenta.
+ *
+ * Si el aviso del banco no pudo asociarse a una cuenta, no hay cómo distinguir
+ * y se guarda: un doble que se borra es mejor que un gasto perdido.
+ */
+export const buscarGemelo = (
+  origen: string,
+  cuentaNueva: string | null,
+  recientes: readonly MovimientoReciente[],
+): MovimientoReciente | null => {
+  if (origen === 'apple_pay') return recientes.find((m) => m.cuenta_id !== null) ?? null;
+  if ((origen === 'bancolombia' || origen === 'nequi') && cuentaNueva) {
+    return recientes.find((m) => m.cuenta_id === null) ?? null;
+  }
+  return null;
+};
+
 /** Deriva el UUID del movimiento desde una clave estable que el Atajo conserva. */
 export const idDesdeClaveIdempotencia = (usuario: string, clave: string, evento: string, origen = 'nequi'): string => {
   const huellaEvento = createHash('sha256').update(evento.slice(0, 2000), 'utf8').digest('hex');
@@ -227,6 +279,8 @@ export interface CuerpoAtajo {
   notificacion?: unknown;
   /** Texto de un SMS o aviso bancario que LukApp debe leer (Bancolombia). */
   mensaje?: unknown;
+  /** «si» cuando el atajo saltó solo con un mensaje, no porque alguien lo compartió. */
+  automatico?: unknown;
   sms?: unknown;
   texto?: unknown;
   /** Categoría elegida en el Atajo: clave, nombre o «🍔 Comida»; también las propias. */

@@ -19,6 +19,8 @@ import {
   pistaDeLlave,
   resolverCategoria,
   seleccionarCuentaDeBanco,
+  pareceAvisoDelBanco,
+  buscarGemelo,
   seleccionarCuentaNequi,
   transferenciaDesdeSmsBancolombia,
   vistaPreviaDesdeAtajo,
@@ -668,5 +670,41 @@ describe('movimientoDesdeAtajo con lo que pide el atajo manual', () => {
   it('respeta la categoría resuelta por quien llama, también en ingresos', () => {
     expect(movimientoDesdeAtajo({ monto: 5000, comercio: 'X' }, 'u1', AHORA, { categoria: 'salud' })).toEqual({ fila: expect.objectContaining({ category: 'salud' }) });
     expect(movimientoDesdeAtajo({ monto: 5000, comercio: 'X', tipo: 'Ingreso' }, 'u1', AHORA, { categoria: 'cat-x' })).toEqual({ fila: expect.objectContaining({ kind: 'ingreso', category: 'cat-x' }) });
+  });
+});
+
+describe('pareceAvisoDelBanco', () => {
+  it('reconoce los avisos reales de Bancolombia', () => {
+    for (const aviso of [
+      'Bancolombia: Compraste COP45.000,00 en EXITO CALLE 80 con tu T.Deb *1234, el 03/12/2026 a las 16:25.',
+      'Bancolombia le informa Compra por $45.000,00 en EXITO CALLE 80 16:25. 02/12/2026 T.Cred *1234.',
+      '  BANCOLOMBIA: Recibiste una transferencia por $200,000.00 de MARIA PEREZ',
+      '85540: Bancolombia: Pagaste $120.000,00 a CLARO desde tu producto *1234 el 03/12/2026',
+    ]) expect(pareceAvisoDelBanco(aviso)).toBe(true);
+  });
+
+  it('descarta una conversación que solo nombra al banco', () => {
+    expect(pareceAvisoDelBanco('Oye, ¿ya me pagaste los $20.000? Te paso mi Bancolombia')).toBe(false);
+    expect(pareceAvisoDelBanco('Mañana te transferiste a Bancolombia lo del arriendo, $800.000')).toBe(false);
+  });
+});
+
+describe('buscarGemelo', () => {
+  const banco = { id: 'b', cuenta_id: 'cuenta-1' };
+  const sinCuenta = { id: 'a', cuenta_id: null };
+
+  it('Apple Pay se junta con el aviso del banco, nunca con otro pago de Apple Pay', () => {
+    expect(buscarGemelo('apple_pay', null, [sinCuenta, banco])).toBe(banco);
+    expect(buscarGemelo('apple_pay', null, [sinCuenta])).toBeNull();
+  });
+
+  it('el aviso del banco se junta con uno sin cuenta, nunca con otro del banco', () => {
+    expect(buscarGemelo('bancolombia', 'cuenta-1', [banco, sinCuenta])).toBe(sinCuenta);
+    expect(buscarGemelo('nequi', 'cuenta-2', [banco])).toBeNull();
+  });
+
+  it('sin cuenta resuelta o desde el atajo manual no adivina', () => {
+    expect(buscarGemelo('bancolombia', null, [sinCuenta])).toBeNull();
+    expect(buscarGemelo('manual', null, [banco, sinCuenta])).toBeNull();
   });
 });

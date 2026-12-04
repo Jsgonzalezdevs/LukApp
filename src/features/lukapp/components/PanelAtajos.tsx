@@ -27,12 +27,12 @@ const GUIAS: Record<TipoAtajo, GuiaAtajo> = {
     titulo: 'Bancolombia',
     archivo: 'LukApp Bancolombia',
     resumen: 'Lee el SMS de cada compra, pago o transferencia y lo anota con su categoría.',
-    requisito: 'iPhone · cualquier iOS con Automatización',
+    requisito: 'iPhone · iOS 27 o posterior (con iOS anterior, mira el último paso)',
     pasos: [
-      <>Abre <strong>Atajos → Automatización → +</strong> y elige <strong>Mensaje</strong>.</>,
-      <>En <strong>El mensaje contiene</strong> escribe <code>Bancolombia</code>. Marca <strong>Ejecutar de inmediato</strong>.</>,
-      <>Agrega la acción <strong>Ejecutar atajo</strong>, elige <strong>LukApp Bancolombia</strong> y en su entrada pon <strong>Entrada del atajo</strong> (el mensaje).</>,
-      <>Listo: con cada SMS te llega «✅ Anotado en LukApp». Si un aviso no se puede leer, el atajo te pregunta monto, categoría y lugar.</>,
+      <>Trae su propio disparador: al añadirlo, permite que se ejecute con los <strong>mensajes que dicen Bancolombia</strong>. No tienes que crear ninguna automatización.</>,
+      <>Con cada SMS te llega «✅ Anotado en LukApp». Si un aviso no se puede leer, el atajo te pregunta monto, categoría y lugar.</>,
+      <>Solo sale del teléfono un mensaje que dice «Bancolombia»; los códigos, las promociones y las conversaciones se ignoran.</>,
+      <>¿iOS anterior o no se dispara solo? <strong>Atajos → Automatización → + → Mensaje</strong>, contiene <code>Bancolombia</code>, <strong>Ejecutar de inmediato</strong> y la acción <strong>Ejecutar atajo → LukApp Bancolombia</strong> con <strong>Entrada del atajo</strong>.</>,
     ],
   },
   nequi: {
@@ -54,6 +54,7 @@ const GUIAS: Record<TipoAtajo, GuiaAtajo> = {
     pasos: [
       <>Al añadirlo, permite que se ejecute con las <strong>transacciones de Wallet</strong>.</>,
       <>Paga con Apple Pay: en segundos te llega «✅ Anotado en LukApp».</>,
+      <>Si también usas el de Bancolombia o el de Nequi, el mismo pago se anota una sola vez.</>,
     ],
   },
   manual: {
