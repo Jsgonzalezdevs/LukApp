@@ -5,6 +5,9 @@ import { Hero } from './landing/Hero';
 import { MascotaLuki } from './landing/MascotaLuki';
 import { Navegacion } from './landing/Navegacion';
 import { Reveal } from './landing/primitivas';
+import { SelectorTema } from './landing/SelectorTema';
+import { useTema } from '../data/useTema';
+import type { Tema } from '../data/useTema';
 import '../styles/LandingLukApp.css';
 import { guardarConsentimientoAnalitica, pideConsentimientoAnalitica, registrarVisita } from '../../../lib/visita';
 import { UVT_POR_DEFECTO } from '../lib/gmf';
@@ -55,18 +58,21 @@ const SeccionDiferida: React.FC<{ children: React.ReactNode; altura?: string }> 
    el blanco y el negro de la portada se veía como una franja ajena. */
 const COLOR_BARRA_NAVEGADOR = { claro: '#ffffff', oscuro: '#000000' } as const;
 
-const useColorBarraNavegador = () => {
+const useColorBarraNavegador = (tema: Tema) => {
   useEffect(() => {
     const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
     const originales = metas.map((meta) => meta.content);
     metas.forEach((meta) => {
-      meta.content = meta.media.includes('dark') ? COLOR_BARRA_NAVEGADOR.oscuro : COLOR_BARRA_NAVEGADOR.claro;
+      // Con un tema elegido a mano, las dos etiquetas dicen lo mismo: la de
+      // `media` oscura seguiría al sistema y pintaría la barra al revés.
+      const oscura = tema === 'sistema' ? meta.media.includes('dark') : tema === 'oscuro';
+      meta.content = oscura ? COLOR_BARRA_NAVEGADOR.oscuro : COLOR_BARRA_NAVEGADOR.claro;
     });
     // Al salir de la portada hacia la app, la app recupera su color.
     return () => metas.forEach((meta, i) => {
       meta.content = originales[i];
     });
-  }, []);
+  }, [tema]);
 };
 
 interface LandingProps {
@@ -79,7 +85,10 @@ export const LandingLukApp: React.FC<LandingProps> = ({
   onLogin
 }) => {
   const [mostrarConsentimientoAnalitica, setMostrarConsentimientoAnalitica] = useState(pideConsentimientoAnalitica);
-  useColorBarraNavegador();
+  // El mismo tema que se elige dentro de la app, guardado en el mismo sitio:
+  // quien ya lo escogió allá ve la portada igual, y al revés.
+  const { tema, setTema } = useTema();
+  useColorBarraNavegador(tema);
 
   const handleGetStarted = () => {
     onGetStarted?.();
@@ -213,8 +222,11 @@ export const LandingLukApp: React.FC<LandingProps> = ({
           </div>
 
           <div className="pie-base">
-            <p>© 2026 LukApp. Todos los derechos reservados.</p>
-            <p>Hecha para Colombia.</p>
+            <div className="pie-base-textos">
+              <p>© 2026 LukApp. Todos los derechos reservados.</p>
+              <p>Hecha para Colombia.</p>
+            </div>
+            <SelectorTema tema={tema} onCambiar={setTema} />
           </div>
         </div>
       </footer>

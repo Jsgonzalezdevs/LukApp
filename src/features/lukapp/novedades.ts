@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.1.0', fecha: '2026-12-06', texto: 'Ahora eliges el tema de la portada desde el pie de página: Claro, Oscuro o Sistema. Se guarda junto con el que escoges dentro de la app, así que LukApp se ve igual en los dos lados y ya no parpadea al abrir. 🌗' },
   { version: '12.0.2', fecha: '2026-12-06', texto: 'En Inicio ya caben todos los botones en pantallas pequeñas: el ojo para ocultar tus saldos, la lupa y ajustes se habían salido por la derecha en muchos celulares. Ahora tu racha y esos botones van arriba, y el mes baja a su propia fila, justo encima de tu dinero. 🔥' },
   { version: '12.0.1', fecha: '2026-12-06', texto: 'El teléfono de la portada ahora muestra tu Inicio tal como lo ves en LukApp: tu dinero disponible, la racha, tus movimientos del día, la barra para anotar y las pestañas de abajo. Y los movimientos que van apareciendo ya no se montan unos encima de otros. 📱' },
   { version: '12.0.0', fecha: '2026-12-06', texto: 'Estrenamos portada en lukapp.app: más limpia, con modo claro y oscuro, una demo donde escribes un gasto y ves cómo LukApp lo ordena al instante, un recorrido por un día con tu plata y la guía de Apple Pay paso a paso. Compártela con quien todavía anota sus gastos en una libreta. ✨' },
