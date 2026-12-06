@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.0.2', fecha: '2026-12-06', texto: 'En Inicio ya caben todos los botones en pantallas pequeñas: el ojo para ocultar tus saldos, la lupa y ajustes se habían salido por la derecha en muchos celulares. Ahora tu racha y esos botones van arriba, y el mes baja a su propia fila, justo encima de tu dinero. 🔥' },
   { version: '12.0.1', fecha: '2026-12-06', texto: 'El teléfono de la portada ahora muestra tu Inicio tal como lo ves en LukApp: tu dinero disponible, la racha, tus movimientos del día, la barra para anotar y las pestañas de abajo. Y los movimientos que van apareciendo ya no se montan unos encima de otros. 📱' },
   { version: '12.0.0', fecha: '2026-12-06', texto: 'Estrenamos portada en lukapp.app: más limpia, con modo claro y oscuro, una demo donde escribes un gasto y ves cómo LukApp lo ordena al instante, un recorrido por un día con tu plata y la guía de Apple Pay paso a paso. Compártela con quien todavía anota sus gastos en una libreta. ✨' },
   { version: '11.25.0', fecha: '2026-12-03', texto: 'El atajo de Bancolombia ya no necesita que crees una automatización: trae su propio disparador y anota cada SMS apenas llega. Si pagas con Apple Pay una tarjeta de Bancolombia o de Nequi, el pago se anota una sola vez aunque avisen los dos, y los mensajes de conversación que nombran al banco ya no se cuelan. 📲' },

@@ -238,8 +238,79 @@ export const InicioView: React.FC<InicioViewProps> = ({
   return (
     <div className="flex flex-col pb-32">
       {/* ── 1. Cabecera superior minimalista ─────────────────────────────── */}
-      <div className="flex items-center justify-between">
-        <div onClick={() => clavePeriodo && onCambiarPeriodo && setPeriodoAbierto((abierto) => !abierto)} className="relative flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--fin-soft)] px-4 py-2 text-[15px] font-semibold capitalize text-[var(--fin-ink)] transition-colors hover:bg-[var(--fin-card)] shadow-xs">
+      {/* En un teléfono no caben en una fila el mes, la racha y las tres
+          herramientas: a 393 px pedían unos 500 y el ojo, la lupa y ajustes
+          quedaban fuera de la pantalla. Ni compactando la racha cabe
+          «Septiembre 2026» a 375 px, así que en pantallas estrechas la racha
+          sube junto a las herramientas y el mes baja a su propia fila, justo
+          encima del dinero que filtra. Desde `sm` vuelve a ser una sola fila.
+          El DOM va en el orden del teléfono, que es donde más se usa. */}
+      <div className="flex flex-col gap-2.5 sm:flex-row-reverse sm:items-center sm:justify-between">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setMostrarRachaModal(true)}
+            aria-label={rachaEncendida
+              ? `Racha activa: ${infoRacha.rachaActual} ${infoRacha.rachaActual === 1 ? 'día' : 'días'}`
+              : infoRacha.rachaActual > 0
+                ? `Racha de ${infoRacha.rachaActual} ${infoRacha.rachaActual === 1 ? 'día' : 'días'}, aún sin anotar hoy`
+                : 'Sin racha activa. Ver tu racha'}
+            title={rachaEncendida ? 'Tu racha está activa' : 'Ver tu racha'}
+            className={`flex h-8.5 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-bold transition-all active:scale-95 ${rachaPeligra ? 'animate-pulse' : ''} ${
+              rachaEncendida
+                ? 'border border-[var(--fin-warn)]/35 bg-[var(--fin-warn-bg)] text-[var(--fin-warn-ink)]'
+                : 'border border-[var(--fin-line)] bg-[var(--fin-soft)] text-[var(--fin-ink-soft)] hover:bg-[var(--fin-card)]'
+            }`}
+          >
+            <IconoSimbolo valor="Flame" className={`h-4 w-4 ${rachaEncendida ? '' : 'grayscale opacity-70'}`} />
+            <span className="tabular-nums">{infoRacha.rachaActual} {infoRacha.rachaActual === 1 ? 'día' : 'días'}</span>
+            {/* Por debajo de 360 px ni esta fila cabe entera. La palabra sobra
+                ahí: el color y la llama gris ya dicen si falta anotar hoy, y
+                el aria-label la conserva. */}
+            {infoRacha.rachaActual > 0 && <span className="max-[360px]:hidden">{rachaEncendida ? 'Activa' : '¡Anota hoy!'}</span>}
+          </button>
+
+          <div className="flex items-center gap-2">
+            {onTogglePrivacidad && (
+              <button
+                type="button"
+                onClick={onTogglePrivacidad}
+                aria-label={modoPrivacidad ? 'Mostrar saldos' : 'Ocultar saldos'}
+                className={`flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full transition-all active:scale-95 ${
+                  modoPrivacidad
+                    ? 'bg-[var(--fin-warn-bg)] text-[var(--fin-warn-ink)]'
+                    : 'bg-[var(--fin-soft)] text-[var(--fin-ink-soft)] hover:bg-[var(--fin-card)] hover:text-[var(--fin-ink)]'
+                }`}
+              >
+                {modoPrivacidad ? (
+                  <EyeOff className="h-4 w-4" strokeWidth={2.2} />
+                ) : (
+                  <Eye className="h-4 w-4" strokeWidth={2.2} />
+                )}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onBuscar}
+              aria-label="Buscar movimientos y funciones"
+              className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full bg-[var(--fin-soft)] text-[var(--fin-ink-soft)] transition-colors hover:bg-[var(--fin-card)] hover:text-[var(--fin-ink)]"
+            >
+              <Search className="h-4 w-4" strokeWidth={2.2} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onAjustes}
+              aria-label="Ajustes"
+              className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full bg-[var(--fin-soft)] text-[var(--fin-ink-soft)] transition-colors hover:bg-[var(--fin-card)] hover:text-[var(--fin-ink)]"
+            >
+              <Settings2 className="h-4 w-4" strokeWidth={2.2} />
+            </button>
+          </div>
+        </div>
+
+        <div onClick={() => clavePeriodo && onCambiarPeriodo && setPeriodoAbierto((abierto) => !abierto)} className="relative flex shrink-0 self-start items-center gap-2 whitespace-nowrap rounded-full sm:self-auto bg-[var(--fin-soft)] px-4 py-2 text-[15px] font-semibold capitalize text-[var(--fin-ink)] transition-colors hover:bg-[var(--fin-card)] shadow-xs">
           <span className="text-[13px] opacity-80"><IconoSimbolo valor="CalendarDays" className="h-4 w-4" /></span>
           {clavePeriodo && onCambiarPeriodo && periodoAdyacente && etiquetaPeriodoDeClave ? (
             <>
@@ -266,65 +337,6 @@ export const InicioView: React.FC<InicioViewProps> = ({
             aria-hidden="true"
           />
           </motion.div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMostrarRachaModal(true)}
-            aria-label={rachaEncendida
-              ? `Racha activa: ${infoRacha.rachaActual} ${infoRacha.rachaActual === 1 ? 'día' : 'días'}`
-              : infoRacha.rachaActual > 0
-                ? `Racha de ${infoRacha.rachaActual} ${infoRacha.rachaActual === 1 ? 'día' : 'días'}, aún sin anotar hoy`
-                : 'Sin racha activa. Ver tu racha'}
-            title={rachaEncendida ? 'Tu racha está activa' : 'Ver tu racha'}
-            className={`flex h-8.5 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-bold transition-all active:scale-95 ${rachaPeligra ? 'animate-pulse' : ''} ${
-              rachaEncendida
-                ? 'border border-[var(--fin-warn)]/35 bg-[var(--fin-warn-bg)] text-[var(--fin-warn-ink)]'
-                : 'border border-[var(--fin-line)] bg-[var(--fin-soft)] text-[var(--fin-ink-soft)] hover:bg-[var(--fin-card)]'
-            }`}
-          >
-            <IconoSimbolo valor="Flame" className={`h-4 w-4 ${rachaEncendida ? '' : 'grayscale opacity-70'}`} />
-            <span className="tabular-nums">{infoRacha.rachaActual} {infoRacha.rachaActual === 1 ? 'día' : 'días'}</span>
-            {infoRacha.rachaActual > 0 && <span>{rachaEncendida ? 'Activa' : '¡Anota hoy!'}</span>}
-          </button>
-
-          {onTogglePrivacidad && (
-            <button
-              type="button"
-              onClick={onTogglePrivacidad}
-              aria-label={modoPrivacidad ? 'Mostrar saldos' : 'Ocultar saldos'}
-              className={`flex h-8.5 w-8.5 items-center justify-center rounded-full transition-all active:scale-95 ${
-                modoPrivacidad
-                  ? 'bg-[var(--fin-warn-bg)] text-[var(--fin-warn-ink)]'
-                  : 'bg-[var(--fin-soft)] text-[var(--fin-ink-soft)] hover:bg-[var(--fin-card)] hover:text-[var(--fin-ink)]'
-              }`}
-            >
-              {modoPrivacidad ? (
-                <EyeOff className="h-4 w-4" strokeWidth={2.2} />
-              ) : (
-                <Eye className="h-4 w-4" strokeWidth={2.2} />
-              )}
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onBuscar}
-            aria-label="Buscar movimientos y funciones"
-            className="flex h-8.5 w-8.5 items-center justify-center rounded-full bg-[var(--fin-soft)] text-[var(--fin-ink-soft)] transition-colors hover:bg-[var(--fin-card)] hover:text-[var(--fin-ink)]"
-          >
-            <Search className="h-4 w-4" strokeWidth={2.2} />
-          </button>
-
-          <button
-            type="button"
-            onClick={onAjustes}
-            aria-label="Ajustes"
-            className="flex h-8.5 w-8.5 items-center justify-center rounded-full bg-[var(--fin-soft)] text-[var(--fin-ink-soft)] transition-colors hover:bg-[var(--fin-card)] hover:text-[var(--fin-ink)]"
-          >
-            <Settings2 className="h-4 w-4" strokeWidth={2.2} />
-          </button>
         </div>
       </div>
 
