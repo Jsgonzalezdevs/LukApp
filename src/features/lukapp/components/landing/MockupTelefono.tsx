@@ -1,10 +1,12 @@
 import { useMovimientoReducido } from '../../lib/useMovimientoReducido';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { animate, motion } from 'framer-motion';
-import { ChevronDown, Mic, Search, Settings2 } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Camera, ChevronDown, Keyboard, Mic, Search, Square } from 'lucide-react';
 import { TransactionList } from '../TransactionList';
+import { IconoSimbolo } from '../IconoSimbolo';
 import { CATALOGO_BASE } from '../../categorias';
-import { formatCop } from '../../lib/formatCop';
+import { SECTIONS } from '../../sections';
+import { formatCop, formatMontoCompacto } from '../../lib/formatCop';
 import { monthKeyLabel } from '../../lib/localDate';
 import { BarraEstado } from './BarraEstado';
 import { CifraViva } from './CifraViva';
@@ -39,27 +41,29 @@ const MS_ANTES_DE_REINICIAR = 2400;
 /** Lo que dura el desvanecido del mes antes de volver a empezar. */
 const MS_REINICIANDO = 460;
 
-/** Lo que mide una fila. Se necesita para animarle la altura al entrar. */
-const ALTO_FILA = 75;
-/** Alto estable de una sección que estrena día: cabecera + primera fila. */
-const ALTO_GRUPO = 102;
+/** La separación entre días de `TransactionList` (su `gap-6`). Un día nuevo
+ * la abre poco a poco junto con su altura; si no, el de abajo saltaba 24px. */
+const HUECO_ENTRE_DIAS = 24;
+/** Días seguidos que muestra la pastilla de racha: un hábito ya en marcha. */
+const RACHA_DEMO = 12;
 
 type Fase = 'tecleando' | 'reconocido' | 'aplicado' | 'reiniciando' | 'reapareciendo';
 
 /**
  * El teléfono de la portada.
  *
- * La pantalla de adentro no es un dibujo parecido al dashboard: es el dashboard.
- * La lista de movimientos es el mismo `TransactionList` que corre en la app —
- * fuera de su provider cae en `CATALOGO_BASE`, que es justo para lo que ese
- * default existe— así que los iconos, los colores de categoría, el agrupado por
- * día y el formato de las cifras no pueden desincronizarse de lo que ve alguien
- * que ya usa Lukapp.
+ * La pantalla de adentro copia el Inicio de la app pieza por pieza: la
+ * cabecera con el mes y la racha, «Dinero disponible», la pastilla de gastos e
+ * ingresos, «Movimientos», la barra flotante de anotar y la barra de pestañas.
+ * Las clases son las mismas de `InicioView`, `BotonAnotar` y `LukAppShell`, y
+ * la lista es el mismo `TransactionList` —fuera de su provider cae en
+ * `CATALOGO_BASE`, que es justo para lo que ese default existe—. Si el Inicio
+ * cambia, este archivo es el que hay que poner al día.
  *
  * Lo que sí es de la portada son los tokens: `lukapp.css` no se carga aquí, y
  * cargarlo entero por un mockup traería la hoja completa de la app. En su lugar
- * el contenedor `.pantalla-app` declara los `--fin-*` que la fila usa, mapeados
- * desde la paleta de la landing.
+ * `.telefono-pantalla` declara los `--fin-*` que estas piezas usan, con los
+ * mismos valores de la app en claro y en oscuro.
  */
 export const MockupTelefono: React.FC = () => {
   const quieto = useMovimientoReducido();
@@ -158,14 +162,15 @@ export const MockupTelefono: React.FC = () => {
   const ingresos = INGRESOS_INICIALES + suma((t) => (t.kind === 'ingreso' ? t.amountCop : 0));
 
   /* LA ENTRADA DE LA FILA
-     Se anima el nodo directamente con framer y no con estado de React: el
-     teléfono se re-renderiza muchas veces por segundo y cualquier animación
-     gobernada desde el árbol se reiniciaría a media pista, que es exactamente
-     lo que le pasaba al contador.
-
      La altura va de 0 a su tamaño para que la lista de abajo se aparte
-     deslizándose. Antes la fila aparecía hecha y empujaba dos tercios de la
-     pantalla 75px en un fotograma. */
+     deslizándose, en vez de saltar 72px en un fotograma.
+
+     Se anima con la Web Animations API y sin `fill`: al terminar, o si se
+     corta a medias, el nodo vuelve solo a su altura natural. Antes framer
+     dejaba la altura escrita en el estilo y la limpiaba en un `.then`; cuando
+     esa limpieza no llegaba, el día se quedaba clavado en 102px y sus filas se
+     pintaban encima de las de «Ayer». Además esas alturas eran constantes a
+     mano (75 y 102) que ya no coincidían con la fila real (72). */
   const listaRef = useRef<HTMLDivElement>(null);
   const gruposPrevios = useRef(0);
 
@@ -185,37 +190,41 @@ export const MockupTelefono: React.FC = () => {
     const nodo = nacioGrupo
       ? cont.querySelector('section')
       : cont.querySelector('section')?.querySelector('li');
-    if (!(nodo instanceof HTMLElement)) return;
+    if (!(nodo instanceof HTMLElement) || typeof nodo.animate !== 'function') return;
 
-    /* No consultamos offsetHeight después de insertar la fila: esa lectura
-       forzaba al navegador a recalcular todo el layout del hero (62 ms en
-       Lighthouse). Ambos tipos de entrada tienen medidas estables. */
-    const alto = nacioGrupo ? ALTO_GRUPO : ALTO_FILA;
+    /* Una sola lectura de layout. Es barata porque la pantalla tiene
+       `contain: size layout`: medir recalcula el teléfono, no la portada. */
+    const alto = nodo.offsetHeight;
+    const hueco = nacioGrupo ? -HUECO_ENTRE_DIAS : 0;
     nodo.style.overflow = 'hidden';
 
-    const control = animate(
-      nodo,
-      { height: [0, alto], opacity: [0, 1] },
-      { duration: 0.52, ease: [0.22, 1, 0.36, 1] },
+    const entrada = nodo.animate(
+      [
+        { height: '0px', marginBottom: `${hueco}px`, opacity: 0 },
+        { height: `${alto}px`, marginBottom: '0px', opacity: 1 },
+      ],
+      { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     );
-    control.then(() => {
-      nodo.style.height = '';
+    const soltar = () => {
       nodo.style.overflow = '';
-      nodo.style.opacity = '';
-    });
+    };
+    entrada.onfinish = soltar;
+    entrada.oncancel = soltar;
 
-    return () => control.stop();
+    return () => entrada.cancel();
   }, [aplicados, quieto]);
 
   const categoria = CATALOGO_BASE.de(pasoActual.category);
   const esIngreso = pasoActual.kind === 'ingreso';
-  /* Tokens de la landing y no de la app: los --fin-* solo existen dentro de
-     `.pantalla-app`, y la barra del micrófono cuelga del marco, fuera de ella.
-     Con --fin-out el botón se quedaba sin fondo. Son el mismo color: la
-     pantalla mapea --fin-out a --lp-out. */
-  const colorMovimiento = esIngreso ? 'var(--lp-in)' : 'var(--lp-out)';
+  const colorMovimiento = esIngreso ? 'var(--fin-in)' : 'var(--fin-out)';
   const montoFirmado = `${esIngreso ? '+' : '−'}${formatCop(pasoActual.amountCop)}`;
   const reconociendo = !quieto && !completo && (fase === 'reconocido' || fase === 'aplicado');
+  /* El micrófono «escucha» mientras se teclea la frase: en la app, tocarlo
+     cambia el icono por el cuadrado de detener y lo hace latir. */
+  const escuchando = corriendo && !completo && fase === 'tecleando' && !listo;
+  /* La burbuja solo existe mientras hay algo dicho que contar. */
+  const hayDictado =
+    !quieto && !completo && fase !== 'reapareciendo' && (fase !== 'tecleando' || visible.length > 0);
 
   /* La frase se queda entera cuando deja de teclearse. `useTecleo` la vacía al
      apagarse —es lo suyo, sirve para escribir— pero leer de él fuera de su fase
@@ -223,11 +232,7 @@ export const MockupTelefono: React.FC = () => {
      Se destruía la causa en el momento del efecto: el visitante nunca llegaba a
      ver juntas "mercado en el éxito 180 mil" y la fila "Mercado −$184.200", que
      es lo único que este mockup tiene que demostrar. */
-  const textoBarra = quieto
-    ? 'gasté 45 mil en almuerzo'
-    : fase === 'tecleando'
-      ? visible
-      : pasoActual.frase;
+  const textoBarra = fase === 'tecleando' ? visible : pasoActual.frase;
 
   return (
     <div className="telefono-envoltura" ref={ref} aria-hidden="true">
@@ -242,108 +247,145 @@ export const MockupTelefono: React.FC = () => {
           <BarraEstado />
 
           <div className={`pantalla-app ${reiniciando ? 'reiniciando' : ''}`}>
+            {/* La cabecera de Inicio. En la app sigue el ojo, la lupa y los
+                ajustes, pero en un iPhone de 393px ya no caben al lado de la
+                racha; aquí se queda lo que de verdad se alcanza a ver. */}
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 rounded-[var(--fin-r-pill)] bg-[var(--fin-soft)] px-3.5 py-2 text-[15px] font-semibold capitalize text-[var(--fin-ink)]">
-                {monthKeyLabel(MES_ACTUAL)}
-                <ChevronDown className="h-4 w-4 text-[var(--fin-ink-faint)]" strokeWidth={2.5} />
+              <span className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--fin-soft)] px-4 py-2 text-[15px] font-semibold text-[var(--fin-ink)] shadow-xs">
+                <IconoSimbolo valor="CalendarDays" className="h-4 w-4 text-[13px] opacity-80" />
+                <span className="font-bold">{monthKeyLabel(MES_ACTUAL)}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-[var(--fin-ink-faint)]" strokeWidth={2.5} />
               </span>
 
-              <div className="flex gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-[var(--fin-r-pill)] bg-[var(--fin-soft)] text-[var(--fin-ink-soft)]">
-                  <Search className="h-[18px] w-[18px]" strokeWidth={2.2} />
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-[var(--fin-r-pill)] bg-[var(--fin-soft)] text-[var(--fin-ink-soft)]">
-                  <Settings2 className="h-[18px] w-[18px]" strokeWidth={2.2} />
+              <span className="flex h-8.5 shrink-0 items-center gap-1.5 rounded-full border border-[var(--fin-warn)]/35 bg-[var(--fin-warn-bg)] px-2.5 text-[12px] font-bold text-[var(--fin-warn-ink)]">
+                <IconoSimbolo valor="Flame" className="h-4 w-4" />
+                <span className="tabular-nums">{RACHA_DEMO} días</span>
+                <span>Activa</span>
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center justify-center pt-5 pb-2 text-center">
+              <span className="inline-flex items-center gap-2 rounded-full bg-[var(--fin-soft)]/75 px-3 py-1 text-[13px] font-bold uppercase tracking-wider text-[var(--fin-ink-soft)]">
+                Dinero disponible
+              </span>
+
+              {/* El saldo, y pegada a él la cifra de lo que acaba de cambiar.
+                  Esa pastilla es de la portada, no de la app: es la que hace
+                  legible "la suma". Sin ella el número grande se mueve y el
+                  visitante ve que cambió, pero no CUÁNTO. */}
+              <div className="saldo-zona mt-2">
+                <div
+                  className="tabular-nums text-[var(--fin-ink)]"
+                  style={{ font: 'var(--fin-t-cifra)', letterSpacing: 'var(--fin-track-cifra)' }}
+                >
+                  <CifraViva valor={saldo} formato={formatCop} animar={!cifrasQuietas} />
+                </div>
+
+                {fase === 'aplicado' && !completo && !quieto && (
+                  <motion.span
+                    key={paso}
+                    className="saldo-delta"
+                    style={{ color: colorMovimiento }}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: [0, 1, 1, 0], y: [6, -2, -6, -16] }}
+                    transition={{ duration: 1.5, times: [0, 0.18, 0.62, 1], ease: 'easeOut' }}
+                  >
+                    {montoFirmado}
+                  </motion.span>
+                )}
+              </div>
+
+              <p className="mt-1 text-[13px] text-[var(--fin-ink-faint)]">
+                Saldo total menos ahorros reservados y obligaciones.
+              </p>
+
+              <div className="mt-3.5 flex justify-center">
+                <span className="flex items-center gap-2.5 rounded-full bg-[var(--fin-soft)] px-4 py-2 text-[13.5px] font-bold tabular-nums shadow-xs">
+                  <span style={{ color: 'var(--fin-out)' }}>
+                    ↓ <CifraViva valor={gastos} formato={formatMontoCompacto} animar={!cifrasQuietas} retraso={180} />
+                  </span>
+                  <span className="text-[var(--fin-line)]">|</span>
+                  <span style={{ color: 'var(--fin-in)' }}>
+                    ↑ <CifraViva valor={ingresos} formato={formatMontoCompacto} animar={!cifrasQuietas} retraso={180} />
+                  </span>
                 </span>
               </div>
             </div>
 
-            <p className="mt-6 text-center text-[13px] text-[var(--fin-ink-faint)]">Tienes en total</p>
-
-            {/* El saldo, y pegada a él la cifra de lo que acaba de cambiar. Esa
-                pastilla es la que hace legible "la suma": sin ella el número
-                grande se mueve y el visitante ve que cambió, pero no CUÁNTO. */}
-            <div className="saldo-zona">
-              <div
-                className="text-center tabular-nums text-[var(--fin-ink)]"
-                style={{ font: 'var(--fin-t-cifra)', letterSpacing: 'var(--fin-track-cifra)' }}
-              >
-                <CifraViva valor={saldo} formato={formatCop} animar={!cifrasQuietas} />
+            <div className="mt-5">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="font-semibold text-[var(--fin-ink)]">Movimientos</h2>
+                <span className="px-2 py-2 text-[var(--fin-ink-soft)]">
+                  <Search className="h-4 w-4" />
+                </span>
               </div>
+              <div ref={listaRef}>
+                <TransactionList transactions={movimientos} />
+              </div>
+            </div>
+          </div>
 
-              {fase === 'aplicado' && !completo && !quieto && (
+          {/* LO QUE SE DICTA
+              Va donde la app pone sus avisos, justo encima de la barra de
+              anotar. La frase se queda cuando ya se entendió y a su lado nace la
+              categoría: así el visitante ve juntas la causa —"gasté 45 mil en
+              almuerzo"— y el efecto —Comida, −$45.000—, que es lo único que
+              este teléfono tiene que demostrar. */}
+          {hayDictado && (
+            <div className={`tel-dictado ${reconociendo ? 'entendido' : ''}`}>
+              {!reconociendo && <span className="tel-dictado-punto" />}
+              <span className="tel-dictado-texto">
+                {textoBarra}
+                {escuchando && <span className="tel-dictado-cursor" />}
+              </span>
+              {reconociendo && (
                 <motion.span
-                  key={paso}
-                  className="saldo-delta"
-                  style={{ color: colorMovimiento }}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: [0, 1, 1, 0], y: [6, -2, -6, -16] }}
-                  transition={{ duration: 1.5, times: [0, 0.18, 0.62, 1], ease: 'easeOut' }}
+                  key={`chip-${paso}`}
+                  className="tel-dictado-categoria"
+                  style={{ background: `${categoria.color}1f`, color: categoria.color }}
+                  initial={{ opacity: 0, scale: 0.8, x: 8 }}
+                  animate={{ opacity: 1, scale: 1, x: 0 }}
+                  transition={{ duration: 0.32, ease: [0.34, 1.56, 0.64, 1] }}
                 >
-                  {montoFirmado}
+                  <span className="text-[13px]">{categoria.emoji}</span>
+                  {categoria.nombre}
                 </motion.span>
               )}
             </div>
+          )}
 
-            <div className="mt-4 flex justify-center">
-              <div className="flex overflow-hidden rounded-[var(--fin-r-pill)] bg-[var(--fin-soft)]">
-                <span
-                  className="px-4 py-2.5 text-[17px] font-semibold tabular-nums"
-                  style={{ color: 'var(--fin-out)' }}
-                >
-                  ↓ <CifraViva valor={gastos} formato={formatCop} animar={!cifrasQuietas} retraso={180} />
-                </span>
-                <span
-                  className="border-l border-[var(--fin-line)] px-4 py-2.5 text-[17px] font-semibold tabular-nums"
-                  style={{ color: 'var(--fin-in)' }}
-                >
-                  ↑ <CifraViva valor={ingresos} formato={formatCop} animar={!cifrasQuietas} retraso={180} />
-                </span>
-              </div>
+          {/* La barra flotante de `BotonAnotar`: a mano, foto, buscar y el
+              micrófono rosado. */}
+          <div className="tel-anotar">
+            <div className="tel-anotar-controles">
+              <span><Keyboard className="h-5 w-5" strokeWidth={2.5} /></span>
+              <span><Camera className="h-5 w-5" strokeWidth={2.5} /></span>
+              <span><Search className="h-5 w-5" strokeWidth={2.5} /></span>
             </div>
-
-            <div className="mt-7" ref={listaRef}>
-              <TransactionList transactions={movimientos} />
-            </div>
-          </div>
-
-          {/* LA BARRA DEL MICRÓFONO
-              La frase ya no se borra en el instante en que aparece su
-              consecuencia. Se queda, y a su lado nace la pastilla con lo que la
-              app entendió. Así el visitante ve por primera vez juntas la causa
-              —"gasté 45 mil en almuerzo"— y el efecto —Comida, −$45.000—, que
-              es lo único que este mockup tiene que demostrar. */}
-          <div className={`barra-dictado ${reconociendo ? 'reconociendo' : ''}`}>
-            <span className="dictado-boton" style={reconociendo ? { background: colorMovimiento } : undefined}>
-              <Mic size={17} strokeWidth={2} />
-              {corriendo && !completo && fase === 'tecleando' && !listo && (
-                <span className="dictado-pulso" />
+            <span className={`tel-anotar-mic ${escuchando ? 'escuchando' : ''}`}>
+              {escuchando ? (
+                <Square className="h-6 w-6" strokeWidth={3} />
+              ) : (
+                <Mic className="h-7 w-7" strokeWidth={2.5} />
               )}
             </span>
-
-            <span className="dictado-texto">
-              {textoBarra}
-              {corriendo && !completo && fase === 'tecleando' && !listo && (
-                <span className="dictado-cursor" />
-              )}
-            </span>
-
-            {reconociendo && (
-              <motion.span
-                key={`chip-${paso}`}
-                className="dictado-entendido flex items-center gap-1.5"
-                style={{ background: `${categoria.color}1f`, color: categoria.color }}
-                initial={{ opacity: 0, scale: 0.8, x: 8 }}
-                animate={{ opacity: 1, scale: 1, x: 0 }}
-                transition={{ duration: 0.32, ease: [0.34, 1.56, 0.64, 1] }}
-              >
-                <span className="text-[13px]">{categoria.emoji}</span>
-                {categoria.nombre}
-              </motion.span>
-            )}
           </div>
 
-          <span className="pantalla-velo" />
+          {/* La barra de pestañas de `LukAppShell`, con las mismas secciones. */}
+          <div className="tel-pestanas">
+            {SECTIONS.map((item) => {
+              const activa = item.id === 'inicio';
+              return (
+                <span key={item.id} className={`tel-pestana ${activa ? 'activa' : ''}`}>
+                  <span className="flex h-7 w-12 items-center justify-center">
+                    <item.icon className="h-[22px] w-[22px] shrink-0" strokeWidth={activa ? 2.4 : 1.9} />
+                  </span>
+                  <span className="tel-pestana-nombre">{item.label}</span>
+                </span>
+              );
+            })}
+          </div>
+
           <span className="indicador-inicio" />
         </div>
       </div>

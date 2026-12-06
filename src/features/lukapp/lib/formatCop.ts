@@ -9,6 +9,22 @@ export const formatCop = (value: number): string => {
   return `${sign}$${groupThousands(String(Math.abs(rounded)))}`;
 };
 
+/** La cifra corta de la pastilla de Inicio: 2126000 -> "$2.1M". Vive aquí y
+ * no en InicioView porque el teléfono de la portada la repite, y si cada uno
+ * tuviera la suya tarde o temprano dirían cosas distintas. */
+export const formatMontoCompacto = (monto: number): string => {
+  if (monto === 0) return '$0';
+  if (monto >= 1_000_000) {
+    const num = (monto / 1_000_000).toFixed(1).replace('.0', '');
+    return `$${num}M`;
+  }
+  if (monto >= 1_000) {
+    const num = (monto / 1_000).toFixed(1).replace('.0', '');
+    return `$${num}K`;
+  }
+  return `$${monto}`;
+};
+
 /** Formatea o enmascara la cifra si el Modo Privacidad está activo. */
 export const formatCopOculto = (value: number, oculto?: boolean): string => {
   if (oculto) return '$ ••••••';

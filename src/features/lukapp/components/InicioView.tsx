@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Transaction } from '../types';
-import { formatCop } from '../lib/formatCop';
+import { formatCop, formatMontoCompacto } from '../lib/formatCop';
 import { TransactionList } from './TransactionList';
 import { AnimatedNumber } from './AnimatedNumber';
 import type { Insight } from '../lib/insights';
@@ -82,19 +82,6 @@ interface InicioViewProps {
   } | null;
   onVerResumenPremium?: (insight: Insight | null) => void;
 }
-
-const formatMontoCompacto = (monto: number): string => {
-  if (monto === 0) return '$0';
-  if (monto >= 1_000_000) {
-    const num = (monto / 1_000_000).toFixed(1).replace('.0', '');
-    return `$${num}M`;
-  }
-  if (monto >= 1_000) {
-    const num = (monto / 1_000).toFixed(1).replace('.0', '');
-    return `$${num}K`;
-  }
-  return `$${monto}`;
-};
 
 export const InicioView: React.FC<InicioViewProps> = ({
   etiquetaPeriodo,

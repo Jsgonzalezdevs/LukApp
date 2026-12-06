@@ -69,14 +69,31 @@
   --lp-t-sub: clamp(1.125rem, 1rem + 0.45vw, 1.3125rem);
 
   /* El teléfono del hero es la app, no la portada: lleva la paleta cálida y la
-     letra de LukApp aunque la página alrededor sea neutra. */
+     letra de LukApp aunque la página alrededor sea neutra. Cada valor es el de
+     `lukapp.css`, uno a uno: antes eran aproximados —fondo blanco con filas
+     crema, al revés que en la app, y el verde y el rosa de la portada— y el
+     teléfono no se parecía al Inicio que la gente tiene en la mano. */
   --tel-font: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --tel-bg: #ffffff;
-  --tel-card: #fbf9f6;
+  --tel-bg: #fbf9f6;
+  --tel-card: rgb(255 255 255 / 0.72);
+  --tel-soft: #f5f3f0;
+  --tel-surface: #ffffff;
   --tel-line: #ede9e3;
   --tel-ink: #1c1917;
-  --tel-ink-soft: #6b6560;
-  --tel-ink-faint: #79736d;
+  --tel-ink-soft: #68615b;
+  --tel-ink-faint: #706963;
+  --tel-ink-ghost: #706963;
+  --tel-accent: #772aea;
+  --tel-in: #547c09;
+  --tel-out: #d4025a;
+  --tel-on-out: #ffffff;
+  --tel-warn: #945100;
+  --tel-warn-bg: #fef3c7;
+  --tel-warn-ink: #92400e;
+  --tel-vidrio: rgb(255 255 255 / 0.72);
+  --tel-vidrio-borde: rgb(255 255 255 / 0.55);
+  --tel-vidrio-luz: rgb(255 255 255 / 0.55);
+  --tel-vidrio-sombra: 0 20px 45px -20px rgb(28 25 23 / 0.28);
   --tel-marco: linear-gradient(160deg, #e3e1df 0%, #a19d99 22%, #77736f 50%, #a19d99 78%, #dcd9d5 100%);
   --tel-boton: linear-gradient(90deg, #7d7975, #b5b1ad);
 
@@ -128,11 +145,25 @@
       radial-gradient(closest-side at 28% 60%, rgb(70 100 255 / 0.2), transparent 70%),
       radial-gradient(closest-side at 74% 58%, rgb(200 100 255 / 0.22), transparent 70%);
     --tel-bg: #1a1817;
-    --tel-card: #221f1e;
+    --tel-card: rgb(45 42 40 / 0.6);
+    --tel-soft: #2c2a28;
+    --tel-surface: #2d2a28;
     --tel-line: #35322f;
     --tel-ink: #f5f3f0;
-    --tel-ink-soft: #a8a29e;
-    --tel-ink-faint: #8a847f;
+    --tel-ink-soft: #c2bbb4;
+    --tel-ink-faint: #b2aba4;
+    --tel-ink-ghost: #aaa39b;
+    --tel-accent: #f5f3f0;
+    --tel-in: #c3eb89;
+    --tel-out: #e27a97;
+    --tel-on-out: #1a1817;
+    --tel-warn: #fbbf24;
+    --tel-warn-bg: rgb(251 191 36 / 0.12);
+    --tel-warn-ink: #fcd34d;
+    --tel-vidrio: rgb(45 42 40 / 0.82);
+    --tel-vidrio-borde: rgb(255 255 255 / 0.12);
+    --tel-vidrio-luz: rgb(255 255 255 / 0.12);
+    --tel-vidrio-sombra: 0 24px 50px -18px rgb(0 0 0 / 0.55);
     --tel-marco: linear-gradient(160deg, #5a5856 0%, #2e2c2b 24%, #1c1b1a 50%, #2e2c2b 76%, #54524f 100%);
     --tel-boton: linear-gradient(90deg, #2a2827, #4a4744);
     --lp-surface-hover: #2c2c2e;
@@ -175,11 +206,25 @@
     radial-gradient(closest-side at 28% 60%, rgb(70 100 255 / 0.2), transparent 70%),
     radial-gradient(closest-side at 74% 58%, rgb(200 100 255 / 0.22), transparent 70%);
   --tel-bg: #1a1817;
-  --tel-card: #221f1e;
+  --tel-card: rgb(45 42 40 / 0.6);
+  --tel-soft: #2c2a28;
+  --tel-surface: #2d2a28;
   --tel-line: #35322f;
   --tel-ink: #f5f3f0;
-  --tel-ink-soft: #a8a29e;
-  --tel-ink-faint: #8a847f;
+  --tel-ink-soft: #c2bbb4;
+  --tel-ink-faint: #b2aba4;
+  --tel-ink-ghost: #aaa39b;
+  --tel-accent: #f5f3f0;
+  --tel-in: #c3eb89;
+  --tel-out: #e27a97;
+  --tel-on-out: #1a1817;
+  --tel-warn: #fbbf24;
+  --tel-warn-bg: rgb(251 191 36 / 0.12);
+  --tel-warn-ink: #fcd34d;
+  --tel-vidrio: rgb(45 42 40 / 0.82);
+  --tel-vidrio-borde: rgb(255 255 255 / 0.12);
+  --tel-vidrio-luz: rgb(255 255 255 / 0.12);
+  --tel-vidrio-sombra: 0 24px 50px -18px rgb(0 0 0 / 0.55);
   --tel-marco: linear-gradient(160deg, #5a5856 0%, #2e2c2b 24%, #1c1b1a 50%, #2e2c2b 76%, #54524f 100%);
   --tel-boton: linear-gradient(90deg, #2a2827, #4a4744);
   --lp-surface-hover: #2c2c2e;
@@ -3052,16 +3097,53 @@
   transform-origin: top left;
 }
 
+/* Aquí viven los `--fin-*` que piden las piezas copiadas de la app
+   (`TransactionList`, la cabecera de Inicio, la barra de anotar). No se importa
+   lukapp.css: esa hoja cuelga sus tokens de `.fin-html` y traería la app entera
+   por un mockup. Se declaran en la pantalla y no en `.pantalla-app` porque la
+   barra de anotar y las pestañas flotan fuera de ella. */
 .landing-finanzas .telefono-pantalla {
+  --fin-bg: var(--tel-bg);
+  --fin-card: var(--tel-card);
+  --fin-soft: var(--tel-soft);
+  --fin-surface: var(--tel-surface);
+  --fin-line: var(--tel-line);
+  --fin-ink: var(--tel-ink);
+  --fin-ink-soft: var(--tel-ink-soft);
+  --fin-ink-faint: var(--tel-ink-faint);
+  --fin-ink-ghost: var(--tel-ink-ghost);
+  --fin-accent: var(--tel-accent);
+  --fin-in: var(--tel-in);
+  --fin-out: var(--tel-out);
+  --fin-on-out: var(--tel-on-out);
+  --fin-warn: var(--tel-warn);
+  --fin-warn-bg: var(--tel-warn-bg);
+  --fin-warn-ink: var(--tel-warn-ink);
+  --fin-glass-bg: var(--tel-vidrio);
+  --fin-glass-border: var(--tel-vidrio-borde);
+  --fin-glass-highlight: var(--tel-vidrio-luz);
+  --fin-glass-shadow: var(--tel-vidrio-sombra);
+  --fin-r-control: 12px;
+  --fin-r-card: 20px;
+  --fin-r-pill: 9999px;
+  /* Con `inherit` como familia el navegador tira la declaración entera y la
+     cifra caía a 16px peso 400. El atajo necesita una familia real. */
+  --fin-t-cifra: 700 44px/1 var(--tel-font);
+  --fin-track-cifra: -0.03em;
+
   position: relative;
   /* El alto es fijo y la lista scrollea por dentro: si creciera con cada
      movimiento del guion, el hero entero daría saltos cada dos segundos. */
   height: 760px;
   overflow: hidden;
+  /* Aísla el teléfono: la entrada de cada fila mide una altura, y así esa
+     medida recalcula solo la pantalla y no la portada entera. */
+  contain: size layout style;
   border-radius: 49px;
   background: var(--tel-bg);
   color: var(--tel-ink);
   font-family: var(--tel-font);
+  font-size: 16px;
   letter-spacing: normal;
   line-height: 1.5;
   text-align: left;
@@ -3072,7 +3154,7 @@
   position: absolute;
   top: 11px;
   left: 50%;
-  z-index: 3;
+  z-index: 40;
   width: 118px;
   height: 34px;
   transform: translateX(-50%);
@@ -3090,7 +3172,7 @@
   top: 11px;
   right: 0;
   left: 0;
-  z-index: 4;
+  z-index: 41;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3122,7 +3204,7 @@
   position: absolute;
   bottom: 9px;
   left: 50%;
-  z-index: 3;
+  z-index: 40;
   width: 140px;
   height: 5px;
   transform: translateX(-50%);
@@ -3167,32 +3249,12 @@
 }
 
 /* LA PANTALLA DE ADENTRO
-   Aquí viven los `--fin-*` que necesita TransactionList, que es el componente
-   de verdad de la app. No se importa lukapp.css: esa hoja cuelga sus tokens
-   de `.fin-html` y traería la app entera por un mockup. Se declaran solo los
-   que la fila usa, desde la paleta del teléfono. */
+   El Inicio, con el mismo relleno que la app en un iPhone: 59px de zona segura
+   bajo la isla más los 12px con que `LukAppShell` separa el contenido. */
 .landing-finanzas .pantalla-app {
-  --fin-bg: var(--tel-bg);
-  --fin-card: var(--tel-card);
-  --fin-soft: var(--tel-card);
-  --fin-line: var(--tel-line);
-  --fin-ink: var(--tel-ink);
-  --fin-ink-soft: var(--tel-ink-soft);
-  --fin-ink-faint: var(--tel-ink-faint);
-  --fin-ink-ghost: var(--tel-line);
-  --fin-in: var(--lp-in);
-  --fin-out: var(--lp-out);
-  --fin-warn: #d97706;
-  --fin-r-card: 20px;
-  --fin-r-pill: 9999px;
-  /* Con `inherit` como familia el navegador tira la declaración entera y la
-     cifra caía a 16px peso 400. El atajo necesita una familia real. */
-  --fin-t-cifra: 700 44px/1 var(--tel-font);
-  --fin-track-cifra: -0.03em;
-
   height: 100%;
   overflow: hidden;
-  padding: 68px 16px 0;
+  padding: 71px 16px 0;
   background: var(--fin-bg);
   color: var(--fin-ink);
   /* El mes se desvanece antes de volver a empezar, en vez de borrarse en un
@@ -3204,112 +3266,25 @@
   opacity: 0.12;
 }
 
-/* El velo de abajo: la lista se desvanece detrás de la barra del micrófono en
-   vez de cortarse en seco contra ella. */
-.landing-finanzas .pantalla-velo {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 1;
-  height: 150px;
-  background: linear-gradient(to bottom, transparent, var(--tel-bg) 72%);
-  pointer-events: none;
-}
-
-/* LA BARRA DEL MICRÓFONO
-   Lo que se está dictando ahora mismo. Va flotando sobre la pantalla, como el
-   botón de anotar de la app. Levantada para dejar respirar al indicador de
-   inicio, igual que hace la app con el área del gesto. */
-.landing-finanzas .barra-dictado {
-  position: absolute;
-  right: 14px;
-  bottom: 30px;
-  left: 14px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--tel-line);
-  border-radius: 999px;
-  background: var(--tel-card);
-  box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.4);
-}
-
-.landing-finanzas .dictado-boton {
-  position: relative;
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: var(--lp-out);
-  color: #ffffff;
-}
-
-/* El halo que late mientras se dicta. Va en un hijo y no en el botón para que
-   el pulso no arrastre el icono al escalar. */
-.landing-finanzas .dictado-pulso {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  background: var(--lp-out);
-  animation: lp-pulso 1.5s ease-out infinite;
-}
-
-@keyframes lp-pulso {
-  from {
-    opacity: 0.5;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.8);
-  }
-}
-
-.landing-finanzas .dictado-texto {
-  flex: 1;
-  min-width: 0;
-  color: var(--tel-ink-soft);
-  font-size: 0.82rem;
-  font-style: italic;
-  line-height: 1.3;
-}
-
-.landing-finanzas .dictado-cursor {
-  display: inline-block;
-  width: 1.5px;
-  height: 0.95em;
-  margin-left: 1px;
-  vertical-align: text-bottom;
-  background: var(--tel-ink-soft);
-  animation: lp-cursor 1s steps(2) infinite;
-}
-
-@keyframes lp-cursor {
-  50% {
-    opacity: 0;
-  }
-}
-
 /* LA ZONA DEL SALDO
    El número grande y, colgando de él, la pastilla de lo que acaba de cambiar.
    Esa pastilla es la que hace legible "la suma": sin ella el número se mueve y
    el visitante ve QUE cambió, pero no CUÁNTO ni en qué sentido. */
 .landing-finanzas .saldo-zona {
   position: relative;
-  margin-top: 0.25rem;
 }
 
 /* Absoluta y centrada: si empujara el layout, la pastilla de gastos de abajo
-   daría un salto de 20px cada vez que entra un movimiento. */
+   daría un salto de 20px cada vez que entra un movimiento. Va sobre el texto
+   de debajo, con el fondo de la pantalla detrás para que se lea. */
 .landing-finanzas .saldo-delta {
   position: absolute;
-  top: calc(100% + 2px);
+  top: calc(100% + 1px);
   left: 50%;
+  z-index: 1;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--fin-bg);
   transform: translateX(-50%);
   font-size: 15px;
   font-weight: 700;
@@ -3319,30 +3294,230 @@
   pointer-events: none;
 }
 
-/* LA BARRA CUANDO YA ENTENDIÓ
-   Deja de ser un campo de texto y pasa a ser un resultado: el borde toma el
-   color del movimiento y aparece la categoría que la app dedujo. */
-.landing-finanzas .barra-dictado.reconociendo {
-  border-color: currentColor;
+/* LA BARRA DE PESTAÑAS
+   La de `LukAppShell`, medida a medida: 66px de alto, cápsula de vidrio
+   centrada y separada del borde por la zona segura de abajo del iPhone. */
+.landing-finanzas .tel-pestanas {
+  position: absolute;
+  bottom: 34px;
+  left: 50%;
+  /* Por encima de las filas, que traen `z-10` de `TransactionList`; los
+     mismos pisos que en la app: pestañas 20, barra de anotar 30. */
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(380px, calc(100% - 24px));
+  height: 68px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--fin-glass-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fin-soft) 58%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.9) brightness(1.04);
+  backdrop-filter: blur(24px) saturate(1.9) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 var(--fin-glass-highlight),
+    inset 0 -1px 0 rgb(0 0 0 / 0.04),
+    0 18px 40px -14px rgb(28 25 23 / 0.32),
+    0 2px 8px rgb(28 25 23 / 0.06);
+  transform: translateX(-50%);
 }
 
-.landing-finanzas .dictado-entendido {
-  display: inline-flex;
-  flex-shrink: 0;
+/* El reflejo de arriba que hace que la cápsula se lea curva, igual que en la
+   app. */
+.landing-finanzas .tel-pestanas::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.38) 0%, rgb(255 255 255 / 0.06) 42%, transparent 60%),
+    radial-gradient(120% 90% at 50% 120%, rgb(255 255 255 / 0.14), transparent 60%);
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+
+.landing-finanzas .tel-pestana {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.24rem 0.55rem;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  height: calc(100% - 10px);
   border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
+  color: var(--fin-ink-soft);
+}
+
+.landing-finanzas .tel-pestana-nombre {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* El texto de lo dictado deja de ser gris cuando ya se reconoció: pasa a ser
-   la frase confirmada, no la que se está escribiendo. */
-.landing-finanzas .barra-dictado.reconociendo .dictado-texto {
-  color: var(--tel-ink);
+.landing-finanzas .tel-pestana.activa {
+  background: color-mix(in srgb, var(--fin-accent) 16%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 0 0 1px color-mix(in srgb, var(--fin-accent) 14%, transparent),
+    0 4px 12px -6px color-mix(in srgb, var(--fin-accent) 45%, transparent);
+  color: var(--fin-accent);
+}
+
+.landing-finanzas .tel-pestana.activa .tel-pestana-nombre {
+  font-weight: 650;
+}
+
+/* LA BARRA DE ANOTAR
+   La de `BotonAnotar`: la cápsula con teclado, foto y lupa, y el micrófono
+   rosado. Flota 12px por encima de las pestañas, como en la app. */
+.landing-finanzas .tel-anotar {
+  position: absolute;
+  bottom: 112px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.landing-finanzas .tel-anotar-controles {
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--fin-glass-border);
+  border-radius: 999px;
+  background: var(--fin-glass-bg);
+  box-shadow:
+    inset 0 1px 0 0 var(--fin-glass-highlight),
+    var(--fin-glass-shadow);
+  color: var(--fin-ink);
+}
+
+.landing-finanzas .tel-anotar-controles > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 48px;
+}
+
+.landing-finanzas .tel-anotar-mic {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: var(--fin-out);
+  box-shadow: 0 10px 28px -8px rgb(190 18 60 / 0.6);
+  color: var(--fin-on-out);
+}
+
+/* Escuchando, el botón late como el `animate-pulse` de la app. */
+.landing-finanzas .tel-anotar-mic.escuchando {
+  animation: lp-pulso-mic 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Con nombre propio: `lp-latido` ya es el halo del motor de la demo. */
+@keyframes lp-pulso-mic {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* LO QUE SE DICTA
+   Una pastilla de vidrio encima de la barra de anotar, que es donde la app
+   pone sus avisos. Mientras se escucha, la frase va en cursiva y atenuada, como
+   en el dictado de la app; cuando ya se entendió, pasa a firme y aparece la
+   categoría. */
+.landing-finanzas .tel-dictado {
+  position: absolute;
+  right: 16px;
+  bottom: 188px;
+  left: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin-inline: auto;
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--fin-glass-border);
+  border-radius: 999px;
+  background: var(--fin-glass-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 0 var(--fin-glass-highlight),
+    var(--fin-glass-shadow);
+}
+
+.landing-finanzas .tel-dictado-punto {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--fin-out);
+  animation: lp-pulso-mic 1s ease-in-out infinite;
+}
+
+.landing-finanzas .tel-dictado-texto {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fin-ink-soft);
+  font-size: 14px;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.landing-finanzas .tel-dictado.entendido .tel-dictado-texto {
+  color: var(--fin-ink);
   font-style: normal;
+}
+
+.landing-finanzas .tel-dictado-cursor {
+  display: inline-block;
+  width: 1.5px;
+  height: 0.95em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: currentColor;
+  animation: lp-cursor 1s steps(2) infinite;
+}
+
+@keyframes lp-cursor {
+  50% {
+    opacity: 0;
+  }
+}
+
+.landing-finanzas .tel-dictado-categoria {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 /* ── Android WebView y movimiento reducido ───────────────────────────────
@@ -3359,6 +3534,15 @@
 
 .fin-html[data-native='true'] .landing-finanzas .hero-aura {
   filter: none;
+}
+
+/* Las pestañas y el dictado del teléfono son vidrio sobre la lista: sin el
+   desenfoque, las filas se leerían a través. Allí se vuelven opacos. */
+.fin-html[data-native='true'] .landing-finanzas .tel-pestanas,
+.fin-html[data-native='true'] .landing-finanzas .tel-dictado {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--fin-soft);
 }
 
 .fin-html[data-native='true'] .landing-finanzas .demo-campo-halo,

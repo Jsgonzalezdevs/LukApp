@@ -35,12 +35,26 @@
         --s-sombra-tel: 0 60px 100px -40px rgb(0 0 0 / .38);
         --s-marco: linear-gradient(160deg, #e3e1df 0%, #a19d99 22%, #77736f 50%, #a19d99 78%, #dcd9d5 100%);
         --s-boton-tel: linear-gradient(90deg, #7d7975, #b5b1ad);
-        --s-tel-bg: #fff;
-        --s-tel-card: #fbf9f6;
+        /* Los de la pantalla son los de la app (`lukapp.css`), no los de la
+           portada: el teléfono enseña LukApp tal cual. */
+        --s-tel-bg: #fbf9f6;
+        --s-tel-soft: #f5f3f0;
+        --s-tel-surface: #fff;
+        --s-tel-card: rgb(255 255 255 / .72);
         --s-tel-line: #ede9e3;
         --s-tel-ink: #1c1917;
-        --s-tel-faint: #79736d;
-        --s-entra: #15803d;
+        --s-tel-ink-soft: #68615b;
+        --s-tel-faint: #706963;
+        --s-tel-acento: #772aea;
+        --s-tel-sobre-sale: #fff;
+        --s-tel-aviso: #945100;
+        --s-tel-aviso-fondo: #fef3c7;
+        --s-tel-aviso-tinta: #92400e;
+        --s-tel-vidrio: rgb(255 255 255 / .72);
+        --s-tel-vidrio-borde: rgb(255 255 255 / .55);
+        --s-tel-vidrio-luz: rgb(255 255 255 / .55);
+        --s-tel-vidrio-sombra: 0 20px 45px -20px rgb(28 25 23 / .28);
+        --s-entra: #547c09;
         --s-sale: #d4025a;
         --s-margen: clamp(20px, 5vw, 44px);
         box-sizing: border-box;
@@ -70,12 +84,24 @@
           --s-marco: linear-gradient(160deg, #5a5856 0%, #2e2c2b 24%, #1c1b1a 50%, #2e2c2b 76%, #54524f 100%);
           --s-boton-tel: linear-gradient(90deg, #2a2827, #4a4744);
           --s-tel-bg: #1a1817;
-          --s-tel-card: #221f1e;
+          --s-tel-soft: #2c2a28;
+          --s-tel-surface: #2d2a28;
+          --s-tel-card: rgb(45 42 40 / .6);
           --s-tel-line: #35322f;
           --s-tel-ink: #f5f3f0;
-          --s-tel-faint: #8a847f;
-          --s-entra: #4ade80;
-          --s-sale: #ff5c92;
+          --s-tel-ink-soft: #c2bbb4;
+          --s-tel-faint: #b2aba4;
+          --s-tel-acento: #f5f3f0;
+          --s-tel-sobre-sale: #1a1817;
+          --s-tel-aviso: #fbbf24;
+          --s-tel-aviso-fondo: rgb(251 191 36 / .12);
+          --s-tel-aviso-tinta: #fcd34d;
+          --s-tel-vidrio: rgb(45 42 40 / .82);
+          --s-tel-vidrio-borde: rgb(255 255 255 / .12);
+          --s-tel-vidrio-luz: rgb(255 255 255 / .12);
+          --s-tel-vidrio-sombra: 0 24px 50px -18px rgb(0 0 0 / .55);
+          --s-entra: #c3eb89;
+          --s-sale: #e27a97;
         }
       }
       /* Tailwind quita este margen en la hoja global, que en desarrollo llega
@@ -120,8 +146,8 @@
 
       .seo-shell .telefono-envoltura { --escala: .9; position: relative; display: inline-block; vertical-align: top; width: calc(393px * var(--escala)); height: calc(782px * var(--escala)); }
       .seo-shell .telefono-marco { position: relative; width: 393px; padding: 11px; border-radius: 60px; background: var(--s-marco); box-shadow: var(--s-sombra-tel), inset 0 0 0 1px rgb(255 255 255 / .35); transform: scale(var(--escala)); transform-origin: top left; }
-      .seo-shell .telefono-pantalla { position: relative; height: 760px; overflow: hidden; border-radius: 49px; background: var(--s-tel-bg); color: var(--s-tel-ink); font-family: Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; letter-spacing: normal; line-height: 1.5; text-align: left; }
-      .seo-shell .isla-dinamica { position: absolute; top: 11px; left: 50%; z-index: 3; width: 118px; height: 34px; transform: translateX(-50%); border-radius: 999px; background: #000; }
+      .seo-shell .telefono-pantalla { position: relative; height: 760px; overflow: hidden; border-radius: 49px; background: var(--s-tel-bg); color: var(--s-tel-ink); font-family: Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-size: 16px; letter-spacing: normal; line-height: 1.5; text-align: left; }
+      .seo-shell .isla-dinamica { position: absolute; top: 11px; left: 50%; z-index: 40; width: 118px; height: 34px; transform: translateX(-50%); border-radius: 999px; background: #000; }
       .seo-shell .telefono-boton-accion, .seo-shell .telefono-boton-vol, .seo-shell .telefono-boton-lateral { position: absolute; width: 3px; border-radius: 2px; background: var(--s-boton-tel); }
       .seo-shell .telefono-boton-accion { top: 112px; left: -3px; height: 32px; }
       .seo-shell .telefono-boton-vol.arriba { top: 168px; left: -3px; height: 62px; }
@@ -129,21 +155,47 @@
       .seo-shell .telefono-boton-lateral { top: 196px; right: -3px; height: 96px; }
       /* La pantalla de adentro es solo de este fotograma: React la cambia por
          la app animada, así que la hoja real no la conoce. */
-      .seo-shell .seo-pantalla { height: 100%; padding: 68px 16px 0; text-align: center; }
+      .seo-shell .seo-estado { position: absolute; top: 11px; right: 0; left: 0; z-index: 41; display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 27px; }
+      .seo-shell .seo-hora { padding-left: 3px; font: 640 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Inter, "Segoe UI", Roboto, system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+      .seo-shell .seo-estado-iconos { display: flex; align-items: center; gap: 5px; }
+      .seo-shell .seo-pantalla { padding: 71px 16px 0; }
       .seo-shell .seo-cabecera { display: flex; align-items: center; justify-content: space-between; }
-      .seo-shell .seo-mes { border-radius: 999px; padding: 8px 14px; background: var(--s-tel-card); font-size: 15px; font-weight: 600; }
-      .seo-shell .seo-iconos { display: flex; gap: 8px; }
-      .seo-shell .seo-iconos i { width: 36px; height: 36px; border-radius: 999px; background: var(--s-tel-card); }
-      .seo-shell .seo-saldo-etiqueta { margin: 24px 0 0; color: var(--s-tel-faint); font-size: 13px; }
-      .seo-shell .seo-saldo { display: block; margin-top: 4px; font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-      .seo-shell .seo-totales { display: inline-flex; margin-top: 16px; overflow: hidden; border-radius: 999px; background: var(--s-tel-card); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
-      .seo-shell .seo-totales span { padding: 10px 16px; }
-      .seo-shell .seo-totales span + span { border-left: 1px solid var(--s-tel-line); }
+      .seo-shell .seo-mes { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: var(--s-tel-soft); font-size: 15px; font-weight: 600; white-space: nowrap; }
+      .seo-shell .seo-mes b { font-weight: 700; }
+      .seo-shell .seo-mes svg { width: 14px; height: 14px; color: var(--s-tel-faint); }
+      .seo-shell .seo-emoji { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; line-height: 1; }
+      .seo-shell .seo-mes .seo-emoji { font-size: 13px; opacity: .8; }
+      .seo-shell .seo-racha { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--s-tel-aviso) 35%, transparent); border-radius: 999px; background: var(--s-tel-aviso-fondo); color: var(--s-tel-aviso-tinta); font-size: 12px; font-weight: 700; white-space: nowrap; }
+      .seo-shell .seo-saldo-bloque { display: flex; flex-direction: column; align-items: center; padding: 20px 0 8px; text-align: center; }
+      .seo-shell .seo-saldo-chip { padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--s-tel-soft) 75%, transparent); color: var(--s-tel-ink-soft); font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+      .seo-shell .seo-saldo { display: block; margin-top: 8px; font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+      .seo-shell .seo-saldo-nota { margin: 4px 0 0; color: var(--s-tel-faint); font-size: 13px; }
+      .seo-shell .seo-totales { display: flex; gap: 10px; margin-top: 14px; padding: 8px 16px; border-radius: 999px; background: var(--s-tel-soft); font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .seo-shell .seo-totales i { color: var(--s-tel-line); font-style: normal; }
       .seo-shell .seo-sale { color: var(--s-sale); }
       .seo-shell .seo-entra { color: var(--s-entra); }
-      .seo-shell .seo-filas { margin-top: 28px; }
-      .seo-shell .seo-fila { height: 64px; border-radius: 20px; background: var(--s-tel-card); }
-      .seo-shell .seo-fila + .seo-fila { margin-top: 12px; }
+      .seo-shell .seo-movs { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 12px; font-weight: 600; }
+      .seo-shell .seo-movs svg { box-sizing: content-box; width: 16px; height: 16px; padding: 8px; color: var(--s-tel-ink-soft); }
+      .seo-shell .seo-dia { display: flex; justify-content: space-between; margin: 0 0 8px; padding: 0 4px; color: var(--s-tel-faint); font-size: 13px; font-variant-numeric: tabular-nums; }
+      .seo-shell .seo-filas { overflow: hidden; border-radius: 20px; background: var(--s-tel-card); }
+      .seo-shell .seo-fila { display: flex; align-items: center; gap: 12px; height: 72px; padding: 12px 16px; background: var(--s-tel-surface); }
+      .seo-shell .seo-fila + .seo-fila { box-shadow: inset 0 1px 0 var(--s-tel-line); }
+      .seo-shell .seo-fila-icono { display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 20px; background: var(--s-tel-soft); font-size: 20px; }
+      .seo-shell .seo-fila-texto { flex: 1; min-width: 0; }
+      .seo-shell .seo-fila-texto b, .seo-shell .seo-fila-texto span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .seo-shell .seo-fila-texto b { font-size: 17px; font-weight: 600; }
+      .seo-shell .seo-fila-texto span { color: var(--s-tel-ink-soft); font-size: 15px; }
+      .seo-shell .seo-fila-monto { flex: none; color: var(--s-sale); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .seo-shell .seo-anotar { position: absolute; bottom: 112px; left: 50%; z-index: 30; display: flex; align-items: center; gap: 8px; transform: translateX(-50%); }
+      .seo-shell .seo-anotar-controles { display: flex; gap: 4px; padding: 8px; border: 1px solid var(--s-tel-vidrio-borde); border-radius: 999px; background: var(--s-tel-vidrio); box-shadow: inset 0 1px 0 0 var(--s-tel-vidrio-luz), var(--s-tel-vidrio-sombra); }
+      .seo-shell .seo-anotar-controles svg { box-sizing: content-box; width: 20px; height: 20px; padding: 14px 18px; }
+      .seo-shell .seo-anotar-mic { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 999px; background: var(--s-sale); box-shadow: 0 10px 28px -8px rgb(190 18 60 / .6); color: var(--s-tel-sobre-sale); }
+      .seo-shell .seo-anotar-mic svg { width: 28px; height: 28px; }
+      .seo-shell .seo-pestanas { position: absolute; bottom: 34px; left: 50%; z-index: 20; display: flex; align-items: center; width: min(380px, calc(100% - 24px)); height: 68px; padding: 0 8px; border: 1px solid var(--s-tel-vidrio-borde); border-radius: 999px; background: color-mix(in srgb, var(--s-tel-soft) 58%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.9) brightness(1.04); backdrop-filter: blur(24px) saturate(1.9) brightness(1.04); box-shadow: inset 0 1px 0 var(--s-tel-vidrio-luz), inset 0 -1px 0 rgb(0 0 0 / .04), 0 18px 40px -14px rgb(28 25 23 / .32), 0 2px 8px rgb(28 25 23 / .06); transform: translateX(-50%); }
+      .seo-shell .seo-pestana { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: calc(100% - 10px); border-radius: 999px; color: var(--s-tel-ink-soft); font-size: 11px; font-weight: 500; line-height: 1; letter-spacing: .01em; }
+      .seo-shell .seo-pestana svg { width: 22px; height: 22px; margin: 3px 13px; }
+      .seo-shell .seo-pestana.activa { background: color-mix(in srgb, var(--s-tel-acento) 16%, transparent); box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), inset 0 0 0 1px color-mix(in srgb, var(--s-tel-acento) 14%, transparent), 0 4px 12px -6px color-mix(in srgb, var(--s-tel-acento) 45%, transparent); color: var(--s-tel-acento); font-weight: 650; }
+      .seo-shell .seo-indicador { position: absolute; bottom: 9px; left: 50%; z-index: 40; width: 140px; height: 5px; transform: translateX(-50%); border-radius: 999px; background: var(--s-tel-ink); opacity: .85; }
 
       .seo-shell .seo-introduccion { max-width: 900px; margin: 0 auto; padding: 3rem var(--s-margen) 5rem; }
       .seo-shell .seo-introduccion h2 { margin: 2rem 0 .5rem; color: var(--s-ink); font-size: 1.5rem; line-height: 1.2; letter-spacing: -.02em; }
@@ -332,16 +384,41 @@
                     <span class="telefono-boton-lateral"></span>
                     <div class="telefono-pantalla">
                       <span class="isla-dinamica"></span>
+                      <div class="seo-estado">
+                        <span class="seo-hora">11:11</span>
+                        <span class="seo-estado-iconos"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect y="8.4" width="3.1" height="3.6" rx="1.05"/><rect x="4.55" y="5.9" width="3.1" height="6.1" rx="1.05"/><rect x="9.1" y="3.4" width="3.1" height="8.6" rx="1.05"/><rect x="13.65" y=".9" width="3.1" height="11.1" rx="1.05" fill-opacity=".32"/></svg><svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M1.15 3.5a9.7 9.7 0 0 1 13.7 0M3.85 6.5a5.9 5.9 0 0 1 8.3 0" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><path d="M8 11.2 5.85 9.05a3.04 3.04 0 0 1 4.3 0L8 11.2Z" fill="currentColor"/></svg><svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".6" y=".6" width="22.6" height="11.8" rx="3.7" stroke="currentColor" stroke-opacity=".34" stroke-width="1.2"/><path d="M25.1 4.7a2.7 2.7 0 0 1 0 3.6V4.7Z" fill="currentColor" fill-opacity=".34"/><rect x="2.2" y="2.2" width="16.68" height="8.6" rx="2.3" fill="currentColor"/></svg></span>
+                      </div>
                       <div class="seo-pantalla">
                         <div class="seo-cabecera">
-                          <span class="seo-mes" id="seo-mes">Este mes</span>
-                          <span class="seo-iconos"><i></i><i></i></span>
+                          <span class="seo-mes"><span class="seo-emoji">🗓️</span><b id="seo-mes">este mes</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+                          <span class="seo-racha"><span class="seo-emoji">🔥</span><span>12 días</span><span>Activa</span></span>
                         </div>
-                        <p class="seo-saldo-etiqueta">Tienes en total</p>
-                        <strong class="seo-saldo">$3.180.000</strong>
-                        <div class="seo-totales"><span class="seo-sale">↓ $1.842.600</span><span class="seo-entra">↑ $4.100.000</span></div>
-                        <div class="seo-filas"><div class="seo-fila"></div><div class="seo-fila"></div><div class="seo-fila"></div></div>
+                        <div class="seo-saldo-bloque">
+                          <span class="seo-saldo-chip">Dinero disponible</span>
+                          <strong class="seo-saldo">$3.180.000</strong>
+                          <p class="seo-saldo-nota">Saldo total menos ahorros reservados y obligaciones.</p>
+                          <span class="seo-totales"><span class="seo-sale">↓ $1.8M</span><i>|</i><span class="seo-entra">↑ $4.1M</span></span>
+                        </div>
+                        <div class="seo-movs">Movimientos<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></div>
+                        <p class="seo-dia"><span>Ayer</span><span>-$260.500</span></p>
+                        <div class="seo-filas">
+                          <div class="seo-fila"><span class="seo-fila-icono">🍔</span><span class="seo-fila-texto"><b>Desayuno con Ana</b><span>Comida</span></span><span class="seo-fila-monto">−$32.000</span></div>
+                          <div class="seo-fila"><span class="seo-fila-icono">🏠</span><span class="seo-fila-texto"><b>Arreglo de la lavadora</b><span>Hogar</span></span><span class="seo-fila-monto">−$210.000</span></div>
+                          <div class="seo-fila"><span class="seo-fila-icono">🚗</span><span class="seo-fila-texto"><b>Taxi al centro</b><span>Transporte</span></span><span class="seo-fila-monto">−$18.500</span></div>
+                        </div>
                       </div>
+                      <div class="seo-anotar">
+                        <span class="seo-anotar-controles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 8h.01M12 12h.01M14 8h.01M16 12h.01M18 8h.01M6 8h.01M7 16h10M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span>
+                        <span class="seo-anotar-mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19v3M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></span>
+                      </div>
+                      <div class="seo-pestanas">
+                        <span class="seo-pestana activa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Inicio</span>
+                        <span class="seo-pestana"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Dinero</span>
+                        <span class="seo-pestana"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3"/></svg>Mes</span>
+                        <span class="seo-pestana"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg>Asesor</span>
+                        <span class="seo-pestana"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h16"/></svg>Más</span>
+                      </div>
+                      <span class="seo-indicador"></span>
                     </div>
                   </div>
                 </div>
@@ -349,13 +426,12 @@
             </div>
             <script>
               // El teléfono de React abre en el mes en curso; sin esto el
-              // fotograma estático mostraría un mes fijo que caduca solo.
+              // fotograma estático mostraría un mes fijo que caduca solo. En
+              // minúscula, como lo escribe `monthKeyLabel` en la app.
               (function () {
-                try {
-                  var mes = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' })
-                    .format(new Date()).replace(' de ', ' ');
-                  document.getElementById('seo-mes').textContent = mes.charAt(0).toUpperCase() + mes.slice(1);
-                } catch (e) { /* «Este mes» sirve igual. */ }
+                var meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+                var hoy = new Date();
+                document.getElementById('seo-mes').textContent = meses[hoy.getMonth()] + ' ' + hoy.getFullYear();
               }());
             </script>
           </section>
