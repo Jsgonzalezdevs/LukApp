@@ -1,58 +1,3385 @@
-/* Landing Finanzas
-   Estructura y aire tomados de las landings de fintech actuales; los colores
-   son los de Lukapp, para que la landing y la app se lean como el mismo
-   producto.
+/* Portada de LukApp — v12
+
+   El lenguaje es el de una página de producto contemporánea: blanco y gris
+   perla que se alternan por capítulos, un capítulo en negro, titulares enormes
+   y apretados, párrafos grises con lo importante en tinta, botones en cápsula y
+   material de vidrio solo donde algo flota sobre otra cosa (la barra, los
+   avisos, el consentimiento). Nada de manchas de color de fondo ni burbujas: el
+   aire y la tipografía hacen el trabajo que antes hacían los adornos.
 
    Los colores son variables propias --lp-* colgadas de `.landing-finanzas`, no
-   de `:root`. Antes este fichero redefinía los --fin-* globales con la paleta
-   clara, así que dependía de quién cargara último: ganaba lukapp.css, la
-   landing heredaba tinta clara para modo oscuro y la pintaba sobre su
-   `background: white` fijo. Texto blanco sobre blanco.
+   de `:root`: así no dependen de quién cargue último entre esta hoja y la de la
+   app. El tema se resuelve con el mismo contrato del resto de la app:
+   `data-tema` en <html> manda, y si no está, decide el sistema.
 
-   El tema se resuelve con el mismo contrato del resto de la app: `data-tema`
-   en <html> manda, y si no está, decide el sistema. */
+   La tipografía es la del sistema. En un iPhone o un Mac eso es SF Pro, la
+   letra que la gente ya asocia con «bien hecho»; en Android y Windows cae en
+   Roboto y Segoe, que son sus equivalentes. Poppins sigue viva dentro del
+   teléfono del hero, porque esa pantalla es la app y la app usa Poppins. */
 
 .landing-finanzas {
   --lp-bg: #ffffff;
-  --lp-surface: #fbf9f6;
-  --lp-surface-hover: #f5f3f0;
-  --lp-line: #ede9e3;
-  --lp-ink: #1c1917;
-  --lp-ink-soft: #6b6560;
-  /* 4.68:1 sobre blanco: conserva una jerarquía tenue sin sacrificar AA. */
-  --lp-ink-faint: #79736d;
-  /* El botón principal y su texto van juntos: en oscuro se invierten los dos,
-     y separarlos es como se acaba con un botón claro y letra blanca. */
-  --lp-accent: #772aea;
-  --lp-on-accent: #ffffff;
-  /* Verde dinero, no verde oliva: la plata pide un verde saturado que se lea
-     vivo -- uno apagado/verdoso-parduzco lee viejo o hasta "enfermo", que es
-     justo lo opuesto de lo que un cupo disponible debería transmitir. 5:1
-     sobre blanco y 4.77:1 sobre --lp-surface -- pasa AA también en texto
-     chico, no solo en el arco del medidor. */
+  /* El gris perla de los capítulos alternos. Sobre él, las tarjetas pasan a
+     blanco: `.seccion-gris` cambia --lp-tarjeta por --lp-tarjeta-en-gris. */
+  --lp-gris: #f5f5f7;
+  --lp-tarjeta: #f5f5f7;
+  --lp-tarjeta-en-gris: #ffffff;
+  --lp-tarjeta-elevada: #ffffff;
+  /* Rellenos translúcidos: oscurecen o aclaran lo que tengan debajo, así que
+     sirven igual sobre blanco que sobre gris sin un token por superficie. */
+  --lp-relleno: rgb(0 0 0 / 0.045);
+  --lp-relleno-fuerte: rgb(0 0 0 / 0.08);
+  --lp-linea: #e3e3e8;
+  --lp-linea-fuerte: #d2d2d7;
+  --lp-ink: #1d1d1f;
+  /* 5,07:1 sobre blanco y 4,66:1 sobre el gris: el texto secundario pasa AA en
+     los dos fondos de la página. */
+  --lp-ink-soft: #6e6e73;
+  --lp-ink-faint: #6e6e73;
+  /* La segunda mitad de los titulares a dos tonos. Solo va en tamaños
+     grandes, donde 3,6:1 cumple AA para texto grande. */
+  --lp-tono-suave: #86868b;
+  --lp-acento: #772aea;
+  --lp-acento-claro: #a66cff;
+  --lp-degradado: linear-gradient(96deg, #772aea 0%, #a66cff 52%, #6a5cff 100%);
+  --lp-boton: #772aea;
+  --lp-boton-hover: #6a1fdc;
+  --lp-sobre-boton: #ffffff;
+  /* Verde entró, rojo salió. Son los únicos usos de estos dos colores. */
   --lp-in: #15803d;
   --lp-out: #d4025a;
-  --lp-nav-bg: rgba(255, 255, 255, 0.85);
-  /* El destello que cruza el botón de demo. Se invierte con el tema: sobre
-     fondo claro tiene que ser una sombra que pasa, no una luz —una luz blanca
-     sobre blanco no existe—, y sobre fondo oscuro al revés. */
-  --lp-destello: rgba(28, 25, 23, 0.1);
-  --lp-sombra-btn: 0 8px 20px -8px rgba(119, 42, 234, 0.35);
-  --lp-sombra-tel: 0 40px 80px -32px rgba(28, 25, 23, 0.35);
-  --lp-halo: radial-gradient(60% 50% at 70% 30%, rgba(119, 42, 234, 0.08), transparent 70%);
-  /* Un lienzo con atmósfera, no una ilustración: las manchas se descubren
-     después de mirar un rato y dejan intacta la jerarquía del contenido. */
-  --lp-lienzo: 
-    radial-gradient(42rem 30rem at 82% 8%, rgba(119, 42, 234, 0.14), transparent 72%),
-    radial-gradient(32rem 26rem at 8% 52%, rgba(16, 185, 129, 0.08), transparent 70%),
-    radial-gradient(28rem 24rem at 90% 78%, rgba(245, 158, 11, 0.065), transparent 70%),
-    radial-gradient(circle at 1px 1px, rgba(28, 25, 23, 0.075) 1px, transparent 1.2px);
-  /* La pila vive en un token porque hay que repetirla dentro del atajo `font`
-     de --fin-t-cifra, y ahí no se puede escribir `inherit`: el atajo exige una
-     familia de verdad y descarta la declaración entera si no la encuentra. */
-  --lp-font: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --lp-vidrio: rgb(255 255 255 / 0.62);
+  --lp-vidrio-solido: rgb(255 255 255 / 0.94);
+  --lp-vidrio-borde: rgb(0 0 0 / 0.06);
+  --lp-vidrio-luz: rgb(255 255 255 / 0.85);
+  --lp-vidrio-sombra: 0 12px 40px -14px rgb(0 0 0 / 0.2), 0 2px 8px -3px rgb(0 0 0 / 0.08);
+  --lp-hoja: rgb(255 255 255 / 0.86);
+  --lp-sombra-tarjeta: 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 36px -18px rgb(0 0 0 / 0.18);
+  --lp-sombra-tel: 0 60px 100px -40px rgb(0 0 0 / 0.38);
+  --lp-aura:
+    radial-gradient(closest-side at 50% 45%, rgb(139 61 255 / 0.26), transparent 72%),
+    radial-gradient(closest-side at 28% 60%, rgb(90 120 255 / 0.16), transparent 70%),
+    radial-gradient(closest-side at 74% 58%, rgb(214 120 255 / 0.18), transparent 70%);
+
+  --lp-font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', 'Inter', 'Segoe UI', Roboto, system-ui, sans-serif;
+  --lp-curva: cubic-bezier(0.22, 1, 0.36, 1);
+  --lp-margen: clamp(20px, 5vw, 44px);
+  --lp-t-hero: clamp(3rem, 1.6rem + 6vw, 6.25rem);
+  --lp-t-seccion: clamp(2.25rem, 1.2rem + 3.6vw, 4rem);
+  --lp-t-sub: clamp(1.125rem, 1rem + 0.45vw, 1.3125rem);
+
+  /* El teléfono del hero es la app, no la portada: lleva la paleta cálida y la
+     letra de LukApp aunque la página alrededor sea neutra. */
+  --tel-font: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --tel-bg: #ffffff;
+  --tel-card: #fbf9f6;
+  --tel-line: #ede9e3;
+  --tel-ink: #1c1917;
+  --tel-ink-soft: #6b6560;
+  --tel-ink-faint: #79736d;
+  --tel-marco: linear-gradient(160deg, #e3e1df 0%, #a19d99 22%, #77736f 50%, #a19d99 78%, #dcd9d5 100%);
+  --tel-boton: linear-gradient(90deg, #7d7975, #b5b1ad);
+
+  /* Los nombres de antes, para las piezas que todavía los usan: el registro,
+     la privacidad y la guía de instalación comparten esta hoja. */
+  --lp-surface: var(--lp-gris);
+  --lp-surface-hover: #ececf0;
+  --lp-line: var(--lp-linea);
+  --lp-accent: var(--lp-acento);
+  --lp-on-accent: var(--lp-sobre-boton);
+  --lp-sombra-btn: 0 8px 20px -8px rgb(119 42 234 / 0.35);
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema='claro']) .landing-finanzas {
+    --lp-bg: #000000;
+    --lp-gris: #0e0e10;
+    --lp-tarjeta: #1c1c1e;
+    --lp-tarjeta-en-gris: #1c1c1e;
+    --lp-tarjeta-elevada: #2c2c2e;
+    --lp-relleno: rgb(255 255 255 / 0.08);
+    --lp-relleno-fuerte: rgb(255 255 255 / 0.14);
+    --lp-linea: #2c2c2e;
+    --lp-linea-fuerte: #424245;
+    --lp-ink: #f5f5f7;
+    --lp-ink-soft: #a1a1a6;
+    --lp-ink-faint: #8e8e93;
+    --lp-tono-suave: #86868b;
+    /* Sobre negro el violeta de marca se apaga; para texto se aclara, y el
+       botón baja a un violeta que todavía da 5,7:1 con letra blanca. */
+    --lp-acento: #c084fc;
+    --lp-acento-claro: #e0b8ff;
+    --lp-degradado: linear-gradient(96deg, #b57bff 0%, #e0b8ff 52%, #9d9bff 100%);
+    --lp-boton: #7c3aed;
+    --lp-boton-hover: #8b4cf6;
+    --lp-sobre-boton: #ffffff;
+    --lp-in: #4ade80;
+    --lp-out: #ff5c92;
+    --lp-vidrio: rgb(36 36 38 / 0.58);
+    --lp-vidrio-solido: rgb(36 36 38 / 0.95);
+    --lp-vidrio-borde: rgb(255 255 255 / 0.1);
+    --lp-vidrio-luz: rgb(255 255 255 / 0.12);
+    --lp-vidrio-sombra: 0 14px 44px -14px rgb(0 0 0 / 0.7);
+    --lp-hoja: rgb(10 10 12 / 0.88);
+    --lp-sombra-tarjeta: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -18px rgb(0 0 0 / 0.8);
+    --lp-sombra-tel: 0 60px 120px -40px rgb(124 58 237 / 0.35);
+    --lp-aura:
+      radial-gradient(closest-side at 50% 45%, rgb(139 61 255 / 0.34), transparent 72%),
+      radial-gradient(closest-side at 28% 60%, rgb(70 100 255 / 0.2), transparent 70%),
+      radial-gradient(closest-side at 74% 58%, rgb(200 100 255 / 0.22), transparent 70%);
+    --tel-bg: #1a1817;
+    --tel-card: #221f1e;
+    --tel-line: #35322f;
+    --tel-ink: #f5f3f0;
+    --tel-ink-soft: #a8a29e;
+    --tel-ink-faint: #8a847f;
+    --tel-marco: linear-gradient(160deg, #5a5856 0%, #2e2c2b 24%, #1c1b1a 50%, #2e2c2b 76%, #54524f 100%);
+    --tel-boton: linear-gradient(90deg, #2a2827, #4a4744);
+    --lp-surface-hover: #2c2c2e;
+    --lp-sombra-btn: 0 8px 20px -8px rgb(0 0 0 / 0.6);
+  }
+}
+
+:root[data-tema='oscuro'] .landing-finanzas {
+  --lp-bg: #000000;
+  --lp-gris: #0e0e10;
+  --lp-tarjeta: #1c1c1e;
+  --lp-tarjeta-en-gris: #1c1c1e;
+  --lp-tarjeta-elevada: #2c2c2e;
+  --lp-relleno: rgb(255 255 255 / 0.08);
+  --lp-relleno-fuerte: rgb(255 255 255 / 0.14);
+  --lp-linea: #2c2c2e;
+  --lp-linea-fuerte: #424245;
+  --lp-ink: #f5f5f7;
+  --lp-ink-soft: #a1a1a6;
+  --lp-ink-faint: #8e8e93;
+  --lp-tono-suave: #86868b;
+  --lp-acento: #c084fc;
+  --lp-acento-claro: #e0b8ff;
+  --lp-degradado: linear-gradient(96deg, #b57bff 0%, #e0b8ff 52%, #9d9bff 100%);
+  --lp-boton: #7c3aed;
+  --lp-boton-hover: #8b4cf6;
+  --lp-sobre-boton: #ffffff;
+  --lp-in: #4ade80;
+  --lp-out: #ff5c92;
+  --lp-vidrio: rgb(36 36 38 / 0.58);
+  --lp-vidrio-solido: rgb(36 36 38 / 0.95);
+  --lp-vidrio-borde: rgb(255 255 255 / 0.1);
+  --lp-vidrio-luz: rgb(255 255 255 / 0.12);
+  --lp-vidrio-sombra: 0 14px 44px -14px rgb(0 0 0 / 0.7);
+  --lp-hoja: rgb(10 10 12 / 0.88);
+  --lp-sombra-tarjeta: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -18px rgb(0 0 0 / 0.8);
+  --lp-sombra-tel: 0 60px 120px -40px rgb(124 58 237 / 0.35);
+  --lp-aura:
+    radial-gradient(closest-side at 50% 45%, rgb(139 61 255 / 0.34), transparent 72%),
+    radial-gradient(closest-side at 28% 60%, rgb(70 100 255 / 0.2), transparent 70%),
+    radial-gradient(closest-side at 74% 58%, rgb(200 100 255 / 0.22), transparent 70%);
+  --tel-bg: #1a1817;
+  --tel-card: #221f1e;
+  --tel-line: #35322f;
+  --tel-ink: #f5f3f0;
+  --tel-ink-soft: #a8a29e;
+  --tel-ink-faint: #8a847f;
+  --tel-marco: linear-gradient(160deg, #5a5856 0%, #2e2c2b 24%, #1c1b1a 50%, #2e2c2b 76%, #54524f 100%);
+  --tel-boton: linear-gradient(90deg, #2a2827, #4a4744);
+  --lp-surface-hover: #2c2c2e;
+  --lp-sombra-btn: 0 8px 20px -8px rgb(0 0 0 / 0.6);
+}
+
+/* ── Base ────────────────────────────────────────────────────────────── */
+
+.landing-finanzas {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  /* La landing manda sobre su propio lienzo: sin esto, en móvil el fondo de la
+     app se ve por debajo del último bloque. */
+  min-height: 100dvh;
+  background: var(--lp-bg);
+  color: var(--lp-ink);
+  font-family: var(--lp-font);
+  font-size: 17px;
+  line-height: 1.47;
+  letter-spacing: -0.012em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-synthesis: none;
+  /* Los avisos del hero y el resplandor sobresalen a propósito, y en un
+     celular eso bastaba para dejar la página desplazable a lo ancho. `clip` y
+     no `hidden`: hidden crea un contenedor de scroll y rompe lo fijo y lo
+     pegajoso de adentro. */
+  overflow-x: clip;
+}
+
+.landing-finanzas *,
+.landing-finanzas *::before,
+.landing-finanzas *::after {
+  box-sizing: border-box;
+}
+
+.landing-finanzas ::selection {
+  background: color-mix(in srgb, var(--lp-acento) 26%, transparent);
+  color: inherit;
+}
+
+.landing-finanzas :is(a, button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--lp-acento);
+  outline-offset: 3px;
+}
+
+.landing-finanzas section[id] {
+  /* La barra flota encima: sin este margen, un enlace del menú dejaba el
+     titular de la sección escondido debajo del vidrio. */
+  scroll-margin-top: 72px;
+}
+
+.landing-finanzas .saltar-contenido {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 200;
+  transform: translateY(-180%);
+  border-radius: 999px;
+  background: var(--lp-boton);
+  color: var(--lp-sobre-boton);
+  padding: 0.6rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.3s var(--lp-curva);
+}
+
+.landing-finanzas .saltar-contenido:focus {
+  transform: translateY(0);
+}
+
+.landing-finanzas .lp-contenedor {
+  width: min(100% - 2 * var(--lp-margen), 980px);
+  margin-inline: auto;
+}
+
+.landing-finanzas .lp-contenedor.ancho {
+  width: min(100% - 2 * var(--lp-margen), 1200px);
+}
+
+.landing-finanzas .seccion {
+  position: relative;
+  padding-block: clamp(5.5rem, 3.5rem + 7vw, 10rem);
+}
+
+.landing-finanzas .seccion-gris {
+  background: var(--lp-gris);
+  --lp-tarjeta: var(--lp-tarjeta-en-gris);
+}
+
+/* Un capítulo en negro pase lo que pase con el tema: los tokens se redefinen
+   aquí dentro y todo lo de adentro los hereda sin saber dónde está. */
+.landing-finanzas .seccion-oscura {
+  color-scheme: dark;
+  background: #000000;
+  color: #f5f5f7;
+  --lp-ink: #f5f5f7;
+  --lp-ink-soft: #a1a1a6;
+  --lp-ink-faint: #8e8e93;
+  --lp-tono-suave: #86868b;
+  --lp-linea: #2c2c2e;
+  --lp-linea-fuerte: #424245;
+  --lp-tarjeta: #1c1c1e;
+  --lp-tarjeta-elevada: #2c2c2e;
+  --lp-relleno: rgb(255 255 255 / 0.08);
+  --lp-relleno-fuerte: rgb(255 255 255 / 0.14);
+  --lp-acento: #c084fc;
+  --lp-acento-claro: #e0b8ff;
+  --lp-in: #4ade80;
+  --lp-out: #ff5c92;
+}
+
+/* ── Titulares y textos de sección ───────────────────────────────────── */
+
+.landing-finanzas .seccion-cabecera {
+  max-width: 840px;
+  margin: 0 auto clamp(3rem, 2rem + 4vw, 5rem);
+  text-align: center;
+}
+
+.landing-finanzas .seccion-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-bottom: 0.85rem;
+  color: var(--lp-acento);
+  font-size: clamp(1rem, 0.94rem + 0.3vw, 1.1875rem);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+.landing-finanzas .seccion-titulo {
+  margin: 0;
+  color: var(--lp-ink);
+  font-size: var(--lp-t-seccion);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+/* El segundo tiempo del titular, en gris. Es la manera de tener un titular
+   de dos ideas sin dos titulares: la primera manda, la segunda acompaña. */
+.landing-finanzas .tono-suave {
+  color: var(--lp-tono-suave);
+}
+
+.landing-finanzas .seccion-sub {
+  max-width: 680px;
+  margin: 1.25rem auto 0;
+  color: var(--lp-ink-soft);
+  font-size: var(--lp-t-sub);
+  font-weight: 500;
+  line-height: 1.42;
+  letter-spacing: -0.014em;
+  text-wrap: pretty;
+}
+
+.landing-finanzas .monto-entrada {
+  color: var(--lp-in);
+}
+
+.landing-finanzas .monto-salida {
+  color: var(--lp-out);
+}
+
+/* ── Botones ─────────────────────────────────────────────────────────── */
+
+.landing-finanzas .boton-pill,
+.landing-finanzas .boton-secundario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  min-height: 44px;
+  padding: 0 1.35rem;
+  border: 0;
+  border-radius: 980px;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  letter-spacing: -0.014em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.35s var(--lp-curva);
+}
+
+.landing-finanzas .boton-pill {
+  background: var(--lp-boton);
+  color: var(--lp-sobre-boton);
+}
+
+.landing-finanzas .boton-pill:hover {
+  background: var(--lp-boton-hover);
+}
+
+.landing-finanzas .boton-secundario {
+  background: transparent;
+  color: var(--lp-ink);
+  box-shadow: inset 0 0 0 1px var(--lp-linea-fuerte);
+}
+
+.landing-finanzas .boton-secundario:hover {
+  background: var(--lp-relleno);
+}
+
+/* Se hunden al pulsar: en un móvil no hay hover, y sin esto el dedo no
+   recibe respuesta de ningún tipo. */
+.landing-finanzas .boton-pill:active,
+.landing-finanzas .boton-secundario:active {
+  transform: scale(0.97);
+}
+
+.landing-finanzas .boton-pill.grande {
+  min-height: 52px;
+  padding: 0 1.8rem;
+}
+
+.landing-finanzas :is(.boton-pill, .boton-secundario).pequeno {
+  min-height: 32px;
+  padding: 0 0.95rem;
+  font-size: 0.8125rem;
+}
+
+.landing-finanzas .boton-pill.claro {
+  background: #f5f5f7;
+  color: #1d1d1f;
+}
+
+.landing-finanzas .boton-pill.claro:hover {
+  background: #ffffff;
+}
+
+.landing-finanzas .enlace-flecha {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.05em;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lp-acento);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  letter-spacing: -0.014em;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.landing-finanzas .enlace-flecha svg {
+  transition: transform 0.35s var(--lp-curva);
+}
+
+.landing-finanzas .enlace-flecha:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.landing-finanzas .enlace-flecha:hover svg {
+  transform: translateX(3px);
+}
+
+.landing-finanzas .enlace-flecha.pequeno {
+  min-height: 36px;
+  font-size: 0.9375rem;
+}
+
+/* ── Vidrio ──────────────────────────────────────────────────────────────
+   El material de lo que flota. Desenfoca y satura lo de atrás, y lleva una
+   luz fina en el canto de arriba: esa línea clara es la que hace que se lea
+   como una lámina con grosor y no como un rectángulo semitransparente. */
+
+.landing-finanzas .vidrio {
+  background: var(--lp-vidrio);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 0 var(--lp-vidrio-luz),
+    inset 0 0 0 1px var(--lp-vidrio-borde),
+    var(--lp-vidrio-sombra);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .landing-finanzas .vidrio {
+    background: var(--lp-vidrio-solido);
+  }
+}
+
+/* ── Navegación ──────────────────────────────────────────────────────── */
+
+.landing-finanzas .nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  /* La franja transparente alrededor de la cápsula no debe tragarse los
+     clics de lo que hay debajo. */
+  pointer-events: none;
+}
+
+.landing-finanzas .nav-capsula {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  width: min(100% - 2 * var(--lp-margen), 1200px);
+  height: 64px;
+  margin-top: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: blur(0px) saturate(100%);
+  backdrop-filter: blur(0px) saturate(100%);
+  box-shadow: inset 0 0 0 1px transparent;
+  transition:
+    width 0.6s var(--lp-curva),
+    height 0.6s var(--lp-curva),
+    margin 0.6s var(--lp-curva),
+    padding 0.6s var(--lp-curva),
+    border-radius 0.6s var(--lp-curva),
+    background-color 0.4s ease,
+    box-shadow 0.4s ease,
+    backdrop-filter 0.4s ease,
+    -webkit-backdrop-filter 0.4s ease;
+}
+
+/* Al bajar, la barra se recoge en cápsula: se separa del borde, se estrecha y
+   se vuelve vidrio. Cambian solo la caja y el material; el contenido de
+   adentro no se mueve de orden, así que el ojo no tiene que volver a buscarlo. */
+.landing-finanzas .nav.compacta .nav-capsula {
+  width: min(100% - 24px, 940px);
+  height: 52px;
+  margin-top: 10px;
+  padding: 0 8px 0 22px;
+  border-radius: 999px;
+  background: var(--lp-vidrio);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 0 var(--lp-vidrio-luz),
+    inset 0 0 0 1px var(--lp-vidrio-borde),
+    var(--lp-vidrio-sombra);
+}
+
+/* Sobre el capítulo negro la barra cambia de material, no solo de color:
+   redefine sus tokens y todo lo de adentro —enlaces, vidrio, canto de luz—
+   los toma sin reglas propias. */
+.landing-finanzas .nav.sobre-oscuro {
+  --lp-ink: #f5f5f7;
+  --lp-vidrio: rgb(30 30 32 / 0.62);
+  --lp-vidrio-borde: rgb(255 255 255 / 0.1);
+  --lp-vidrio-luz: rgb(255 255 255 / 0.14);
+  --lp-vidrio-sombra: 0 14px 44px -14px rgb(0 0 0 / 0.7);
+  --lp-vidrio-solido: rgb(30 30 32 / 0.95);
+  --lp-boton: #7c3aed;
+  --lp-boton-hover: #8b4cf6;
+}
+
+.landing-finanzas .nav-logo {
+  display: block;
+  flex: none;
+  line-height: 0;
+}
+
+/* El logotipo es una imagen: se fija la altura y el ancho sale del arte, que
+   si no la barra salta de alto mientras carga. */
+.landing-finanzas .logo {
+  display: block;
+  width: auto;
+  height: 28px;
+  transition: height 0.6s var(--lp-curva);
+}
+
+.landing-finanzas .nav.compacta .logo {
+  height: 24px;
+}
+
+.landing-finanzas .nav-enlaces {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.2vw, 2rem);
+  margin-inline: auto;
+}
+
+.landing-finanzas .nav-enlaces a,
+.landing-finanzas .nav-entrar {
+  color: var(--lp-ink);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: -0.008em;
+  text-decoration: none;
+  opacity: 0.8;
+  transition:
+    opacity 0.2s ease,
+    color 0.4s ease;
+}
+
+.landing-finanzas .nav-enlaces a:hover,
+.landing-finanzas .nav-entrar:hover {
+  opacity: 1;
+}
+
+.landing-finanzas .nav-acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+}
+
+.landing-finanzas .nav-entrar {
+  min-height: 32px;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.landing-finanzas .nav-hamburguesa {
+  position: relative;
+  display: none;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--lp-ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Dos rayas y no tres: al abrir, cada una gira hacia el centro y forman la X.
+   Con tres, la del medio tenía que desaparecer y el gesto se rompía. */
+.landing-finanzas .nav-hamburguesa span {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transition:
+    top 0.45s var(--lp-curva),
+    transform 0.45s var(--lp-curva);
+}
+
+.landing-finanzas .nav-hamburguesa span:first-child {
+  top: 18px;
+}
+
+.landing-finanzas .nav-hamburguesa span:last-child {
+  top: 25px;
+}
+
+.landing-finanzas .nav.abierta .nav-hamburguesa span:first-child {
+  top: 21.5px;
+  transform: rotate(45deg);
+}
+
+.landing-finanzas .nav.abierta .nav-hamburguesa span:last-child {
+  top: 21.5px;
+  transform: rotate(-45deg);
+}
+
+.landing-finanzas .nav-hoja {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  flex-direction: column;
+  gap: 2.25rem;
+  padding: 96px var(--lp-margen) max(2rem, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--lp-hoja);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.35s ease,
+    visibility 0s linear 0.35s;
+}
+
+.landing-finanzas .nav.abierta .nav-hoja {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.35s ease;
+}
+
+/* Con la hoja abierta la cápsula deja de ser vidrio sobre vidrio. */
+.landing-finanzas .nav.abierta .nav-capsula {
+  background: transparent;
+  box-shadow: none;
+}
+
+.landing-finanzas .nav-hoja-enlaces {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Los enlaces caen uno detrás de otro: el retraso escalonado es lo que hace
+   que la hoja se lea como un menú que se despliega y no como una página que
+   aparece de golpe. */
+.landing-finanzas .nav-hoja-enlaces a {
+  padding: 0.45rem 0;
+  color: var(--lp-ink);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-decoration: none;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s var(--lp-curva);
+}
+
+.landing-finanzas .nav.abierta .nav-hoja-enlaces a {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.5s ease calc(60ms + var(--orden, 0) * 40ms),
+    transform 0.6s var(--lp-curva) calc(60ms + var(--orden, 0) * 40ms);
+}
+
+.landing-finanzas .nav-hoja-acciones {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.landing-finanzas .nav-hoja-acciones > * {
+  width: 100%;
+  min-height: 50px;
+}
+
+@media (max-width: 860px) {
+  .landing-finanzas .nav-enlaces,
+  .landing-finanzas .nav-acciones {
+    display: none;
+  }
+
+  .landing-finanzas .nav-hamburguesa {
+    display: block;
+  }
+
+  .landing-finanzas .nav-capsula {
+    height: 56px;
+  }
+
+  .landing-finanzas .nav.compacta .nav-capsula {
+    width: calc(100% - 16px);
+    height: 52px;
+    margin-top: 8px;
+    padding: 0 4px 0 18px;
+  }
+}
+
+@media (min-width: 861px) {
+  .landing-finanzas .nav-hoja {
+    display: none;
+  }
+}
+
+/* ── Hero ────────────────────────────────────────────────────────────── */
+
+.landing-finanzas .hero {
+  position: relative;
+  padding-top: clamp(7.25rem, 5rem + 7vw, 10.5rem);
+  text-align: center;
+}
+
+.landing-finanzas .hero-texto {
+  width: min(100% - 2 * var(--lp-margen), 1040px);
+  margin: 0 auto;
+}
+
+.landing-finanzas .hero-titulo {
+  margin: 0;
+  font-weight: inherit;
+}
+
+.landing-finanzas .hero-antetitulo {
+  display: block;
+  margin-bottom: 1rem;
+  color: var(--lp-acento);
+  font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.375rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.016em;
+  text-wrap: balance;
+}
+
+.landing-finanzas .hero-frase {
+  display: block;
+  color: var(--lp-ink);
+  font-size: var(--lp-t-hero);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.042em;
+  text-wrap: balance;
+}
+
+/* El degradado vive en el texto y en ningún otro sitio del hero: un solo punto
+   de color en una página blanca es lo que el ojo mira primero. */
+.landing-finanzas .hero-frase-acento {
+  background: var(--lp-degradado);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  /* Sin este respiro el degradado se recorta justo en la panza de la «Q». */
+  padding-bottom: 0.06em;
+}
+
+.landing-finanzas .hero-sub {
+  max-width: 640px;
+  margin: 1.5rem auto 0;
+  color: var(--lp-ink-soft);
+  font-size: var(--lp-t-sub);
+  font-weight: 500;
+  line-height: 1.42;
+  letter-spacing: -0.014em;
+  text-wrap: pretty;
+}
+
+.landing-finanzas .hero-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1.75rem;
+  margin-top: 2rem;
+}
+
+.landing-finanzas .hero-escena {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-top: clamp(3rem, 2rem + 3.5vw, 5rem);
+  padding-bottom: clamp(4.5rem, 3rem + 5vw, 8rem);
+}
+
+.landing-finanzas .hero-telefono {
+  position: relative;
+  z-index: 1;
+  transform-origin: 50% 0%;
+  will-change: transform;
+}
+
+/* El resplandor de detrás del teléfono. Es la única luz de la página, y crece
+   a medida que el teléfono sube: el producto se «enciende» al llegar. */
+.landing-finanzas .hero-aura {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  z-index: 0;
+  width: min(1180px, 150vw);
+  aspect-ratio: 1.45;
+  transform: translateX(-50%);
+  background: var(--lp-aura);
+  filter: blur(40px);
+  pointer-events: none;
+}
+
+.landing-finanzas .hero-aviso {
+  position: absolute;
+  z-index: 2;
+  display: none;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 268px;
+  padding: 0.85rem 1.1rem 0.85rem 0.85rem;
+  border-radius: 22px;
+  text-align: left;
+  will-change: transform;
+}
+
+@media (min-width: 1100px) {
+  .landing-finanzas .hero-aviso {
+    display: flex;
+  }
+}
+
+/* Montados sobre el canto del teléfono, no al lado: el vidrio tiene que tener
+   algo detrás para que se note que es vidrio. */
+.landing-finanzas .hero-aviso.izquierda {
+  top: 24%;
+  right: calc(50% + 130px);
+}
+
+.landing-finanzas .hero-aviso.derecha {
+  top: 47%;
+  left: calc(50% + 130px);
+}
+
+.landing-finanzas .hero-aviso-icono {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  font-size: 1.25rem;
+}
+
+.landing-finanzas .hero-aviso-icono-meta {
+  background: color-mix(in srgb, var(--lp-acento) 16%, transparent);
+  color: var(--lp-acento);
+}
+
+.landing-finanzas .hero-aviso-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.landing-finanzas .hero-aviso-texto strong {
+  color: var(--lp-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+
+.landing-finanzas .hero-aviso-texto small {
+  color: var(--lp-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.landing-finanzas .hero-aviso-monto {
+  flex: none;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.landing-finanzas .hero-aviso-riel {
+  display: block;
+  height: 5px;
+  margin-top: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lp-relleno-fuerte);
+}
+
+.landing-finanzas .hero-aviso-riel span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lp-degradado);
+}
+
+/* ── Manifiesto ──────────────────────────────────────────────────────── */
+
+.landing-finanzas .manifiesto {
+  padding-block: clamp(4rem, 2rem + 8vw, 10rem) clamp(6rem, 3rem + 8vw, 11rem);
+}
+
+.landing-finanzas .manifiesto-texto {
+  width: min(100% - 2 * var(--lp-margen), 980px);
+  margin: 0 auto;
+  color: var(--lp-ink);
+  font-size: clamp(1.75rem, 0.9rem + 3.1vw, 3.5rem);
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.028em;
+  text-wrap: pretty;
+}
+
+.landing-finanzas .manifiesto-palabra {
+  will-change: opacity;
+}
+
+/* ── Demo ────────────────────────────────────────────────────────────── */
+
+.landing-finanzas .demo-panel {
+  display: flex;
+  flex-direction: column;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+@property --lp-giro {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.landing-finanzas .demo-campo {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  padding: 2px;
+  border-radius: 999px;
+  cursor: text;
+}
+
+/* El halo del campo: un anillo de color que gira mientras se escribe, como
+   los asistentes de voz de los teléfonos de hoy. En reposo queda tenue y
+   quieto; al enfocar, se enciende, se difumina por fuera y empieza a girar. */
+.landing-finanzas .demo-campo-halo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(from var(--lp-giro), #8b3dff, #ff6ad5, #ffb547, #5ac8fa, #8b3dff);
+  opacity: 0.5;
+  animation: lp-giro 5s linear infinite paused;
+  transition: opacity 0.4s ease;
+}
+
+.landing-finanzas .demo-campo-halo::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: inherit;
+  background: inherit;
+  filter: blur(18px);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.landing-finanzas .demo-campo:focus-within .demo-campo-halo {
+  opacity: 1;
+  animation-play-state: running;
+}
+
+.landing-finanzas .demo-campo:focus-within .demo-campo-halo::after {
+  opacity: 0.6;
+}
+
+@keyframes lp-giro {
+  to {
+    --lp-giro: 360deg;
+  }
+}
+
+.landing-finanzas .demo-campo-cuerpo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 64px;
+  padding: 0 0.7rem 0 1.35rem;
+  border-radius: inherit;
+  background: var(--lp-tarjeta);
+}
+
+.landing-finanzas .demo-campo-icono {
+  flex: none;
+  color: var(--lp-acento);
+}
+
+.landing-finanzas .demo-campo input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: clamp(1.0625rem, 0.95rem + 0.55vw, 1.375rem);
+  font-weight: 500;
+  letter-spacing: -0.018em;
+}
+
+/* El halo ya marca el foco; un contorno encima lo duplicaba. */
+.landing-finanzas .demo-campo input:focus-visible {
+  outline: none;
+}
+
+.landing-finanzas .demo-campo input::placeholder {
+  color: var(--lp-ink-faint);
+}
+
+.landing-finanzas .demo-motor {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  background: var(--lp-relleno);
+  color: var(--lp-ink-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.landing-finanzas .demo-motor i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lp-acento);
+  animation: lp-latido 2.2s ease-in-out infinite;
+}
+
+@keyframes lp-latido {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--lp-acento) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--lp-acento) 0%, transparent);
+  }
+}
+
+.landing-finanzas .demo-ejemplos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.landing-finanzas .demo-chip {
+  flex: none;
+  min-height: 36px;
+  padding: 0 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lp-tarjeta);
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--lp-linea);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.3s var(--lp-curva);
+}
+
+.landing-finanzas .demo-chip:hover {
+  box-shadow: inset 0 0 0 1px var(--lp-linea-fuerte);
+}
+
+.landing-finanzas .demo-chip:active {
+  transform: scale(0.96);
+}
+
+.landing-finanzas .demo-chip.activo {
+  background: var(--lp-ink);
+  color: var(--lp-bg);
+  box-shadow: none;
+}
+
+/* En un celular las frases van en una sola fila que se desliza: seis
+   pastillas en tres renglones empujaban el resultado fuera de la pantalla, y
+   el visitante tocaba una frase sin ver qué pasaba. */
+@media (max-width: 640px) {
+  .landing-finanzas .demo-ejemplos {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin-inline: calc(-1 * var(--lp-margen));
+    padding: 2px var(--lp-margen) 4px;
+    overflow-x: auto;
+    scroll-padding-inline: var(--lp-margen);
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .landing-finanzas .demo-ejemplos::-webkit-scrollbar {
+    display: none;
+  }
+
+  .landing-finanzas .demo-chip {
+    scroll-snap-align: start;
+  }
+}
+
+.landing-finanzas .demo-flujo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 1.1rem 0;
+  color: var(--lp-ink-faint);
+}
+
+.landing-finanzas .demo-flujo span {
+  width: 1px;
+  height: 14px;
+  background: var(--lp-linea-fuerte);
+}
+
+.landing-finanzas .demo-resultado {
+  padding: 1.25rem 1.35rem 1.15rem;
+  border-radius: 28px;
+  background: var(--lp-tarjeta);
+  box-shadow: var(--lp-sombra-tarjeta);
+}
+
+.landing-finanzas .demo-resultado-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  color: var(--lp-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.landing-finanzas .demo-claridad {
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-finanzas .demo-fila {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+}
+
+.landing-finanzas .demo-emoji {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: var(--lp-relleno);
+  font-size: 1.65rem;
+}
+
+.landing-finanzas .demo-textos {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.landing-finanzas .demo-desc {
+  overflow: hidden;
+  color: var(--lp-ink);
+  font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.25rem);
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.landing-finanzas .demo-categoria {
+  color: var(--lp-ink-soft);
+  font-size: 0.9375rem;
+}
+
+.landing-finanzas .demo-monto {
+  flex: none;
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.landing-finanzas .demo-insignias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 1rem;
+}
+
+.landing-finanzas .demo-insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.75rem;
+  border-radius: 999px;
+  background: var(--lp-relleno);
+  color: var(--lp-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.landing-finanzas .demo-pie {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.15rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--lp-linea);
+}
+
+.landing-finanzas .demo-barra {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lp-relleno-fuerte);
+}
+
+.landing-finanzas .demo-barra-lleno {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lp-degradado);
+}
+
+.landing-finanzas .demo-listo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--lp-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.landing-finanzas .demo-vacio {
+  margin: 0;
+  padding: 0.35rem 0 0.15rem;
+  color: var(--lp-ink-soft);
+  font-size: 1rem;
+}
+
+@media (max-width: 520px) {
+  .landing-finanzas .demo-motor {
+    display: none;
+  }
+
+  .landing-finanzas .demo-campo-cuerpo {
+    height: 58px;
+    padding-left: 1.1rem;
+  }
+
+  .landing-finanzas .demo-resultado {
+    padding: 1.1rem 1.1rem 1rem;
+    border-radius: 24px;
+  }
+
+  .landing-finanzas .demo-emoji {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    font-size: 1.4rem;
+  }
+}
+
+/* ── Bento ───────────────────────────────────────────────────────────── */
+
+.landing-finanzas .bento {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1.4vw, 20px);
+}
+
+.landing-finanzas .bento-celda {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  min-height: 440px;
+  padding: clamp(1.6rem, 1rem + 1.6vw, 2.4rem);
+  overflow: hidden;
+  border-radius: 30px;
+  background: var(--lp-tarjeta);
+}
+
+.landing-finanzas .bento-celda.ancha {
+  grid-column: span 2;
+}
+
+.landing-finanzas .bento-cabecera {
+  position: relative;
+  z-index: 1;
+}
+
+.landing-finanzas .bento-titulo {
+  margin: 0;
+  color: var(--lp-ink);
+  font-size: clamp(1.5rem, 1.2rem + 0.9vw, 2rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+.landing-finanzas .bento-texto {
+  max-width: 38ch;
+  margin: 0.6rem 0 0;
+  color: var(--lp-ink-soft);
+  font-size: 1.0625rem;
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+
+.landing-finanzas .bento-cabecera .enlace-flecha {
+  margin-top: 0.35rem;
+}
+
+.landing-finanzas .bento-cifra {
+  margin: 0 0 0.35rem;
+  background: var(--lp-degradado);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(4.5rem, 3rem + 4vw, 6.5rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+}
+
+/* Voz */
+.landing-finanzas .voz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  margin-top: auto;
+}
+
+.landing-finanzas .voz-capsula {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.55rem 1.4rem 0.55rem 0.55rem;
+  border-radius: 999px;
+  background: var(--lp-tarjeta-elevada);
+  box-shadow: var(--lp-sombra-tarjeta);
+}
+
+.landing-finanzas .voz-boton {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--lp-boton);
+  color: var(--lp-sobre-boton);
+}
+
+.landing-finanzas .voz-onda {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 34px;
+}
+
+.landing-finanzas .voz-onda i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(var(--lp-acento-claro), var(--lp-acento));
+  transform: scaleY(calc(var(--alto) * 0.4));
+}
+
+.landing-finanzas .voz.activa .voz-onda i {
+  animation: lp-onda 1.15s ease-in-out infinite;
+  animation-delay: var(--retraso);
+}
+
+@keyframes lp-onda {
+  0%,
+  100% {
+    transform: scaleY(calc(var(--alto) * 0.3));
+  }
+  50% {
+    transform: scaleY(var(--alto));
+  }
+}
+
+.landing-finanzas .voz-frase {
+  margin: 0;
+  color: var(--lp-ink-soft);
+  font-size: 1.0625rem;
+}
+
+.landing-finanzas .voz-resultado {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: min(100%, 380px);
+  padding: 0.8rem 1.1rem 0.8rem 0.8rem;
+  border-radius: 20px;
+  background: var(--lp-tarjeta-elevada);
+  box-shadow: var(--lp-sombra-tarjeta);
+}
+
+.landing-finanzas .voz-emoji {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--lp-relleno);
+  font-size: 1.3rem;
+}
+
+.landing-finanzas .voz-textos {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  text-align: left;
+}
+
+.landing-finanzas .voz-textos strong,
+.landing-finanzas .voz-resultado .monto-salida {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+
+.landing-finanzas .voz-resultado .monto-salida {
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-finanzas .voz-textos small {
+  color: var(--lp-ink-soft);
+  font-size: 0.8125rem;
+}
+
+/* Hábito */
+.landing-finanzas .habito {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  margin-top: auto;
+}
+
+.landing-finanzas .habito-rejilla {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 7px;
+}
+
+.landing-finanzas .habito-dia {
+  display: grid;
+  place-items: center;
+  width: clamp(26px, 2.4vw, 32px);
+  aspect-ratio: 1;
+  border-radius: 9px;
+  background: var(--lp-relleno-fuerte);
+  color: var(--lp-sobre-boton);
+  transition: background-color 0.4s var(--lp-curva);
+}
+
+.landing-finanzas .habito-dia.marcado {
+  background: var(--lp-boton);
+}
+
+.landing-finanzas .habito-dia.reciente {
+  animation: lp-marca 0.5s var(--lp-curva);
+}
+
+@keyframes lp-marca {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.landing-finanzas .habito-racha {
+  margin: 0;
+  color: var(--lp-ink-soft);
+  font-size: 0.9375rem;
+}
+
+.landing-finanzas .habito-racha strong {
+  color: var(--lp-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Extracto */
+.landing-finanzas .extracto {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: auto;
+}
+
+.landing-finanzas .extracto-documento {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem 0.55rem 0.7rem;
+  border-radius: 12px;
+  background: var(--lp-tarjeta-elevada);
+  box-shadow: var(--lp-sombra-tarjeta);
+  color: var(--lp-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.landing-finanzas .extracto-documento svg {
+  color: var(--lp-acento);
+}
+
+.landing-finanzas .extracto-filas {
+  padding: 0.35rem 0.85rem;
+  border-radius: 18px;
+  background: var(--lp-tarjeta-elevada);
+  box-shadow: var(--lp-sombra-tarjeta);
+}
+
+.landing-finanzas .extracto-fila {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0;
+  font-size: 0.875rem;
+}
+
+.landing-finanzas .extracto-fila + .extracto-fila {
+  border-top: 1px solid var(--lp-linea);
+}
+
+.landing-finanzas .extracto-nombre {
+  flex: 1;
+  color: var(--lp-ink);
+}
+
+.landing-finanzas .extracto-fila .monto-salida {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-finanzas .extracto-total {
+  margin: 0;
+  padding: 0.6rem 0 0.45rem;
+  border-top: 1px solid var(--lp-linea);
+  color: var(--lp-acento);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Apple Pay */
+.landing-finanzas .tarjeta-pago {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-top: auto;
+  padding: 0.5rem 0 1.25rem;
+}
+
+.landing-finanzas .tarjeta-pago-plastico {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: min(100%, 250px);
+  aspect-ratio: 1.586;
+  padding: 1rem 1.1rem;
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(166 108 255 / 0.55), transparent 55%),
+    linear-gradient(150deg, #2a2a2d 0%, #121214 60%, #050506 100%);
+  box-shadow:
+    0 26px 44px -20px rgb(0 0 0 / 0.55),
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  color: #f5f5f7;
+  transform: rotate(-7deg);
+}
+
+.landing-finanzas .tarjeta-pago-chip {
+  width: 34px;
+  height: 26px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #efe2b8, #b8995a);
+}
+
+.landing-finanzas .tarjeta-pago-numero {
+  align-self: flex-end;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em;
+  opacity: 0.85;
+}
+
+.landing-finanzas .tarjeta-pago-sello {
+  position: absolute;
+  right: 6%;
+  bottom: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 999px;
+  color: var(--lp-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+.landing-finanzas .tarjeta-pago-sello svg {
+  color: var(--lp-acento);
+}
+
+/* Luki */
+.landing-finanzas .luki-charla {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.landing-finanzas .luki-burbuja {
+  max-width: 86%;
+  padding: 0.65rem 0.95rem;
+  border-radius: 20px;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  letter-spacing: -0.012em;
+}
+
+.landing-finanzas .luki-burbuja.yo {
+  align-self: flex-end;
+  border-bottom-right-radius: 6px;
+  background: var(--lp-boton);
+  color: var(--lp-sobre-boton);
+}
+
+.landing-finanzas .luki-respuesta {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.landing-finanzas .luki-burbuja.bot {
+  border-bottom-left-radius: 6px;
+  background: var(--lp-tarjeta-elevada);
+  box-shadow: var(--lp-sombra-tarjeta);
+  color: var(--lp-ink);
+}
+
+/* Panorama */
+.landing-finanzas .panorama {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(6px, 1.2vw, 16px);
+  height: 240px;
+  margin-top: auto;
+}
+
+.landing-finanzas .panorama-columna {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.landing-finanzas .panorama-monto {
+  color: var(--lp-ink-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-finanzas .panorama-riel {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  max-width: 56px;
+}
+
+.landing-finanzas .panorama-barra {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 12px;
+}
+
+.landing-finanzas .panorama-emoji {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.landing-finanzas .panorama-nombre {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--lp-ink-soft);
+  font-size: 0.6875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Las demás formas */
+.landing-finanzas .formas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-finanzas .formas-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  background: var(--lp-tarjeta-elevada);
+  box-shadow: inset 0 0 0 1px var(--lp-linea);
+  color: var(--lp-ink);
+  font-size: 0.875rem;
+}
+
+.landing-finanzas .formas-chips svg {
+  color: var(--lp-acento);
+}
+
+@media (max-width: 1023px) {
+  .landing-finanzas .bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .landing-finanzas .bento-formas {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 680px) {
+  .landing-finanzas .bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-finanzas .bento-celda.ancha,
+  .landing-finanzas .bento-formas {
+    grid-column: auto;
+  }
+
+  .landing-finanzas .bento-celda {
+    min-height: 0;
+    border-radius: 26px;
+  }
+
+  .landing-finanzas .panorama {
+    height: 200px;
+  }
+}
+
+/* ── Funciones ───────────────────────────────────────────────────────── */
+
+.landing-finanzas .segmentado-envoltura {
+  display: flex;
+  margin: 0 calc(-1 * var(--lp-margen)) clamp(1.5rem, 1rem + 2vw, 2.5rem);
+  padding: 6px var(--lp-margen) 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.landing-finanzas .segmentado-envoltura::-webkit-scrollbar {
+  display: none;
+}
+
+/* El margen automático centra la cápsula cuando cabe y se anula cuando no:
+   con `justify-content: center` la primera pestaña quedaba cortada por la
+   izquierda en un celular, fuera del alcance del scroll. */
+.landing-finanzas .segmentado {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  margin-inline: auto;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--lp-relleno-fuerte);
+}
+
+.landing-finanzas .segmento {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 1.05rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lp-ink-soft);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.25s ease;
+}
+
+.landing-finanzas .segmento:hover,
+.landing-finanzas .segmento.activo {
+  color: var(--lp-ink);
+}
+
+.landing-finanzas .segmento-indicador {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--lp-tarjeta-elevada);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 6px 16px -6px rgb(0 0 0 / 0.18);
+}
+
+.landing-finanzas .segmento-contenido {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+
+/* El tiempo que le queda a este momento, como una raya que se llena dentro
+   de la pestaña. Sin ella, el cambio automático parece un salto inexplicable. */
+.landing-finanzas .segmento-progreso {
+  position: absolute;
+  right: 16px;
+  bottom: 5px;
+  left: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--lp-acento);
+  opacity: 0.85;
+  transform-origin: left center;
+  animation: lp-progreso linear forwards;
+}
+
+@keyframes lp-progreso {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.landing-finanzas .funciones-escena {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(2rem, 1rem + 4vw, 4.5rem);
+  align-items: center;
+  min-height: 480px;
+  padding: clamp(1.75rem, 1rem + 3vw, 3.75rem);
+  border-radius: 32px;
+  background: var(--lp-tarjeta);
+}
+
+.landing-finanzas .funciones-meta {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  color: var(--lp-ink-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-finanzas .funciones-meta span:first-child {
+  color: var(--lp-acento);
+}
+
+.landing-finanzas .funciones-texto h3 {
+  margin: 0;
+  color: var(--lp-ink);
+  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.landing-finanzas .funciones-parrafo {
+  margin: 1rem 0 0;
+  color: var(--lp-ink-soft);
+  font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.landing-finanzas .funciones-relato {
+  display: inline-flex;
+  margin: 1.5rem 0 0;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: var(--lp-relleno);
+  color: var(--lp-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.landing-finanzas .funciones-visual {
+  justify-self: center;
+  width: 100%;
+  max-width: 440px;
+}
+
+@media (max-width: 860px) {
+  .landing-finanzas .funciones-escena {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    border-radius: 26px;
+  }
+}
+
+/* Los mockups de cada momento: un pozo gris dentro de la tarjeta blanca, con
+   filas blancas adentro, como las listas agrupadas de iOS. */
+.landing-finanzas .mk {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.35rem;
+  border-radius: 24px;
+  background: var(--lp-gris);
+}
+
+.landing-finanzas .mk-titulo {
+  color: var(--lp-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.landing-finanzas .mk-nota {
+  margin: 0.2rem 0 0;
+  color: var(--lp-ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.landing-finanzas .mk-barra {
+  padding: 0.85rem 0.95rem;
+  border-radius: 16px;
+  background: var(--lp-tarjeta);
+}
+
+.landing-finanzas .mk-barra-fila {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  color: var(--lp-ink);
+  font-size: 0.875rem;
+}
+
+.landing-finanzas .mk-barra-fila span:last-child {
+  color: var(--lp-ink-soft);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-finanzas .mk-pasado {
+  color: var(--lp-out) !important;
+}
+
+.landing-finanzas .mk-barra-riel {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lp-relleno-fuerte);
+}
+
+.landing-finanzas .mk-barra-lleno {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+/* Cada turno del chat es una fila: Luki acompaña la respuesta a un lado y la
+   burbuja al otro. `align-items: flex-end` lo deja apoyado en la base, como en
+   el asesor de la app. */
+.landing-finanzas .mk-fila {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 16px;
+  background: var(--lp-tarjeta);
+}
+
+.landing-finanzas .mk-chat .mk-fila {
+  align-items: flex-end;
+  gap: 0.4rem;
+  padding: 0;
+  background: transparent;
+}
+
+.landing-finanzas .mk-fila.yo {
+  justify-content: flex-end;
+}
+
+.landing-finanzas .mk-fila-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.landing-finanzas .mk-fila-nombre {
+  color: var(--lp-ink);
+  font-size: 0.9375rem;
+  letter-spacing: -0.012em;
+}
+
+.landing-finanzas .mk-fila-sub {
+  color: var(--lp-ink-soft);
+  font-size: 0.75rem;
+}
+
+.landing-finanzas .mk-fila-monto {
+  flex-shrink: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-finanzas .mk-fila-monto.out {
+  color: var(--lp-out);
+}
+
+.landing-finanzas .mk-dia {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--lp-relleno);
+  color: var(--lp-ink-soft);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-finanzas .mk-chat {
+  gap: 0.6rem;
+}
+
+/* En el chat Luki es un avatar, no la mascota protagonista del cierre. */
+.landing-finanzas .mk-chat .mk-luki {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  margin-bottom: -4px;
+}
+
+.landing-finanzas .mk-burbuja {
+  max-width: 85%;
+  padding: 0.65rem 0.9rem;
+  border-radius: 18px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.landing-finanzas .mk-burbuja.yo {
+  border-bottom-right-radius: 6px;
+  background: var(--lp-boton);
+  color: var(--lp-sobre-boton);
+}
+
+.landing-finanzas .mk-burbuja.bot {
+  border-bottom-left-radius: 6px;
+  background: var(--lp-tarjeta);
+  color: var(--lp-ink);
+}
+
+.landing-finanzas .mk-grafico {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.6rem;
+  height: 170px;
+  padding: 1rem 1rem 0.75rem;
+  border-radius: 16px;
+  background: var(--lp-tarjeta);
+}
+
+.landing-finanzas .mk-columna {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  height: 100%;
+}
+
+.landing-finanzas .mk-columna-barra {
+  display: block;
+  width: 100%;
+  border-radius: 8px 8px 4px 4px;
+  background: var(--lp-relleno-fuerte);
+}
+
+/* El mes que se está mirando en el color de la marca: es una tendencia de
+   gasto, ni plata que entró ni que salió. */
+.landing-finanzas .mk-columna-barra.destacada {
+  background: var(--lp-degradado);
+}
+
+.landing-finanzas .mk-columna-mes {
+  color: var(--lp-ink-soft);
+  font-size: 0.6875rem;
+}
+
+/* ── Apple Pay ───────────────────────────────────────────────────────── */
+
+.landing-finanzas .applepay .seccion-cabecera {
+  margin-bottom: 0;
+}
+
+.landing-finanzas .ap-etiqueta {
+  color: var(--lp-ink-soft);
+}
+
+/* El gris metálico de los titulares sobre negro: un degradado frío que imita
+   la luz corriendo por un canto de aluminio. */
+.landing-finanzas .texto-titanio {
+  background: linear-gradient(100deg, #8e8e93 0%, #f5f5f7 42%, #c7c7cc 62%, #8e8e93 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.landing-finanzas .ap-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 2.25rem;
+}
+
+.landing-finanzas .ap-requisito {
+  color: var(--lp-ink-faint);
+  font-size: 0.8125rem;
+}
+
+.landing-finanzas .ap-guia {
+  margin-top: clamp(4.5rem, 3rem + 5vw, 8rem);
+  padding-top: clamp(3rem, 2rem + 3vw, 5rem);
+  border-top: 1px solid var(--lp-linea);
+}
+
+.landing-finanzas .ap-guia-cabecera {
+  text-align: center;
+}
+
+.landing-finanzas .ap-guia-cabecera h3 {
+  margin: 0;
+  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.landing-finanzas .ap-guia-cabecera p {
+  margin: 0.5rem 0 0;
+  color: var(--lp-ink-soft);
+  font-size: 1.0625rem;
+}
+
+.landing-finanzas .ap-version {
+  display: inline-flex;
+  gap: 2px;
+  margin-top: 1.5rem;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.landing-finanzas .ap-version button {
+  position: relative;
+  min-height: 36px;
+  padding: 0 1.05rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lp-ink-soft);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.25s ease;
+}
+
+.landing-finanzas .ap-version button.activo {
+  color: #1d1d1f;
+}
+
+.landing-finanzas .ap-version-indicador {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #f5f5f7;
+}
+
+.landing-finanzas .ap-version-texto {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.landing-finanzas .ap-beta {
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  background: rgb(255 179 64 / 0.18);
+  color: #ffb340;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.landing-finanzas .ap-version button.activo .ap-beta {
+  background: rgb(201 92 0 / 0.14);
+  color: #9a4a00;
+}
+
+.landing-finanzas .ap-guia-cuerpo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(2.5rem, 1.5rem + 5vw, 6rem);
+  align-items: center;
+  margin-top: clamp(2.5rem, 2rem + 2vw, 4rem);
+}
+
+.landing-finanzas .ap-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.landing-finanzas .ap-telefono {
+  position: relative;
+  width: 264px;
+  height: 540px;
+  padding: 10px;
+  border-radius: 54px;
+  background: linear-gradient(160deg, #4a4a4c 0%, #1c1c1e 38%, #2c2c2e 70%, #545456 100%);
+  box-shadow:
+    0 60px 120px -50px rgb(124 58 237 / 0.55),
+    inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+
+.landing-finanzas .ap-isla {
+  position: absolute;
+  top: 21px;
+  left: 50%;
+  z-index: 2;
+  width: 88px;
+  height: 26px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #000000;
+}
+
+.landing-finanzas .ap-telefono-pantalla {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 44px;
+  background: #0b0b0c;
+}
+
+.landing-finanzas .ap-telefono-paso {
+  position: absolute;
+  inset: 0;
+  padding: 66px 22px 58px;
+}
+
+.landing-finanzas .ap-pantalla {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  height: 100%;
+  color: #f5f5f7;
+}
+
+.landing-finanzas .ap-pantalla.centrada {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.landing-finanzas .ap-pantalla strong {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.landing-finanzas .ap-pantalla small {
+  color: #a1a1a6;
+  font-size: 0.8125rem;
+}
+
+.landing-finanzas .ap-icono {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 0.65rem;
+  border-radius: 16px;
+  color: #ffffff;
+}
+
+.landing-finanzas .ap-icono.app-atajos {
+  background: linear-gradient(135deg, #b57bff, #5b5bff);
+}
+
+.landing-finanzas .ap-icono.app-wallet {
+  background: #1c1c1e;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+
+.landing-finanzas .ap-icono.app-listo {
+  border-radius: 50%;
+  background: #7c3aed;
+  box-shadow: 0 12px 30px -10px rgb(124 58 237 / 0.8);
+}
+
+.landing-finanzas .ap-boton {
+  margin-top: 1rem;
+  padding: 0.5rem 1.15rem;
+  border-radius: 999px;
+  background: #f5f5f7;
+  color: #1d1d1f;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.landing-finanzas .ap-supertitulo {
+  color: var(--lp-acento);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.landing-finanzas .ap-pantalla .ap-titulo {
+  font-size: 1.25rem;
+}
+
+.landing-finanzas .ap-lista {
+  margin-top: 0.9rem;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #1c1c1e;
+}
+
+.landing-finanzas .ap-lista div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.8125rem;
+}
+
+.landing-finanzas .ap-lista div + div {
+  border-top: 1px solid #2c2c2e;
+}
+
+.landing-finanzas .ap-lista span:first-child {
+  color: #a1a1a6;
+}
+
+.landing-finanzas .ap-activo {
+  color: var(--lp-acento);
+  font-weight: 600;
+}
+
+.landing-finanzas .ap-nota {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: auto;
+  padding: 0.65rem;
+  border-radius: 12px;
+  background: rgb(192 132 252 / 0.12);
+  color: var(--lp-acento);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.landing-finanzas .ap-detectado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.9rem;
+  color: var(--lp-acento);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.landing-finanzas .ap-pastilla {
+  margin-top: 0.9rem;
+  padding: 0.38rem 0.85rem;
+  border-radius: 999px;
+  background: #1c1c1e;
+  box-shadow: inset 0 0 0 1px #2c2c2e;
+  color: #f5f5f7;
+  font-size: 0.75rem;
+}
+
+.landing-finanzas .ap-puntos {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  transform: translateX(-50%);
+}
+
+.landing-finanzas .ap-puntos button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+
+.landing-finanzas .ap-puntos span {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #48484a;
+  transition:
+    width 0.4s var(--lp-curva),
+    background-color 0.4s ease;
+}
+
+.landing-finanzas .ap-puntos span.activo {
+  width: 18px;
+  background: #f5f5f7;
+}
+
+.landing-finanzas .ap-pausa {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 32px;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--lp-ink-soft);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.landing-finanzas .ap-pausa:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.landing-finanzas .ap-pasos {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-finanzas .ap-paso {
+  display: flex;
+  gap: 1.1rem;
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--lp-linea);
+}
+
+.landing-finanzas .ap-paso:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.landing-finanzas .ap-paso-numero {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.1);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-finanzas .ap-paso h4 {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+}
+
+.landing-finanzas .ap-paso p {
+  margin: 0;
+  color: var(--lp-ink-soft);
+  font-size: 1.0625rem;
+  line-height: 1.47;
+}
+
+.landing-finanzas .ap-paso p strong {
+  color: var(--lp-ink);
+  font-weight: 600;
+}
+
+.landing-finanzas .ap-paso-final {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--lp-linea);
+}
+
+.landing-finanzas .ap-paso-final span {
+  color: var(--lp-ink-faint);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 820px) {
+  .landing-finanzas .ap-guia-cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .landing-finanzas .ap-pasos {
+    width: 100%;
+  }
+}
+
+/* ── 4×1000 ──────────────────────────────────────────────────────────── */
+
+.landing-finanzas .gmf-tarjeta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: clamp(2rem, 1rem + 4vw, 5rem);
+  align-items: center;
+  padding: clamp(2rem, 1rem + 3vw, 4rem);
+  border-radius: 32px;
+  background: var(--lp-tarjeta);
+}
+
+.landing-finanzas .gmf-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.landing-finanzas .gmf-medidor {
+  position: relative;
+  width: min(100%, 300px);
+  aspect-ratio: 1;
+}
+
+.landing-finanzas .gmf-medidor svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.landing-finanzas .gmf-riel {
+  fill: none;
+  stroke: var(--lp-relleno-fuerte);
+  stroke-width: 13;
+}
+
+.landing-finanzas .gmf-arco {
+  fill: none;
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+
+.landing-finanzas .gmf-centro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.landing-finanzas .gmf-pct {
+  color: var(--lp-ink);
+  font-size: clamp(3rem, 2.4rem + 2vw, 4.25rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.landing-finanzas .gmf-centro-etq {
+  margin-top: 0.4rem;
+  color: var(--lp-ink-soft);
+  font-size: 0.875rem;
+}
+
+.landing-finanzas .gmf-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.4rem;
+  color: var(--lp-ink-soft);
+  font-size: 0.875rem;
+}
+
+.landing-finanzas .gmf-leyenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.landing-finanzas .gmf-leyenda-item::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.landing-finanzas .gmf-leyenda-item.usado::before {
+  background: var(--lp-acento);
+}
+
+.landing-finanzas .gmf-leyenda-item.libre::before {
+  background: var(--lp-relleno-fuerte);
+}
+
+.landing-finanzas .gmf-leyenda-item strong {
+  color: var(--lp-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-finanzas .gmf-datos {
+  margin: 0;
+}
+
+/* Como una ficha técnica: filas separadas por un filete, el nombre en gris a
+   la izquierda y la cifra en tinta a la derecha. */
+.landing-finanzas .gmf-datos div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 0;
+  border-bottom: 1px solid var(--lp-linea);
+}
+
+.landing-finanzas .gmf-datos div:first-child {
+  padding-top: 0;
+}
+
+.landing-finanzas .gmf-datos dt {
+  color: var(--lp-ink-soft);
+  font-size: 1.0625rem;
+}
+
+.landing-finanzas .gmf-datos dd {
+  margin: 0;
+  color: var(--lp-ink);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.018em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.landing-finanzas .gmf-datos dd.monto-salida {
+  color: var(--lp-out);
+}
+
+.landing-finanzas .gmf-fuente {
+  margin: 1.25rem 0 0;
+  color: var(--lp-ink-faint);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 820px) {
+  .landing-finanzas .gmf-tarjeta {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 26px;
+  }
+}
+
+@media (max-width: 420px) {
+  .landing-finanzas .gmf-datos div {
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .landing-finanzas .gmf-datos dd {
+    text-align: left;
+  }
+}
+
+/* ── Cierre ──────────────────────────────────────────────────────────── */
+
+.landing-finanzas .cierre {
+  text-align: center;
+}
+
+.landing-finanzas .cierre-contenido {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Luki es el arte aprobado: se monta estático, sin recortes ni animaciones
+   de código que puedan alterar sus proporciones. */
+.landing-finanzas .luki-mascota {
+  display: block;
+  background: transparent;
+}
+
+.landing-finanzas .luki-mascota img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  object-fit: contain;
+}
+
+.landing-finanzas .cierre-luki {
+  width: clamp(116px, 11vw, 152px);
+  margin-bottom: 1.75rem;
+}
+
+.landing-finanzas .luki-avatar {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  margin-bottom: -4px;
+}
+
+.landing-finanzas .cierre-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1.75rem;
+  margin-top: 2.25rem;
+}
+
+/* ── Pie ─────────────────────────────────────────────────────────────── */
+
+.landing-finanzas .pie {
+  padding-bottom: max(2.25rem, env(safe-area-inset-bottom));
+  background: var(--lp-gris);
+  color: var(--lp-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  letter-spacing: -0.004em;
+}
+
+.landing-finanzas .pie-notas {
+  padding: 1.5rem 0 0.75rem;
+  border-top: 1px solid var(--lp-linea);
+}
+
+.landing-finanzas .pie-notas p {
+  max-width: 96ch;
+  margin: 0 0 0.75rem;
+}
+
+.landing-finanzas .pie-columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+  padding: 1.75rem 0;
+  border-top: 1px solid var(--lp-linea);
+}
+
+.landing-finanzas .pie-logo {
+  display: block;
+  width: auto;
+  height: 24px;
+}
+
+.landing-finanzas .pie-marca p {
+  margin: 0.65rem 0 0;
+}
+
+.landing-finanzas .pie-columna {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.landing-finanzas .pie-columna h2 {
+  margin: 0 0 0.2rem;
+  color: var(--lp-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: -0.004em;
+}
+
+.landing-finanzas .pie-columna a {
+  color: var(--lp-ink-soft);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.landing-finanzas .pie-columna a:hover {
+  color: var(--lp-ink);
+  text-decoration: underline;
+}
+
+.landing-finanzas .pie-base {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--lp-linea);
+}
+
+.landing-finanzas .pie-base p {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .landing-finanzas .pie-columnas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .landing-finanzas .pie-marca {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── Consentimiento ──────────────────────────────────────────────────── */
+
+.landing-finanzas .consentimiento {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 1rem;
+  z-index: 150;
+  width: min(420px, calc(100% - 2rem));
+  padding: 1.15rem 1.2rem 1.1rem;
+  border-radius: 24px;
+}
+
+.landing-finanzas .consentimiento-titulo {
+  margin: 0;
+  color: var(--lp-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.016em;
+}
+
+.landing-finanzas .consentimiento-texto {
+  margin: 0.35rem 0 0;
+  color: var(--lp-ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.landing-finanzas .consentimiento-texto a {
+  color: var(--lp-acento);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.landing-finanzas .consentimiento-acciones {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.95rem;
+}
+
+/* ── El teléfono del hero ────────────────────────────────────────────────
+   Un iPhone dibujado en CSS: marco metálico, bordes finos y parejos, isla
+   dinámica y los cuatro botones. No es decoración gratuita — el marco es lo
+   que hace que la pantalla se lea como "así se ve la app en tu mano" y no
+   como una tarjeta suelta al lado del texto. */
+
+/* La envoltura sostiene el marco y declara el tamaño ya escalado.
+
+   El teléfono se dibuja SIEMPRE a tamaño real —393px de pantalla, que es el
+   ancho lógico del aparato— y se encoge entero con `scale`. Así el dashboard
+   de adentro conserva las proporciones del celular en vez de reflowear a una
+   versión estrecha que no existe en ningún teléfono. Quien se escala es el
+   marco; la envoltura declara el tamaño escalado, porque `scale` no encoge la
+   caja de maquetación y sin esto el hero desbordaba a lo ancho en celulares. */
+.landing-finanzas .telefono-envoltura {
+  --ancho-tel: 393px;
+  --alto-tel: 782px; /* 760 de pantalla + 22 de marco */
+  --escala: 0.9;
+  position: relative;
+  display: inline-block;
+  /* Un inline-block se apoya en la línea base de su último renglón, y ese
+     renglón vive en la lista escondida de la pantalla, por debajo del marco
+     ya encogido: sin esto la caja crecía ~150px y dejaba un hueco bajo el
+     teléfono. */
+  vertical-align: top;
+  width: calc(var(--ancho-tel) * var(--escala));
+  height: calc(var(--alto-tel) * var(--escala));
+}
+
+@media (min-width: 1100px) and (min-height: 900px) {
+  .landing-finanzas .telefono-envoltura {
+    --escala: 1;
+  }
+}
+
+/* Con el marco puesto ocupa 415px, y la página le quita aire lateral: por
+   debajo de 470px de ventana ya no cabe. */
+@media (max-width: 470px) {
+  .landing-finanzas .telefono-envoltura {
+    --escala: 0.8;
+  }
+}
+
+@media (max-width: 360px) {
+  .landing-finanzas .telefono-envoltura {
+    --escala: 0.7;
+  }
+}
+
+.landing-finanzas .telefono-marco {
+  position: relative;
+  width: 393px;
+  padding: 11px;
+  border-radius: 60px;
+  background: var(--tel-marco);
+  box-shadow:
+    var(--lp-sombra-tel),
+    inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  transform: scale(var(--escala));
+  transform-origin: top left;
+}
+
+.landing-finanzas .telefono-pantalla {
+  position: relative;
+  /* El alto es fijo y la lista scrollea por dentro: si creciera con cada
+     movimiento del guion, el hero entero daría saltos cada dos segundos. */
+  height: 760px;
+  overflow: hidden;
+  border-radius: 49px;
+  background: var(--tel-bg);
+  color: var(--tel-ink);
+  font-family: var(--tel-font);
+  letter-spacing: normal;
+  line-height: 1.5;
+  text-align: left;
+}
+
+/* La isla dinámica. Flota sobre la pantalla, no empuja el contenido. */
+.landing-finanzas .isla-dinamica {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  z-index: 3;
+  width: 118px;
+  height: 34px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #000000;
+}
+
+/* LA BARRA DE ESTADO
+   Se reparte en las dos orejas que la isla deja libres: la hora a la izquierda
+   y cobertura, wifi y batería a la derecha. Los 27px de inset y los 34px de
+   alto son los del aparato real: con la isla midiendo 118px dejan dos orejas
+   de 126px en las que la hora y los iconos caen donde el ojo ya los espera. */
+.landing-finanzas .barra-estado {
+  position: absolute;
+  top: 11px;
+  right: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  padding: 0 27px;
+  color: var(--tel-ink);
+  pointer-events: none;
+}
+
+.landing-finanzas .estado-hora {
+  /* La hora se centra ópticamente en la oreja, no contra el canto. */
+  padding-left: 3px;
+  font-family: var(--lp-font);
+  font-size: 15px;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.landing-finanzas .estado-iconos {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* El indicador de inicio: la rayita de abajo. Es el último detalle que separa
+   "pantalla dentro de un marco" de "teléfono". */
+.landing-finanzas .indicador-inicio {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  z-index: 3;
+  width: 140px;
+  height: 5px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--tel-ink);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* Los botones. Sobresalen del canto, por eso el `left`/`right` negativo. */
+.landing-finanzas .telefono-boton-vol,
+.landing-finanzas .telefono-boton-accion,
+.landing-finanzas .telefono-boton-lateral {
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--tel-boton);
+}
+
+.landing-finanzas .telefono-boton-accion {
+  top: 112px;
+  left: -3px;
+  height: 32px;
+}
+
+.landing-finanzas .telefono-boton-vol.arriba {
+  top: 168px;
+  left: -3px;
+  height: 62px;
+}
+
+.landing-finanzas .telefono-boton-vol.abajo {
+  top: 244px;
+  left: -3px;
+  height: 62px;
+}
+
+.landing-finanzas .telefono-boton-lateral {
+  top: 196px;
+  right: -3px;
+  height: 96px;
+}
+
+/* LA PANTALLA DE ADENTRO
+   Aquí viven los `--fin-*` que necesita TransactionList, que es el componente
+   de verdad de la app. No se importa lukapp.css: esa hoja cuelga sus tokens
+   de `.fin-html` y traería la app entera por un mockup. Se declaran solo los
+   que la fila usa, desde la paleta del teléfono. */
+.landing-finanzas .pantalla-app {
+  --fin-bg: var(--tel-bg);
+  --fin-card: var(--tel-card);
+  --fin-soft: var(--tel-card);
+  --fin-line: var(--tel-line);
+  --fin-ink: var(--tel-ink);
+  --fin-ink-soft: var(--tel-ink-soft);
+  --fin-ink-faint: var(--tel-ink-faint);
+  --fin-ink-ghost: var(--tel-line);
+  --fin-in: var(--lp-in);
+  --fin-out: var(--lp-out);
+  --fin-warn: #d97706;
+  --fin-r-card: 20px;
+  --fin-r-pill: 9999px;
+  /* Con `inherit` como familia el navegador tira la declaración entera y la
+     cifra caía a 16px peso 400. El atajo necesita una familia real. */
+  --fin-t-cifra: 700 44px/1 var(--tel-font);
+  --fin-track-cifra: -0.03em;
+
+  height: 100%;
+  overflow: hidden;
+  padding: 68px 16px 0;
+  background: var(--fin-bg);
+  color: var(--fin-ink);
+  /* El mes se desvanece antes de volver a empezar, en vez de borrarse en un
+     fotograma. */
+  transition: opacity 0.42s ease;
+}
+
+.landing-finanzas .pantalla-app.reiniciando {
+  opacity: 0.12;
+}
+
+/* El velo de abajo: la lista se desvanece detrás de la barra del micrófono en
+   vez de cortarse en seco contra ella. */
+.landing-finanzas .pantalla-velo {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  height: 150px;
+  background: linear-gradient(to bottom, transparent, var(--tel-bg) 72%);
+  pointer-events: none;
+}
+
+/* LA BARRA DEL MICRÓFONO
+   Lo que se está dictando ahora mismo. Va flotando sobre la pantalla, como el
+   botón de anotar de la app. Levantada para dejar respirar al indicador de
+   inicio, igual que hace la app con el área del gesto. */
+.landing-finanzas .barra-dictado {
+  position: absolute;
+  right: 14px;
+  bottom: 30px;
+  left: 14px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--tel-line);
+  border-radius: 999px;
+  background: var(--tel-card);
+  box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.4);
+}
+
+.landing-finanzas .dictado-boton {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--lp-out);
+  color: #ffffff;
+}
+
+/* El halo que late mientras se dicta. Va en un hijo y no en el botón para que
+   el pulso no arrastre el icono al escalar. */
+.landing-finanzas .dictado-pulso {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--lp-out);
+  animation: lp-pulso 1.5s ease-out infinite;
+}
+
+@keyframes lp-pulso {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+.landing-finanzas .dictado-texto {
+  flex: 1;
+  min-width: 0;
+  color: var(--tel-ink-soft);
+  font-size: 0.82rem;
+  font-style: italic;
+  line-height: 1.3;
+}
+
+.landing-finanzas .dictado-cursor {
+  display: inline-block;
+  width: 1.5px;
+  height: 0.95em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: var(--tel-ink-soft);
+  animation: lp-cursor 1s steps(2) infinite;
+}
+
+@keyframes lp-cursor {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* LA ZONA DEL SALDO
+   El número grande y, colgando de él, la pastilla de lo que acaba de cambiar.
+   Esa pastilla es la que hace legible "la suma": sin ella el número se mueve y
+   el visitante ve QUE cambió, pero no CUÁNTO ni en qué sentido. */
+.landing-finanzas .saldo-zona {
+  position: relative;
+  margin-top: 0.25rem;
+}
+
+/* Absoluta y centrada: si empujara el layout, la pastilla de gastos de abajo
+   daría un salto de 20px cada vez que entra un movimiento. */
+.landing-finanzas .saldo-delta {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* LA BARRA CUANDO YA ENTENDIÓ
+   Deja de ser un campo de texto y pasa a ser un resultado: el borde toma el
+   color del movimiento y aparece la categoría que la app dedujo. */
+.landing-finanzas .barra-dictado.reconociendo {
+  border-color: currentColor;
+}
+
+.landing-finanzas .dictado-entendido {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.24rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* El texto de lo dictado deja de ser gris cuando ya se reconoció: pasa a ser
+   la frase confirmada, no la que se está escribiendo. */
+.landing-finanzas .barra-dictado.reconociendo .dictado-texto {
+  color: var(--tel-ink);
+  font-style: normal;
+}
+
+/* ── Android WebView y movimiento reducido ───────────────────────────────
+   La WebView de la app nativa puede dejar artefactos con varias capas de
+   desenfoque encima de un scroll. Allí el vidrio pasa a ser casi opaco y el
+   resplandor se queda quieto: se conserva el aspecto, se quita el costo. */
+.fin-html[data-native='true'] .landing-finanzas .vidrio,
+.fin-html[data-native='true'] .landing-finanzas .nav.compacta .nav-capsula,
+.fin-html[data-native='true'] .landing-finanzas .nav-hoja {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--lp-vidrio-solido);
+}
+
+.fin-html[data-native='true'] .landing-finanzas .hero-aura {
+  filter: none;
+}
+
+.fin-html[data-native='true'] .landing-finanzas .demo-campo-halo,
+.fin-html[data-native='true'] .landing-finanzas .demo-campo-halo::after {
+  animation: none;
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-finanzas *,
+  .landing-finanzas *::before,
+  .landing-finanzas *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* ── Páginas de contenido ────────────────────────────────────────────────
+   El blog y la introducción para buscadores comparten esta hoja. */
 .seo-introduccion { max-width: 900px; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
 .seo-introduccion h2 { margin: 2rem 0 .5rem; font-size: 1.5rem; }
 .seo-introduccion p { color: var(--lp-ink-soft); }
@@ -88,2469 +3415,9 @@
   .seo-lista article { border-color: #35302c; background: #221f1d; }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema='claro']) .landing-finanzas {
-    --lp-bg: #1a1817;
-    --lp-surface: #221f1e;
-    --lp-surface-hover: #2d2a28;
-    --lp-line: #35322f;
-    --lp-ink: #f5f3f0;
-    --lp-ink-soft: #a8a29e;
-    --lp-ink-faint: #8a847f;
-    /* Menos pastel que el lila anterior (#a879f0): misma familia violeta que
-       el acento claro, pero más saturada -- sobre un fondo casi negro, un
-       morado desteñido lee apagado/deslavado en vez de premium. */
-    --lp-accent: #a855f7;
-    --lp-on-accent: #1a1817;
-    /* El rojo de marca no llega a 4.5:1 sobre fondo oscuro; el de abajo es el
-       mismo tono aclarado hasta que sí. El verde en cambio no solo se aclaró:
-       el lima anterior (#b6f246, matiz 81° -- amarillo-verdoso) leía neón, no
-       vivo. Este es el mismo matiz que el verde claro (142°, verde de
-       verdad), solo más luminoso para que resalte sobre casi negro. */
-    --lp-in: #4ade80;
-    --lp-out: #ff5c92;
-    --lp-nav-bg: rgba(26, 24, 23, 0.85);
-    --lp-destello: rgba(255, 255, 255, 0.14);
-    --lp-sombra-btn: 0 8px 20px -8px rgba(0, 0, 0, 0.6);
-    --lp-sombra-tel: 0 40px 80px -32px rgba(0, 0, 0, 0.7);
-    --lp-halo: radial-gradient(60% 50% at 70% 30%, rgba(168, 85, 247, 0.1), transparent 70%);
-    --lp-lienzo:
-      radial-gradient(42rem 30rem at 82% 8%, rgba(168, 85, 247, 0.12), transparent 72%),
-      radial-gradient(32rem 26rem at 8% 52%, rgba(74, 222, 128, 0.045), transparent 70%),
-      radial-gradient(28rem 24rem at 90% 78%, rgba(245, 158, 11, 0.04), transparent 70%),
-      radial-gradient(circle at 1px 1px, rgba(245, 243, 240, 0.045) 1px, transparent 1.2px);
-  }
-}
-
-:root[data-tema='oscuro'] .landing-finanzas {
-  --lp-bg: #1a1817;
-  --lp-surface: #221f1e;
-  --lp-surface-hover: #2d2a28;
-  --lp-line: #35322f;
-  --lp-ink: #f5f3f0;
-  --lp-ink-soft: #a8a29e;
-  --lp-ink-faint: #8a847f;
-  --lp-accent: #a855f7;
-  --lp-on-accent: #1a1817;
-  --lp-in: #4ade80;
-  --lp-out: #ff5c92;
-  --lp-nav-bg: rgba(26, 24, 23, 0.85);
-  --lp-destello: rgba(255, 255, 255, 0.14);
-  --lp-sombra-btn: 0 8px 20px -8px rgba(0, 0, 0, 0.6);
-  --lp-sombra-tel: 0 40px 80px -32px rgba(0, 0, 0, 0.7);
-  --lp-halo: radial-gradient(60% 50% at 70% 30%, rgba(168, 85, 247, 0.1), transparent 70%);
-  --lp-lienzo:
-    radial-gradient(42rem 30rem at 82% 8%, rgba(168, 85, 247, 0.12), transparent 72%),
-    radial-gradient(32rem 26rem at 8% 52%, rgba(74, 222, 128, 0.045), transparent 70%),
-    radial-gradient(28rem 24rem at 90% 78%, rgba(245, 158, 11, 0.04), transparent 70%),
-    radial-gradient(circle at 1px 1px, rgba(245, 243, 240, 0.045) 1px, transparent 1.2px);
-}
-
-.landing-finanzas {
-  width: 100%;
-  font-family: var(--lp-font);
-  color: var(--lp-ink);
-  background: var(--lp-bg);
-  line-height: 1.6;
-  /* La landing manda sobre su propio lienzo: sin esto, en móvil el fondo de la
-     app se ve por debajo del último bloque. */
-  min-height: 100dvh;
-  position: relative;
-  isolation: isolate;
-  background-image: var(--lp-lienzo);
-  background-size: auto, auto, auto, 24px 24px;
-  background-attachment: fixed;
-
-  /* Los adornos sobresalen a propósito —el resplandor del teléfono se sale un
-     16% por cada lado, las burbujas rozan los bordes— y en un celular eso
-     bastaba para dejar la página desplazable a lo ancho.
-
-     `clip` y no `hidden`: hidden convierte esto en un contenedor de scroll y
-     eso rompe el `position: sticky` de la barra de arriba. clip recorta sin
-     crear el contenedor. */
-  overflow-x: clip;
-}
-
-.landing-finanzas::before {
-  content: '';
-  position: fixed;
-  inset: -18%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(28rem 22rem at 18% 34%, rgba(16, 185, 129, 0.08), transparent 72%),
-    radial-gradient(32rem 26rem at 78% 18%, rgba(119, 42, 234, 0.11), transparent 72%),
-    radial-gradient(24rem 30rem at 72% 82%, rgba(245, 158, 11, 0.055), transparent 72%);
-  filter: blur(16px);
-  animation: lp-lava 24s ease-in-out infinite alternate;
-}
-
-@media (max-width: 768px) {
-  .landing-finanzas { background-attachment: scroll; }
-  .landing-finanzas::before { position: absolute; animation: none; filter: blur(10px); }
-}
-
-/* Android WebView puede dejar artefactos al combinar varias capas radiales,
-   el lienzo de puntos y el pseudo-elemento animado. La app nativa conserva el
-   color y el resplandor de marca con una sola capa estática y liviana. */
-.fin-html[data-native='true'] .landing-finanzas {
-  background-color: var(--lp-bg);
-  background-image:
-    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--lp-accent) 9%, transparent), transparent 58%);
-  background-size: auto;
-  background-attachment: scroll;
-}
-
-.fin-html[data-native='true'] .landing-finanzas::before {
-  content: none;
-  display: none;
-  animation: none;
-  filter: none;
-  transform: none;
-}
-
-@keyframes lp-lava {
-  0% { transform: translate3d(-2%, -1%, 0) scale(1); }
-  50% { transform: translate3d(2%, 2%, 0) scale(1.04); }
-  100% { transform: translate3d(-1%, 3%, 0) scale(0.98); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-finanzas::before { animation: none; }
-}
-
-.landing-finanzas ::selection {
-  background: var(--lp-ink);
-  color: var(--lp-bg);
-}
-
-.landing-finanzas .saltar-contenido {
-  position: fixed;
-  top: 0.75rem;
-  left: 0.75rem;
-  z-index: 200;
-  transform: translateY(-180%);
-  border-radius: 0.5rem;
-  background: var(--lp-accent);
-  color: var(--lp-on-accent);
-  padding: 0.6rem 0.9rem;
-  font-size: 0.875rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.landing-finanzas .saltar-contenido:focus {
-  transform: translateY(0);
-}
-
-/* NAVBAR */
-.landing-finanzas .nav-bar {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  background: var(--lp-nav-bg);
-  border-bottom: 1px solid var(--lp-line);
-  backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
-}
-
-.landing-finanzas .nav-content {
-  max-width: 1140px;
-  margin: 0 auto;
-  padding: 1.1rem 1.5rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  transition: padding 0.25s ease;
-}
-
-/* Al bajar, la barra se encoge para devolverle alto a la página. Solo cambia el
-   padding: mover el tamaño de fuente del logo aquí haría saltar el texto. */
-.landing-finanzas .nav-bar.compacta .nav-content {
-  padding-top: 0.7rem;
-  padding-bottom: 0.7rem;
-}
-
-.landing-finanzas .nav-bar.compacta {
-  box-shadow: 0 1px 12px -6px rgba(0, 0, 0, 0.25);
-}
-
-/* El logotipo es una imagen, no texto: se fija la altura y el ancho sale del
-   arte, que si no la barra salta de alto mientras carga. */
-.landing-finanzas .logo {
-  display: block;
-  height: 1.6rem;
-  width: auto;
-}
-
-.landing-finanzas .logo-enlace {
-  display: block;
-  line-height: 0;
-}
-
-.landing-finanzas .nav-links {
-  display: flex;
-  align-items: center;
-  gap: 2rem;
-}
-
-.landing-finanzas .nav-links a {
-  color: var(--lp-ink-soft);
-  text-decoration: none;
-  font-size: 0.9rem;
-  transition: color 0.2s;
-}
-
-.landing-finanzas .nav-links a:hover {
-  color: var(--lp-ink);
-}
-
-.landing-finanzas .link-btn {
-  background: var(--lp-accent);
-  color: var(--lp-on-accent);
-  border: none;
-  padding: 0.6rem 1.1rem;
-  border-radius: 999px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 0.9rem;
-  transition: opacity 0.2s;
-  font-family: inherit;
-}
-
-.landing-finanzas .link-btn:hover {
-  opacity: 0.85;
-}
-
-.landing-finanzas .menu-btn {
-  display: none;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--lp-ink);
-  padding: 0.25rem;
-}
-
-/* HERO */
-.landing-finanzas .hero {
-  position: relative;
-  max-width: 1140px;
-  margin: 0 auto;
-  padding: clamp(3.5rem, 9vw, 7rem) 1.5rem clamp(3rem, 7vw, 5.5rem);
-  display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
-  gap: clamp(2rem, 5vw, 4.5rem);
-  align-items: center;
-}
-
-.landing-finanzas .hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--lp-halo);
-  pointer-events: none;
-  z-index: -1;
-}
-
-/* El titular es el elemento de la página. clamp() lo deja enorme en escritorio
-   sin que rompa el móvil, y el interlineado baja de 1.6 a 1.05 porque a este
-   cuerpo el aire sobra dentro y hace falta fuera. */
-.landing-finanzas .hero-text h1 {
-  font-size: clamp(2.4rem, 5.4vw, 3.8rem);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.035em;
-  margin: 0 0 1.5rem;
-  color: var(--lp-ink);
-  text-wrap: balance;
-}
-
-@media (min-width: 771px) {
-  .landing-finanzas .hero-text { transform: translateY(2.25rem); }
-}
-
-/* Cada línea conserva una caja estable y es visible desde el primer render. */
-.landing-finanzas .hero-text h1 > span {
-  display: block;
-}
-
-.landing-finanzas .hero-text h1 em {
-  font-style: normal;
-  color: var(--lp-in);
-}
-
-.landing-finanzas .hero-sub {
-  font-size: clamp(1rem, 1.6vw, 1.15rem);
-  color: var(--lp-ink-soft);
-  margin: 0 0 2.25rem;
-  line-height: 1.65;
-  max-width: 34ch;
-}
-
-.landing-finanzas .hero-ctas {
-  display: flex;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-  flex-wrap: wrap;
-}
-
-.landing-finanzas .btn-primary,
-.landing-finanzas .btn-secondary {
-  padding: 0.85rem 1.5rem;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 0.95rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  transition: transform 0.2s, box-shadow 0.2s, background 0.2s, border-color 0.2s;
-  font-family: inherit;
-}
-
-.landing-finanzas .btn-primary {
-  background: var(--lp-accent);
-  color: var(--lp-on-accent);
-}
-
-.landing-finanzas .btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--lp-sombra-btn);
-}
-
-.landing-finanzas .btn-secondary {
-  background: transparent;
-  color: var(--lp-ink);
-  border-color: var(--lp-line);
-}
-
-.landing-finanzas .btn-secondary:hover {
-  background: var(--lp-surface-hover);
-  border-color: var(--lp-ink-faint);
-}
-
-.landing-finanzas .hero-note {
-  font-size: 0.85rem;
-  color: var(--lp-ink-soft);
-  margin: 0;
-}
-
-/* MOCKUP */
-.landing-finanzas .hero-visual {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* EL TELÉFONO
-   Un iPhone 17 dibujado en CSS: marco de titanio, bordes finos y parejos,
-   isla dinámica y los cuatro botones. No es decoración gratuita — el marco es
-   lo que hace que la pantalla se lea como "así se ve la app en tu mano" y no
-   como una tarjeta suelta al lado del texto.
-
-   La pantalla mide 375px de ancho de verdad, que es el ancho lógico del
-   teléfono, y el conjunto se encoge con `scale` en pantallas chicas. Así el
-   dashboard de adentro se renderiza con las mismas medidas que en un celular
-   real en vez de con una versión apretada que no existe en ninguna parte. */
-/* La envoltura sostiene el resplandor y el marco. Existe para que el destello
-   pueda quedar por detrás del teléfono: el marco pinta su fondo de titanio
-   antes que a cualquier hijo suyo, así que un resplandor metido adentro no
-   podría verse nunca. */
-.landing-finanzas .telefono-envoltura {
-  position: relative;
-  display: inline-block;
-
-  /* El teléfono se dibuja SIEMPRE a tamaño real —393px de pantalla, que es el
-     ancho lógico del aparato— y se encoge entero con `scale`. Así el dashboard
-     de adentro conserva las proporciones del celular en vez de reflowear a una
-     versión estrecha que no existe en ningún teléfono.
-
-     Quien se escala es el marco; la envoltura declara el tamaño ya escalado.
-     Al revés no funciona: `scale` no encoge la caja de maquetación, así que el
-     teléfono seguía midiendo 393px para el grid del hero y la columna se
-     quedaba clavada en 393px —el `min-width: auto` de las pistas de grid— por
-     mucho que en pantalla se viera más pequeño. El hero desbordaba a lo ancho
-     en cualquier celular. */
-  --ancho-tel: 393px;
-  --alto-tel: 782px; /* 760 de pantalla + 22 de marco */
-  --escala: 1;
-  width: calc(var(--ancho-tel) * var(--escala));
-  height: calc(var(--alto-tel) * var(--escala));
-}
-
-/* En la primera vista la portada debe presentar el teléfono completo. En
-   portátiles bajos, el alto disponible manda sobre el ancho: reducir el
-   aparato entero conserva la pantalla legible y evita que el borde inferior
-   desaparezca debajo del viewport. */
-@media (min-width: 771px) {
-  .landing-finanzas .telefono-envoltura {
-    --escala: 0.92;
-  }
-}
-
-@media (min-width: 771px) and (max-height: 880px) {
-  .landing-finanzas .telefono-envoltura { --escala: 0.78; }
-}
-
-@media (min-width: 771px) and (min-height: 1100px) {
-  .landing-finanzas .telefono-envoltura { --escala: 1; }
-}
-
-.landing-finanzas .telefono-envoltura .telefono-marco {
-  transform: scale(var(--escala));
-  transform-origin: top left;
-}
-
-/* Con el marco puesto ocupa 415px, y la sección le quita 48 de aire lateral:
-   por debajo de 463px de ventana ya no cabe. */
-@media (max-width: 470px) {
-  .landing-finanzas .telefono-envoltura {
-    --escala: 0.78;
-  }
-}
-
-@media (max-width: 360px) {
-  .landing-finanzas .telefono-envoltura {
-    --escala: 0.7;
-  }
-}
-
-.landing-finanzas .telefono-marco {
-  position: relative;
-  width: 393px;
-  padding: 11px;
-  border-radius: 60px;
-  background: linear-gradient(160deg, #d9d5d0 0%, #8a8480 22%, #5f5a56 50%, #8a8480 78%, #cfcac4 100%);
-  box-shadow:
-    var(--lp-sombra-tel),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.35);
-}
-
-.landing-finanzas .telefono-pantalla {
-  position: relative;
-  overflow: hidden;
-  border-radius: 49px;
-  background: var(--fin-bg);
-  /* El alto es fijo y la lista scrollea por dentro: si creciera con cada
-     movimiento del guion, el hero entero daría saltos cada dos segundos. */
-  height: 760px;
-}
-
-/* La isla dinámica. Flota sobre la pantalla, no empuja el contenido. */
-.landing-finanzas .isla-dinamica {
-  position: absolute;
-  top: 11px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 118px;
-  height: 34px;
-  border-radius: 999px;
-  background: #000;
-  z-index: 3;
-}
-
-/* LA BARRA DE ESTADO
-   Se reparte en las dos orejas que la isla deja libres: la hora a la izquierda
-   y cobertura, wifi y batería a la derecha. Va por encima de la app (z-index 4)
-   porque la pantalla de adentro empieza en 68px y nunca llega a pisarla; el
-   z-index solo la protege de los adornos que sí flotan.
-
-   Los 27px de inset y los 34px de alto no son arbitrarios: son los del aparato
-   real, y con la isla midiendo 118px dejan las dos orejas de 126px en las que
-   la hora y los iconos caen exactamente donde el ojo ya los espera. */
-.landing-finanzas .barra-estado {
-  position: absolute;
-  top: 11px;
-  right: 0;
-  left: 0;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 34px;
-  padding: 0 27px;
-  color: var(--lp-ink);
-  pointer-events: none;
-}
-
-.landing-finanzas .estado-hora {
-  font-size: 15px;
-  font-weight: 640;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-  /* La hora se centra ópticamente en la oreja, no contra el canto: en el
-     aparato real cae un pelo a la derecha del borde de la pantalla. */
-  padding-left: 3px;
-}
-
-.landing-finanzas .estado-iconos {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-/* EL INDICADOR DE INICIO
-   La rayita de abajo. Es el último detalle que separa "pantalla dentro de un
-   marco" de "teléfono": sin ella la app parece terminar en el borde del
-   cristal en vez de seguir por debajo del gesto. */
-.landing-finanzas .indicador-inicio {
-  position: absolute;
-  bottom: 9px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
-  width: 140px;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--lp-ink);
-  opacity: 0.85;
-  pointer-events: none;
-}
-
-/* Los botones. Sobresalen del canto, por eso el `left`/`right` negativo. */
-.landing-finanzas .telefono-boton-vol,
-.landing-finanzas .telefono-boton-accion,
-.landing-finanzas .telefono-boton-lateral {
-  position: absolute;
-  width: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #6e6864, #a9a39d);
-}
-
-.landing-finanzas .telefono-boton-accion {
-  left: -3px;
-  top: 112px;
-  height: 32px;
-}
-
-.landing-finanzas .telefono-boton-vol.arriba {
-  left: -3px;
-  top: 168px;
-  height: 62px;
-}
-
-.landing-finanzas .telefono-boton-vol.abajo {
-  left: -3px;
-  top: 244px;
-  height: 62px;
-}
-
-.landing-finanzas .telefono-boton-lateral {
-  right: -3px;
-  top: 196px;
-  height: 96px;
-}
-
-/* LA PANTALLA DE ADENTRO
-   Aquí viven los `--fin-*` que necesita TransactionList, que es el componente
-   de verdad de la app. No se importa lukapp.css: esa hoja cuelga sus tokens
-   de `.fin-html` y traería la app entera por un mockup. Se declaran solo los
-   que la fila usa, mapeados desde la paleta de la landing para que el teléfono
-   siga el tema claro/oscuro con el resto de la página. */
-.landing-finanzas .pantalla-app {
-  --fin-bg: var(--lp-bg);
-  --fin-card: var(--lp-surface);
-  --fin-soft: var(--lp-surface);
-  --fin-line: var(--lp-line);
-  --fin-ink: var(--lp-ink);
-  --fin-ink-soft: var(--lp-ink-soft);
-  --fin-ink-faint: var(--lp-ink-faint);
-  --fin-ink-ghost: var(--lp-line);
-  --fin-in: var(--lp-in);
-  --fin-out: var(--lp-out);
-  --fin-warn: #d97706;
-  --fin-r-card: 20px;
-  --fin-r-pill: 9999px;
-  /* Con `inherit` como familia el navegador tira la declaración entera y la
-     cifra caía a 16px peso 400 — el número que manda en la pantalla quedaba
-     del tamaño de un párrafo. El atajo necesita una familia real. */
-  --fin-t-cifra: 700 44px/1 var(--lp-font);
-  --fin-track-cifra: -0.03em;
-
-  height: 100%;
-  overflow: hidden;
-  padding: 68px 16px 0;
-  background: var(--fin-bg);
-  color: var(--fin-ink);
-}
-
-/* El velo de abajo: la lista se desvanece detrás de la barra del micrófono en
-   vez de cortarse en seco contra ella. */
-.landing-finanzas .pantalla-velo {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 150px;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(to bottom, transparent, var(--lp-bg) 72%);
-}
-
-/* LA BARRA DEL MICRÓFONO
-   Lo que se está dictando ahora mismo. Va flotando sobre la pantalla, como el
-   botón de anotar de la app. */
-.landing-finanzas .barra-dictado {
-  position: absolute;
-  right: 14px;
-  /* Levantada para dejar respirar al indicador de inicio, igual que hace la
-     app de verdad con el área del gesto. */
-  bottom: 30px;
-  left: 14px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.6rem 0.8rem;
-  border-radius: 999px;
-  background: var(--lp-surface);
-  border: 1px solid var(--lp-line);
-  box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.4);
-}
-
-.landing-finanzas .dictado-boton {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  background: var(--lp-out);
-  color: #ffffff;
-}
-
-/* El halo que late mientras se dicta. Va en un hijo y no en el botón para que
-   el pulso no arrastre el icono al escalar. */
-.landing-finanzas .dictado-pulso {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  background: var(--lp-out);
-  animation: lp-pulso 1.5s ease-out infinite;
-}
-
-@keyframes lp-pulso {
-  from {
-    opacity: 0.5;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.8);
-  }
-}
-
-.landing-finanzas .dictado-texto {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.82rem;
-  line-height: 1.3;
-  color: var(--lp-ink-soft);
-  font-style: italic;
-}
-
-.landing-finanzas .dictado-cursor {
-  display: inline-block;
-  width: 1.5px;
-  height: 0.95em;
-  margin-left: 1px;
-  vertical-align: text-bottom;
-  background: var(--lp-ink-soft);
-  animation: lp-cursor 1s steps(2) infinite;
-}
-
-@keyframes lp-cursor {
-  50% {
-    opacity: 0;
-  }
-}
-
-/* LA ZONA DEL SALDO
-   El número grande y, colgando de él, la pastilla de lo que acaba de cambiar.
-   Esa pastilla es la que hace legible "la suma": sin ella el número se mueve y
-   el visitante ve QUE cambió, pero no CUÁNTO ni en qué sentido. Con ella, el
-   gasto y el ingreso dejan de verse iguales. */
-.landing-finanzas .saldo-zona {
-  position: relative;
-  margin-top: 0.25rem;
-}
-
-/* Absoluta y centrada: si empujara el layout, la pastilla de gastos de abajo
-   daría un salto de 20px cada vez que entra un movimiento. */
-.landing-finanzas .saldo-delta {
-  position: absolute;
-  top: calc(100% + 2px);
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-  pointer-events: none;
-}
-
-/* LA BARRA CUANDO YA ENTENDIÓ
-   Deja de ser un campo de texto y pasa a ser un resultado: el borde toma el
-   color del movimiento y aparece la categoría que la app dedujo. */
-.landing-finanzas .barra-dictado.reconociendo {
-  border-color: currentColor;
-}
-
-.landing-finanzas .dictado-entendido {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  flex-shrink: 0;
-  padding: 0.24rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-/* El texto de lo dictado deja de ser gris cuando ya se reconoció: pasa a ser
-   la frase confirmada, no la que se está escribiendo. */
-.landing-finanzas .barra-dictado.reconociendo .dictado-texto {
-  color: var(--lp-ink);
-  font-style: normal;
-}
-
-/* SECCIONES */
-.landing-finanzas .demo-parser,
-.landing-finanzas .funciones,
-.landing-finanzas .gmf,
-.landing-finanzas .formas,
-.landing-finanzas .privacidad {
-  max-width: 1140px;
-  margin: 0 auto;
-  padding: clamp(3.5rem, 8vw, 6rem) 1.5rem;
-}
-
-.landing-finanzas .seccion-cabecera {
-  margin-bottom: clamp(2rem, 4vw, 3rem);
-}
-
-.landing-finanzas .seccion-sub {
-  font-size: clamp(0.95rem, 1.4vw, 1.05rem);
-  color: var(--lp-ink-soft);
-  line-height: 1.6;
-  margin: 0.85rem 0 0;
-  max-width: 52ch;
-  text-wrap: pretty;
-}
-
-.landing-finanzas .seccion-etiqueta {
-  display: inline-block;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--lp-ink-soft);
-  margin-bottom: 0.6rem;
-}
-
-.landing-finanzas .seccion-etiqueta svg {
-  vertical-align: -2px;
-  margin-right: 0.35rem;
-}
-
-.landing-finanzas .demo-parser h2,
-.landing-finanzas .funciones h2,
-.landing-finanzas .gmf h2,
-.landing-finanzas .formas h2,
-.landing-finanzas .privacidad h2 {
-  font-size: clamp(1.7rem, 3.4vw, 2.6rem);
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-  margin: 0;
-  color: var(--lp-ink);
-  text-wrap: balance;
-}
-
-.landing-finanzas .final-cta h2 {
-  font-size: clamp(1.7rem, 3.4vw, 2.6rem);
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-  margin: 0;
-  color: var(--lp-ink);
-  text-wrap: balance;
-}
-
-/* DEMO DEL PARSER
-   La pieza interactiva: lo que se ve aquí lo calcula parseTransaction, el mismo
-   de la app. */
-.landing-finanzas .demo-parser .seccion-cabecera {
-  max-width: 760px;
-}
-
-.landing-finanzas .demo-titulo-acento {
-  color: var(--lp-accent);
-}
-
-.landing-finanzas .demo-caja {
-  display: grid;
-  grid-template-columns: minmax(0, 0.96fr) 72px minmax(0, 1.04fr);
-  min-height: 440px;
-  background: var(--lp-surface);
-  border: 1px solid var(--lp-line);
-  border-radius: 30px;
-  overflow: hidden;
-  box-shadow: 0 34px 80px -58px rgba(28, 25, 23, 0.6);
-}
-
-.landing-finanzas .demo-entrada,
-.landing-finanzas .demo-salida {
-  min-width: 0;
-  padding: clamp(1.5rem, 3vw, 2.2rem);
-}
-
-.landing-finanzas .demo-entrada {
-  display: flex;
-  flex-direction: column;
-  background: var(--lp-ink);
-  color: var(--lp-bg);
-}
-
-.landing-finanzas .demo-salida {
-  display: flex;
-  flex-direction: column;
-}
-
-.landing-finanzas .demo-panel-cabecera {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: clamp(1.5rem, 3vw, 2.4rem);
-}
-
-.landing-finanzas .demo-paso,
-.landing-finanzas .demo-motor,
-.landing-finanzas .demo-confianza-texto {
-  font-size: 0.68rem;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.landing-finanzas .demo-paso {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .demo-entrada .demo-paso {
-  color: color-mix(in srgb, var(--lp-bg) 64%, transparent);
-}
-
-.landing-finanzas .demo-paso b {
-  color: var(--lp-accent);
-  font-variant-numeric: tabular-nums;
-}
-
-.landing-finanzas .demo-motor {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: color-mix(in srgb, var(--lp-bg) 72%, transparent);
-  letter-spacing: 0.04em;
-  text-transform: none;
-}
-
-.landing-finanzas .demo-motor i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--lp-accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lp-accent) 18%, transparent);
-}
-
-.landing-finanzas .demo-campo {
-  display: block;
-  padding: 1.15rem 1.2rem 1.05rem;
-  background: color-mix(in srgb, var(--lp-bg) 7%, transparent);
-  border: 1px solid color-mix(in srgb, var(--lp-bg) 18%, transparent);
-  border-radius: 18px;
-  color: color-mix(in srgb, var(--lp-bg) 65%, transparent);
-  transition: border-color 0.2s, background 0.2s;
-}
-
-.landing-finanzas .demo-campo:focus-within {
-  border-color: var(--lp-accent);
-  background: color-mix(in srgb, var(--lp-bg) 10%, transparent);
-}
-
-.landing-finanzas .demo-campo-etiqueta {
-  display: block;
-  margin-bottom: 0.6rem;
-  font-size: 0.67rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.landing-finanzas .demo-campo-linea {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-}
-
-.landing-finanzas .demo-campo input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: none;
-  font-family: inherit;
-  /* El mínimo es 1rem y no menos: por debajo de 16px, Safari en iPhone hace
-     zoom al enfocar el campo y deja la página descuadrada. Es la misma regla
-     que vigila ios.test.ts para los campos de la app. */
-  font-size: clamp(1rem, 1.8vw, 1.15rem);
-  font-weight: 500;
-  color: var(--lp-bg);
-}
-
-.landing-finanzas .demo-campo input::placeholder {
-  color: color-mix(in srgb, var(--lp-bg) 45%, transparent);
-}
-
-.landing-finanzas .demo-ejemplos {
-  margin-top: auto;
-  padding-top: 2rem;
-}
-
-.landing-finanzas .demo-ejemplos-titulo {
-  display: block;
-  margin-bottom: 0.55rem;
-  color: color-mix(in srgb, var(--lp-bg) 55%, transparent);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.landing-finanzas .demo-ejemplos-lista {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.landing-finanzas .demo-chip {
-  display: block;
-  min-width: 0;
-  min-height: 42px;
-  padding: 0.65rem 0.75rem;
-  font-family: inherit;
-  font-size: 0.72rem;
-  line-height: 1.35;
-  text-align: left;
-  color: color-mix(in srgb, var(--lp-bg) 66%, transparent);
-  background: color-mix(in srgb, var(--lp-bg) 5%, transparent);
-  border: 1px solid color-mix(in srgb, var(--lp-bg) 11%, transparent);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: color 0.2s, border-color 0.2s, background 0.2s;
-}
-
-.landing-finanzas .demo-chip:hover {
-  color: var(--lp-bg);
-  border-color: color-mix(in srgb, var(--lp-bg) 30%, transparent);
-  background: color-mix(in srgb, var(--lp-bg) 10%, transparent);
-}
-
-.landing-finanzas .demo-chip.activo {
-  border-color: var(--lp-accent);
-  color: var(--lp-bg);
-  background: color-mix(in srgb, var(--lp-accent) 22%, transparent);
-}
-
-.landing-finanzas .demo-puente {
-  position: relative;
-  display: grid;
-  place-items: center;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .demo-puente-linea {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--lp-line);
-}
-
-.landing-finanzas .demo-puente-icono {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--lp-line);
-  border-radius: 50%;
-  background: var(--lp-bg);
-  color: var(--lp-accent);
-  box-shadow: 0 8px 24px -14px rgba(28, 25, 23, 0.45);
-}
-
-.landing-finanzas .demo-puente-texto {
-  position: absolute;
-  top: calc(50% + 34px);
-  font-size: 0.61rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.landing-finanzas .demo-resultado {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0;
-  background: var(--lp-bg);
-  border: 0;
-  border-radius: 0;
-}
-
-.landing-finanzas .demo-vacio {
-  margin: 0;
-  text-align: center;
-  font-size: 0.88rem;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .demo-fila {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.4rem 0;
-  border-top: 1px solid var(--lp-line);
-  border-bottom: 1px solid var(--lp-line);
-}
-
-.landing-finanzas .demo-icono {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
-
-.landing-finanzas .demo-emoji {
-  border: 1px solid var(--lp-line);
-  background: var(--lp-surface);
-  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
-  font-size: 1.35rem;
-  line-height: 1;
-}
-
-.landing-finanzas .demo-texto {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.landing-finanzas .demo-desc {
-  font-size: clamp(1rem, 2vw, 1.18rem);
-  font-weight: 650;
-  line-height: 1.25;
-  color: var(--lp-ink);
-}
-
-.landing-finanzas .demo-categoria {
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .demo-monto {
-  font-size: clamp(1.15rem, 2.5vw, 1.45rem);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  flex-shrink: 0;
-}
-
-.landing-finanzas .demo-monto.gasto {
-  color: var(--lp-out);
-}
-
-.landing-finanzas .demo-monto.ingreso {
-  color: var(--lp-in);
-}
-
-.landing-finanzas .demo-insignias {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem 1rem;
-  margin-top: 1.15rem;
-}
-
-.landing-finanzas .demo-insignia {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--lp-ink-soft);
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-
-.landing-finanzas .demo-confianza {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  margin-top: auto;
-  padding-top: 1.5rem;
-}
-
-.landing-finanzas .demo-barra {
-  flex: 1;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--lp-surface-hover);
-  overflow: hidden;
-}
-
-.landing-finanzas .demo-barra-lleno {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--lp-accent);
-}
-
-.landing-finanzas .demo-confianza-texto {
-  font-variant-numeric: tabular-nums;
-  color: var(--lp-ink-soft);
-  flex-shrink: 0;
-}
-
-.landing-finanzas .demo-listo {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--lp-ink-soft);
-  font-size: 0.7rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-/* FUNCIONES — un recorrido financiero continuo, no otra cuadrícula de tarjetas. */
-.landing-finanzas .funciones .seccion-cabecera {
-  max-width: 720px;
-}
-
-.landing-finanzas .funciones-recorrido {
-  display: grid;
-  grid-template-columns: minmax(255px, 0.7fr) minmax(0, 1.3fr);
-  min-height: 620px;
-  overflow: hidden;
-  border: 1px solid var(--lp-line);
-  border-radius: 30px;
-  background: var(--lp-surface);
-  box-shadow: 0 34px 80px -52px rgba(28, 25, 23, 0.55);
-}
-
-.landing-finanzas .funciones-ruta {
-  position: relative;
-  min-width: 0;
-  padding: 2rem 1.5rem 1.25rem;
-  background: var(--lp-ink);
-  color: var(--lp-bg);
-}
-
-.landing-finanzas .funciones-ruta-presentacion {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-height: 126px;
-  padding: 0.25rem 0.4rem 1.5rem;
-}
-
-.landing-finanzas .funciones-ruta-presentacion span {
-  font-size: 0.67rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  opacity: 0.62;
-}
-
-.landing-finanzas .funciones-ruta-presentacion strong {
-  font-size: clamp(1.15rem, 2vw, 1.45rem);
-  line-height: 1.2;
-  letter-spacing: -0.035em;
-}
-
-.landing-finanzas .funcion-parada {
-  position: relative;
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.9rem 0.4rem;
-  border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--lp-bg) 18%, transparent);
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-  transition: opacity 0.2s, transform 0.2s;
-}
-
-.landing-finanzas .funcion-parada:not(.activa) {
-  opacity: 0.58;
-}
-
-.landing-finanzas .funcion-parada:hover,
-.landing-finanzas .funcion-parada.activa {
-  opacity: 1;
-}
-
-.landing-finanzas .funcion-parada:active {
-  transform: translateX(3px);
-}
-
-.landing-finanzas .funcion-indicador {
-  position: absolute;
-  top: 0.75rem;
-  bottom: 0.75rem;
-  left: -1.5rem;
-  width: 4px;
-  border-radius: 0 999px 999px 0;
-  background: var(--lp-accent);
-}
-
-.landing-finanzas .funcion-numero {
-  padding-top: 0.18rem;
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  opacity: 0.52;
-}
-
-.landing-finanzas .funcion-parada-texto {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.16rem;
-}
-
-.landing-finanzas .funcion-parada-texto strong {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.86rem;
-  line-height: 1.35;
-}
-
-.landing-finanzas .funcion-parada-texto small {
-  overflow: hidden;
-  font-size: 0.7rem;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0.66;
-}
-
-.landing-finanzas .funciones-escena {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  min-width: 0;
-  padding: clamp(1.5rem, 4vw, 3rem);
-  background:
-    radial-gradient(circle at 84% 12%, color-mix(in srgb, var(--lp-accent) 9%, transparent), transparent 30%),
-    var(--lp-surface);
-}
-
-.landing-finanzas .funciones-escena-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .funciones-texto h3 {
-  font-size: clamp(1.3rem, 2.4vw, 1.9rem);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
-  margin: 0 0 0.85rem;
-  color: var(--lp-ink);
-  text-wrap: balance;
-}
-
-.landing-finanzas .funciones-texto p {
-  font-size: 0.98rem;
-  line-height: 1.65;
-  color: var(--lp-ink-soft);
-  margin: 0;
-  text-wrap: pretty;
-}
-
-.landing-finanzas .funciones-visual {
-  display: grid;
-  align-items: center;
-  padding: clamp(1.5rem, 4vw, 2.75rem) 0;
-}
-
-.landing-finanzas .funciones-visual .mk {
-  width: min(100%, 520px);
-  margin-left: auto;
-}
-
-.landing-finanzas .funciones-cierre {
-  margin: 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--lp-line);
-  font-size: 0.74rem;
-  line-height: 1.45;
-  color: var(--lp-ink-soft);
-}
-
-/* MOCKUPS DE LAS PESTAÑAS */
-.landing-finanzas .mk {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding: 1.4rem;
-  background: var(--lp-surface);
-  border: 1px solid var(--lp-line);
-  border-radius: 20px;
-  box-shadow: var(--lp-sombra-tel);
-}
-
-.landing-finanzas .mk-titulo {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .mk-nota {
-  margin: 0.2rem 0 0;
-  font-size: 0.78rem;
-  line-height: 1.5;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .mk-barra-fila {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.4rem;
-  font-size: 0.82rem;
-  color: var(--lp-ink);
-}
-
-.landing-finanzas .mk-barra-fila span:last-child {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .mk-pasado {
-  color: var(--lp-out) !important;
-}
-
-.landing-finanzas .mk-barra-riel {
-  height: 7px;
-  border-radius: 999px;
-  background: var(--lp-bg);
-  overflow: hidden;
-}
-
-.landing-finanzas .mk-barra-lleno {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-}
-
-.landing-finanzas .mk-fila {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.65rem 0.75rem;
-  background: var(--lp-bg);
-  border-radius: 12px;
-}
-
-.landing-finanzas .mk-fila-texto {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-
-.landing-finanzas .mk-fila-nombre {
-  font-size: 0.85rem;
-  color: var(--lp-ink);
-}
-
-.landing-finanzas .mk-fila-sub {
-  font-size: 0.72rem;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .mk-fila-monto {
-  font-size: 0.84rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-}
-
-.landing-finanzas .mk-fila-monto.out {
-  color: var(--lp-out);
-}
-
-.landing-finanzas .mk-dia {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border-radius: 9px;
-  background: var(--lp-surface);
-  border: 1px solid var(--lp-line);
-  font-size: 0.75rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .mk-chat {
-  gap: 0.55rem;
-}
-
-/* Cada turno del chat es una fila: Luki acompaña la respuesta a un lado y la
-   burbuja al otro. `align-items: flex-end` lo deja apoyado en la base, como en
-   el asesor de la app. */
-.landing-finanzas .mk-fila {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.4rem;
-}
-
-.landing-finanzas .mk-fila.yo {
-  justify-content: flex-end;
-}
-
-.landing-finanzas .mk-luki {
-  width: 42px;
-  height: 42px;
-  margin-bottom: -2px;
-  flex: none;
-}
-
-.landing-finanzas .mk-luki img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.landing-finanzas .mk-burbuja {
-  max-width: 85%;
-  padding: 0.65rem 0.85rem;
-  font-size: 0.83rem;
-  line-height: 1.5;
-  border-radius: 15px;
-}
-
-.landing-finanzas .mk-burbuja.yo {
-  background: var(--lp-accent);
-  color: var(--lp-on-accent);
-  border-bottom-right-radius: 5px;
-}
-
-.landing-finanzas .mk-burbuja.bot {
-  background: var(--lp-bg);
-  color: var(--lp-ink);
-  border-bottom-left-radius: 5px;
-}
-
-.landing-finanzas .mk-grafico {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.5rem;
-  height: 150px;
-}
-
-.landing-finanzas .mk-columna {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.45rem;
-  height: 100%;
-}
-
-.landing-finanzas .mk-columna-barra {
-  display: block;
-  width: 100%;
-  border-radius: 6px 6px 3px 3px;
-  background: var(--lp-line);
-}
-
-.landing-finanzas .mk-columna-barra.destacada {
-  background: var(--lp-in);
-}
-
-.landing-finanzas .mk-columna-mes {
-  font-size: 0.7rem;
-  color: var(--lp-ink-soft);
-}
-
-/* CUPO DEL 4x1000 */
-.landing-finanzas .gmf-caja {
-  display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
-  gap: clamp(2rem, 5vw, 4rem);
-  align-items: center;
-  padding: clamp(1.75rem, 4vw, 3rem);
-  background: var(--lp-surface);
-  border: 1px solid var(--lp-line);
-  border-radius: 28px;
-}
-
-.landing-finanzas .gmf-texto h2 {
-  margin-bottom: 1rem;
-}
-
-.landing-finanzas .gmf-texto h2 em {
-  font-style: normal;
-  color: var(--lp-in);
-}
-
-.landing-finanzas .gmf-texto > p {
-  font-size: 0.98rem;
-  line-height: 1.65;
-  color: var(--lp-ink-soft);
-  margin: 0 0 1.6rem;
-  text-wrap: pretty;
-}
-
-.landing-finanzas .gmf-datos {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin: 0 0 1.2rem;
-}
-
-.landing-finanzas .gmf-datos div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--lp-line);
-}
-
-.landing-finanzas .gmf-datos dt {
-  font-size: 0.85rem;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .gmf-datos dd {
-  margin: 0;
-  font-size: 0.92rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--lp-ink);
-  text-align: right;
-  flex-shrink: 0;
-}
-
-.landing-finanzas .gmf-costo {
-  color: var(--lp-out) !important;
-}
-
-.landing-finanzas .gmf-fuente {
-  margin: 0;
-  font-size: 0.72rem;
-  line-height: 1.5;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .gmf-visual {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-}
-
-.landing-finanzas .gmf-medidor {
-  position: relative;
-  width: min(230px, 100%);
-  aspect-ratio: 1;
-}
-
-.landing-finanzas .gmf-medidor svg {
-  width: 100%;
-  height: 100%;
-  /* El arco de un donut empieza a las 3 en punto; girarlo lo lleva arriba. */
-  transform: rotate(-90deg);
-}
-
-.landing-finanzas .gmf-riel,
-.landing-finanzas .gmf-arco {
-  fill: none;
-  stroke-width: 14;
-}
-
-.landing-finanzas .gmf-riel {
-  stroke: var(--lp-line);
-}
-
-.landing-finanzas .gmf-arco {
-  stroke: var(--lp-in);
-  stroke-linecap: round;
-}
-
-.landing-finanzas .gmf-centro {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.15rem;
-}
-
-.landing-finanzas .gmf-pct {
-  font-size: 2.4rem;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  color: var(--lp-ink);
-}
-
-.landing-finanzas .gmf-centro-etq {
-  font-size: 0.74rem;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .gmf-leyenda {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-}
-
-.landing-finanzas .gmf-leyenda-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.8rem;
-  font-size: 0.76rem;
-  color: var(--lp-ink-soft);
-  background: var(--lp-bg);
-  border: 1px solid var(--lp-line);
-  border-radius: 999px;
-}
-
-.landing-finanzas .gmf-leyenda-item strong {
-  font-variant-numeric: tabular-nums;
-  color: var(--lp-ink);
-}
-
-.landing-finanzas .gmf-leyenda-item::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-}
-
-.landing-finanzas .gmf-leyenda-item.usado::before {
-  background: var(--lp-in);
-}
-
-.landing-finanzas .gmf-leyenda-item.libre::before {
-  background: var(--lp-line);
-}
-
-/* CTA FINAL */
-.landing-finanzas .final-cta {
-  max-width: 1140px;
-  margin: 0 auto clamp(3.5rem, 8vw, 6rem);
-  padding: clamp(3rem, 7vw, 5rem) 1.5rem;
-  text-align: center;
-  background: var(--lp-surface);
-  border-radius: 28px;
-  border: 1px solid var(--lp-line);
-}
-
-.landing-finanzas .final-cta p {
-  font-size: 1rem;
-  color: var(--lp-ink-soft);
-  margin: 0.75rem 0 2rem;
-}
-
-/* Este PNG es el arte aprobado. Mantenerlo estático evita que la ilustración se
-   vea distinta por un recorte, una interpolación o una animación de código. */
-.landing-finanzas .luki-mascota {
-  width: clamp(132px, 15vw, 172px);
-  display: block;
-  margin: 0 auto 0.5rem;
-  background: transparent;
-}
-
-.landing-finanzas .luki-mascota img {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: transparent;
-}
-
-/* En el chat Luki es un avatar, no la mascota protagonista del cierre. Esta
-   regla va después del tamaño general de `.luki-mascota` para que la pose no
-   pueda crecer y romper el ritmo de las burbujas. */
-.landing-finanzas .mk-chat .mk-luki {
-  width: 72px;
-  height: 72px;
-  margin-bottom: -5px;
-}
-
-.landing-finanzas .mk-chat .mk-luki img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.landing-finanzas .btn-primary-lg {
-  padding: 1rem 2rem;
-  background: var(--lp-accent);
-  color: var(--lp-on-accent);
-  border: none;
-  border-radius: 999px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  transition: transform 0.2s, box-shadow 0.2s;
-  font-family: inherit;
-}
-
-.landing-finanzas .btn-primary-lg:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--lp-sombra-btn);
-}
-
-/* FOOTER */
-.landing-finanzas .footer {
-  border-top: 1px solid var(--lp-line);
-  padding: 4.5rem max(1.5rem, calc((100vw - 1120px) / 2));
-  color: var(--lp-ink-soft);
-  font-size: 0.85rem;
-}
-
-.landing-finanzas .footer-contenido {
-  display: grid;
-  grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(150px, 1fr));
-  gap: 2.5rem;
-  text-align: left;
-}
-
-.landing-finanzas .footer-marca p,
-.landing-finanzas .footer-copyright {
-  margin: 0;
-}
-
-.landing-finanzas .footer-logo {
-  width: 108px;
-  height: auto;
-  color: var(--lp-ink);
-}
-
-.landing-finanzas .footer-marca p {
-  margin-top: 0.9rem;
-  max-width: 220px;
-  line-height: 1.6;
-}
-
-.landing-finanzas .footer-columna {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.7rem;
-}
-
-.landing-finanzas .footer-columna h2 {
-  margin: 0 0 0.25rem;
-  color: var(--lp-ink);
-  font-size: 0.76rem;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.landing-finanzas .footer-columna a {
-  color: inherit;
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
-
-.landing-finanzas .footer-columna a:hover,
-.landing-finanzas .footer-columna a:focus-visible {
-  color: var(--lp-accent);
-}
-
-.landing-finanzas .footer-copyright {
-  margin-top: 4rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--lp-line);
-  text-align: center;
-}
-
-/* RESPONSIVE */
-@media (max-width: 900px) {
-  .landing-finanzas .footer {
-    padding-top: 3rem;
-    padding-bottom: 3rem;
-  }
-
-  .landing-finanzas .footer-contenido {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .landing-finanzas .footer-marca {
-    grid-column: 1 / -1;
-  }
-
-  .landing-finanzas .hero {
-    grid-template-columns: 1fr;
-    text-align: left;
-  }
-
-  .landing-finanzas .hero-sub {
-    max-width: none;
-  }
-
-  .landing-finanzas .telefono {
-    width: min(280px, 100%);
-  }
-
-  /* El mockup baja debajo del texto: en una columna, la explicación va primero
-     y la pantalla la ilustra después. Sin ninguna regla de `order` aquí: el
-     orden del DOM ya pone `.hero-text` antes que `.hero-visual`, así que
-     forzar `order: -1` en el visual —como hacía antes— lo empujaba delante
-     del texto, justo al revés de lo que dice este comentario.
-
-     minmax(0, 1fr) y no 1fr: el mínimo `auto` de una pista de grid es el ancho
-     de su contenido más ancho, así que una pista con un mockup dentro se niega
-     a bajar de él y desborda la pantalla en vez de encogerse. */
-  .landing-finanzas .hero,
-  .landing-finanzas .funciones-recorrido,
-  .landing-finanzas .gmf-caja,
-  .landing-finanzas .demo-caja {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .landing-finanzas .demo-caja {
-    min-height: 0;
-  }
-
-  .landing-finanzas .demo-puente {
-    min-height: 72px;
-  }
-
-  .landing-finanzas .demo-puente-linea {
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    width: 1px;
-    height: auto;
-  }
-
-  .landing-finanzas .demo-puente-icono svg {
-    transform: rotate(90deg);
-  }
-
-  .landing-finanzas .demo-puente-texto {
-    top: 50%;
-    left: calc(50% + 34px);
-    transform: translateY(-50%);
-  }
-
-  .landing-finanzas .funciones-recorrido {
-    min-height: 0;
-  }
-
-  .landing-finanzas .funciones-ruta {
-    display: grid;
-    grid-auto-columns: minmax(190px, 1fr);
-    grid-auto-flow: column;
-    overflow-x: auto;
-    padding: 0 1rem;
-    scrollbar-width: none;
-  }
-
-  .landing-finanzas .funciones-ruta::-webkit-scrollbar {
-    display: none;
-  }
-
-  .landing-finanzas .funciones-ruta-presentacion {
-    display: none;
-  }
-
-  .landing-finanzas .funcion-parada {
-    min-height: 92px;
-    padding: 1rem 0.9rem;
-    border-top: 0;
-    border-right: 1px solid color-mix(in srgb, var(--lp-bg) 18%, transparent);
-  }
-
-  .landing-finanzas .funcion-parada:active {
-    transform: translateY(2px);
-  }
-
-  .landing-finanzas .funcion-indicador {
-    top: auto;
-    right: 0.9rem;
-    bottom: 0;
-    left: 0.9rem;
-    width: auto;
-    height: 4px;
-    border-radius: 999px 999px 0 0;
-  }
-}
-
-@media (max-width: 768px) {
-  .landing-finanzas .nav-links {
-    display: none;
-  }
-
-  .landing-finanzas .nav-links.open {
-    display: flex;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    flex-direction: column;
-    align-items: stretch;
-    background: var(--lp-bg);
-    padding: 1rem 1.5rem 1.25rem;
-    gap: 1rem;
-    border-bottom: 1px solid var(--lp-line);
-  }
-
-  .landing-finanzas .menu-btn {
-    display: grid;
-  }
-}
-
-@media (max-width: 480px) {
-  .landing-finanzas .luki-mascota {
-    width: 132px;
-  }
-
-  .landing-finanzas .hero-ctas {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .landing-finanzas .btn-primary,
-  .landing-finanzas .btn-secondary {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .landing-finanzas .demo-entrada,
-  .landing-finanzas .demo-salida {
-    padding: 1.35rem 1.15rem;
-  }
-
-  .landing-finanzas .demo-ejemplos-lista {
-    display: flex;
-    margin-inline: -1.15rem;
-    padding-inline: 1.15rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .landing-finanzas .demo-ejemplos-lista::-webkit-scrollbar {
-    display: none;
-  }
-
-  .landing-finanzas .demo-chip,
-  .landing-finanzas .demo-chip:nth-child(odd),
-  .landing-finanzas .demo-chip:nth-child(even) {
-    flex: 0 0 190px;
-    padding: 0.65rem 0.75rem;
-  }
-
-  /* El monto ya no cabe al lado de la descripción: la fila se parte en dos y el
-     monto queda bajo el texto, alineado con él. */
-  .landing-finanzas .demo-fila {
-    flex-wrap: wrap;
-  }
-
-  .landing-finanzas .demo-monto {
-    width: 100%;
-    padding-left: calc(44px + 0.85rem);
-  }
-
-  .landing-finanzas .gmf-datos div {
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  .landing-finanzas .gmf-datos dd {
-    text-align: left;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-finanzas *,
-  .landing-finanzas *::before {
-    transition: none !important;
-    animation: none !important;
-  }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────
-   MOVIMIENTO
-   Todo lo de aquí abajo existe para que la página no se sienta quieta. Cada
-   pieza se apaga sola con prefers-reduced-motion, que está al final del
-   fichero y desactiva animaciones y transiciones de golpe.
-   ───────────────────────────────────────────────────────────────────────── */
-
-/* La barra de progreso de lectura, pegada al borde de abajo de la nav. */
-.landing-finanzas .barra-progreso {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 2px;
-  transform-origin: 0 50%;
-  background: linear-gradient(90deg, var(--lp-in), var(--lp-ink));
-}
-
-/* TITULARES POR PALABRA
-   Cada palabra vive en un `span` con overflow oculto, y el hijo sube desde
-   debajo de su propia línea. El padding de abajo evita que las colas de las
-   letras (la j, la g) queden recortadas por ese mismo overflow. */
-.landing-finanzas .palabra {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: bottom;
-  padding-bottom: 0.12em;
-  margin-right: 0.26em;
-}
-
-.landing-finanzas .palabra > span {
-  display: inline-block;
-}
-
-.landing-finanzas .palabra .resaltada {
-  color: var(--lp-in);
-}
-
-/* LA CINTA DE FRASES */
-.landing-finanzas .ticker {
-  overflow: hidden;
-  padding: 1.1rem 0;
-  border-top: 1px solid var(--lp-line);
-  border-bottom: 1px solid var(--lp-line);
-  background: var(--lp-surface);
-  /* Se desvanece por los bordes en vez de cortarse contra el canto. */
-  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-}
-
-.landing-finanzas .ticker-pista {
-  display: flex;
-  width: max-content;
-  animation: lp-ticker 46s linear infinite;
-}
-
-.landing-finanzas .ticker-pista.invertida {
-  animation-direction: reverse;
-}
-
-/* Al pasar el ratón se frena, para poder leer una frase concreta. */
-.landing-finanzas .ticker:hover .ticker-pista {
-  animation-play-state: paused;
-}
-
-.landing-finanzas .ticker-grupo {
-  display: flex;
-  flex-shrink: 0;
-}
-
-.landing-finanzas .ticker-item {
-  padding: 0 1.5rem;
-  font-size: 0.92rem;
-  font-style: italic;
-  white-space: nowrap;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .ticker-item::after {
-  content: '·';
-  margin-left: 1.5rem;
-  font-style: normal;
-  color: var(--lp-ink-faint);
-}
-
-/* Recorre exactamente una copia: al terminar, la segunda está donde arrancó la
-   primera y el salto no se ve. */
-@keyframes lp-ticker {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-/* LAS BURBUJAS DEL HERO
-   Por encima del teléfono y no detrás: con z-index 0 quedaban debajo del
-   marco (que al no declarar el suyo participa en el mismo nivel pero pinta
-   después por ir más tarde en el DOM), así que se escondían recortadas
-   contra los cantos en vez de flotar sobre la pantalla. */
-.landing-finanzas .burbujas {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.landing-finanzas .burbuja {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
-
-/* LA BANDA DE CIFRAS */
-.landing-finanzas .banda-cifras {
-  position: relative;
-  max-width: 1140px;
-  margin: 0 auto;
-  padding: clamp(2rem, 5vw, 3.5rem) 1.5rem;
-}
-
-/* Apple Pay termina sobre un plano sólido; esta veladura hace que el lienzo
-   atmosférico de la banda aparezca gradualmente, sin una costura horizontal. */
-.landing-finanzas .banda-cifras::before {
-  position: absolute;
-  top: -4.5rem;
-  right: 0;
-  left: 0;
-  height: 4.5rem;
-  pointer-events: none;
-  content: '';
-  background: linear-gradient(to bottom, var(--lp-bg), transparent);
-}
-
-.landing-finanzas .linea-dibujada {
-  display: block;
-  height: 1px;
-  transform-origin: 0 50%;
-  background: var(--lp-line);
-}
-
-.landing-finanzas .banda-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 1.5rem;
-  padding: clamp(1.75rem, 4vw, 2.75rem) 0;
-}
-
-.landing-finanzas .banda-item {
-  text-align: center;
-}
-
-.landing-finanzas .banda-numero {
-  display: block;
-  font-size: clamp(2rem, 4.5vw, 3rem);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--lp-ink);
-}
-
-.landing-finanzas .banda-etiqueta {
-  display: block;
-  margin-top: 0.6rem;
-  font-size: 0.84rem;
-  line-height: 1.45;
-  color: var(--lp-ink-soft);
-  text-wrap: balance;
-}
-
-/* FORMAS — el encabezado y el repertorio comparten el mismo plano. Solo la voz
-   tiene una superficie propia; el resto son renglones abiertos para que la
-   sección se lea como posibilidades, no como una hoja de cálculo. */
-.landing-finanzas .formas {
-  padding-top: clamp(1.75rem, 3vw, 2.75rem);
-  padding-bottom: clamp(3rem, 6vw, 4.5rem);
-}
-
-/* Cupo y registro de gastos son capítulos consecutivos: bajar el aire entre
-   ellos hace que se lean como parte del mismo recorrido sin apretar ninguna de
-   las dos piezas por dentro. */
-.landing-finanzas .gmf {
-  padding-bottom: clamp(2.5rem, 4vw, 3.5rem);
-}
-
-.landing-finanzas .formas-composicion {
-  display: grid;
-  grid-template-columns: minmax(250px, 0.72fr) minmax(0, 1.28fr);
-  align-items: start;
-  gap: clamp(2.5rem, 7vw, 6rem);
-}
-
-.landing-finanzas .formas-cabecera {
-  position: sticky;
-  top: 7rem;
-}
-
-.landing-finanzas .formas h2 {
-  max-width: 9ch;
-  font-size: clamp(2.35rem, 4.8vw, 4rem);
-  line-height: 1.02;
-  letter-spacing: -0.055em;
-}
-
-.landing-finanzas .formas-titulo-acento {
-  display: block;
-  color: var(--lp-accent);
-}
-
-.landing-finanzas .formas-cabecera .seccion-sub {
-  max-width: 34ch;
-}
-
-.landing-finanzas .formas-conteo {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  margin-top: clamp(2rem, 4vw, 3.25rem);
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .formas-conteo::before {
-  content: '';
-  width: clamp(2.5rem, 5vw, 4.5rem);
-  height: 1px;
-  background: var(--lp-ink-faint);
-}
-
-.landing-finanzas .formas-conteo strong {
-  color: var(--lp-ink);
-  font-size: 2rem;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.06em;
-}
-
-.landing-finanzas .formas-conteo span {
-  max-width: 11ch;
-  font-size: 0.68rem;
-  line-height: 1.35;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.landing-finanzas .formas-repertorio {
-  min-width: 0;
-}
-
-.landing-finanzas .forma-principal {
-  overflow: hidden;
-  padding: clamp(1.4rem, 3vw, 2rem);
-  border-radius: 26px;
-  background: var(--lp-ink);
-  color: var(--lp-bg);
-  box-shadow: 0 28px 60px -46px rgba(28, 25, 23, 0.8);
-}
-
-.landing-finanzas .forma-principal-cabecera {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid color-mix(in srgb, var(--lp-bg) 16%, transparent);
-  color: color-mix(in srgb, var(--lp-bg) 62%, transparent);
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.landing-finanzas .forma-principal-icono {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  background: var(--lp-accent);
-  color: var(--lp-on-accent);
-}
-
-.landing-finanzas .forma-principal-cuerpo {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(200px, 1.1fr);
-  align-items: end;
-  gap: clamp(1.5rem, 4vw, 3rem);
-  padding-top: 1.5rem;
-}
-
-.landing-finanzas .forma-principal h3 {
-  margin: 0 0 0.4rem;
-  color: var(--lp-bg);
-  font-size: clamp(1.45rem, 3vw, 2rem);
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-}
-
-.landing-finanzas .forma-principal p {
-  max-width: 36ch;
-  margin: 0;
-  color: color-mix(in srgb, var(--lp-bg) 68%, transparent);
-  font-size: 0.85rem;
-  line-height: 1.55;
-}
-
-.landing-finanzas .forma-principal-ejemplo {
-  position: relative;
-  display: block;
-  padding-left: 1.25rem;
-  color: var(--lp-bg);
-  font-size: clamp(1rem, 2vw, 1.25rem);
-  font-weight: 500;
-  line-height: 1.45;
-  text-wrap: balance;
-}
-
-.landing-finanzas .forma-principal-ejemplo::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  border-radius: 999px;
-  background: var(--lp-accent);
-}
-
-.landing-finanzas .formas-lista {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: clamp(1.5rem, 4vw, 2.75rem);
-  margin-top: 0.75rem;
-}
-
-.landing-finanzas .forma-alternativa {
-  display: grid;
-  grid-template-columns: 1.5rem 2rem minmax(0, 1fr);
-  gap: 0.7rem;
-  align-items: start;
-  padding: 1.3rem 0;
-  border-bottom: 1px solid var(--lp-line);
-  transition: border-color 0.2s, transform 0.2s;
-}
-
-.landing-finanzas .forma-alternativa:hover {
-  border-color: var(--lp-ink-faint);
-  transform: translateX(3px);
-}
-
-.landing-finanzas .forma-numero {
-  padding-top: 0.35rem;
-  color: var(--lp-ink-faint);
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.landing-finanzas .forma-icono,
-.landing-finanzas .privacidad-icono {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: var(--lp-surface);
-  color: var(--lp-ink-soft);
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s, color 0.2s;
-}
-
-.landing-finanzas .forma-alternativa:hover .forma-icono,
-.landing-finanzas .privacidad-item:hover .privacidad-icono {
-  transform: scale(1.08) rotate(-4deg);
-  background: var(--lp-ink);
-  color: var(--lp-bg);
-}
-
-.landing-finanzas .forma-contenido {
-  min-width: 0;
-}
-
-.landing-finanzas .forma-titulo-fila {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.landing-finanzas .forma-alternativa h3 {
-  margin: 0;
-  color: var(--lp-ink);
-  font-size: 0.92rem;
-  font-weight: 650;
-  line-height: 1.35;
-  letter-spacing: -0.015em;
-}
-
-.landing-finanzas .forma-alternativa p {
-  margin: 0.35rem 0 0;
-  color: var(--lp-ink-soft);
-  font-size: 0.78rem;
-  line-height: 1.55;
-}
-
-.landing-finanzas .forma-ejemplo {
-  flex: none;
-  color: var(--lp-ink-faint);
-  font-size: 0.64rem;
-  white-space: nowrap;
-}
+/* ── Piezas sin montar ───────────────────────────────────────────────────
+   Registro y Privacidad no están en la portada actual, pero el registro sigue
+   manteniéndose para volver a usarse. Sus estilos se conservan tal cual. */
 
 /* PRIVACIDAD — una promesa a la izquierda y cuatro pruebas a la derecha. Los
    separadores ordenan la lectura sin convertir cada argumento en otra caja. */
@@ -2683,139 +3550,6 @@
   }
 }
 
-/* Una segunda pasada más sobria: estas dos secciones explican una acción y una
-   promesa. Si necesitan leerse como un sistema para entenderse, ya perdieron. */
-.landing-finanzas .formas {
-  padding-top: clamp(2.5rem, 5vw, 4rem);
-  padding-bottom: clamp(2.75rem, 5vw, 4rem);
-}
-
-.landing-finanzas .formas-composicion,
-.landing-finanzas .privacidad-composicion {
-  grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.2fr);
-  gap: clamp(2.5rem, 6vw, 5rem);
-}
-
-.landing-finanzas .formas-cabecera {
-  position: static;
-}
-
-.landing-finanzas .formas h2,
-.landing-finanzas .privacidad-cabecera h2 {
-  max-width: 10ch;
-  font-size: clamp(2.25rem, 4.2vw, 3.45rem);
-  line-height: 1.06;
-  letter-spacing: -0.045em;
-}
-
-.landing-finanzas .formas-titulo-acento {
-  color: var(--lp-ink);
-}
-
-.landing-finanzas .formas-cabecera .seccion-sub,
-.landing-finanzas .privacidad-cabecera .seccion-sub {
-  max-width: 37ch;
-}
-
-.landing-finanzas .forma-principal {
-  padding: clamp(1.35rem, 2.5vw, 1.8rem);
-  border-radius: 20px;
-  box-shadow: none;
-}
-
-.landing-finanzas .forma-principal-cabecera {
-  padding-bottom: 0.9rem;
-  font-size: 0.64rem;
-  letter-spacing: 0.1em;
-}
-
-.landing-finanzas .forma-principal-icono {
-  width: 34px;
-  height: 34px;
-}
-
-.landing-finanzas .forma-principal-cuerpo {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding-top: 1.15rem;
-}
-
-.landing-finanzas .forma-principal-frase {
-  margin: 0;
-  color: var(--lp-bg);
-  font-size: clamp(1.25rem, 2.6vw, 1.8rem);
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
-}
-
-.landing-finanzas .forma-principal-resultado {
-  flex: none;
-  margin: 0;
-  color: #ff9bbf;
-  font-size: 0.82rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.landing-finanzas .forma-principal-ayuda {
-  max-width: none;
-  margin: 0.8rem 0 0;
-  color: color-mix(in srgb, var(--lp-bg) 62%, transparent);
-  font-size: 0.77rem;
-  line-height: 1.5;
-}
-
-.landing-finanzas .formas-alternativas {
-  margin-top: 1.25rem;
-}
-
-.landing-finanzas .formas-alternativas > p {
-  margin: 0 0 0.65rem;
-  color: var(--lp-ink-soft);
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-
-.landing-finanzas .formas-lista {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.3rem 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.landing-finanzas .forma-alternativa {
-  grid-template-columns: 1.75rem minmax(0, 1fr);
-  gap: 0.45rem;
-  align-items: center;
-  padding: 0.6rem 0;
-  border: 0;
-  color: var(--lp-ink);
-  font-size: 0.8rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.landing-finanzas .forma-alternativa:hover {
-  border-color: transparent;
-  transform: none;
-}
-
-.landing-finanzas .forma-icono {
-  width: 28px;
-  height: 28px;
-  background: transparent;
-  color: var(--lp-ink-soft);
-}
-
-.landing-finanzas .forma-alternativa:hover .forma-icono {
-  transform: none;
-  background: transparent;
-  color: var(--lp-ink);
-}
 
 .landing-finanzas .privacidad {
   padding-top: 0;
@@ -2892,23 +3626,6 @@
   .landing-finanzas .formas-lista {
     gap: 0.15rem;
   }
-}
-
-/* Los botones principales se hunden al pulsarlos, no solo al pasar por encima:
-   sin el estado activo, en un móvil —donde no hay hover— no hay respuesta
-   táctil de ningún tipo. */
-.landing-finanzas .btn-primary:active,
-.landing-finanzas .btn-primary-lg:active,
-.landing-finanzas .link-btn:active {
-  transform: translateY(1px) scale(0.985);
-}
-
-.landing-finanzas .demo-chip {
-  transition: color 0.2s, border-color 0.2s, background 0.2s, transform 0.2s;
-}
-
-.landing-finanzas .demo-chip:hover {
-  transform: translateY(-1px);
 }
 
 /* REGISTRO
@@ -3199,16 +3916,6 @@
   color: var(--lp-ink-soft);
 }
 
-/* El mes se desvanece antes de volver a empezar, en vez de borrarse en un
-   fotograma. Con las cifras saltando sin contar durante este rato, el bucle se
-   cierra en lugar de cortarse. */
-.landing-finanzas .pantalla-app {
-  transition: opacity 0.42s ease;
-}
-
-.landing-finanzas .pantalla-app.reiniciando {
-  opacity: 0.12;
-}
 
 /* La guía puede vivir sobre la portada o sobre la app ya iniciada. Mantiene su
    propia paleta para que nunca dependa de que un --lp-* esté heredado: esa

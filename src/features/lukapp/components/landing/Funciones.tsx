@@ -1,6 +1,6 @@
 import { useMovimientoReducido } from '../../lib/useMovimientoReducido';
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, useInView } from 'framer-motion';
 import {
   Bot,
   PiggyBank,
@@ -11,6 +11,7 @@ import {
   type LucideIcon
 } from 'lucide-react';
 import { formatCop } from '../../lib/formatCop';
+import { CURVA_SUAVE } from './curva';
 import { Reveal } from './primitivas';
 import { MascotaLuki } from './MascotaLuki';
 
@@ -286,81 +287,126 @@ const PESTANAS: {
   }
 ];
 
+/** Lo que dura cada momento antes de pasar solo al siguiente. Alcanza para leer
+ * el título, el texto y ver terminar la animación del mockup. */
+const MS_POR_MOMENTO = 7000;
+
+/**
+ * El recorrido por las funciones.
+ *
+ * Avanza solo mientras se ve, con una barra que se llena dentro de la pestaña
+ * activa para que el cambio nunca tome por sorpresa. En cuanto el visitante
+ * toca una pestaña, el recorrido automático se detiene: ya eligió lo que quiere
+ * ver y quitárselo a los siete segundos sería pelear con él.
+ */
 export const Funciones: React.FC = () => {
   const [activa, setActiva] = useState(PESTANAS[0].clave);
+  const [automatico, setAutomatico] = useState(true);
   const quieto = useMovimientoReducido();
-  const actual = PESTANAS.find((p) => p.clave === activa) ?? PESTANAS[0];
+  const recorridoRef = useRef<HTMLDivElement>(null);
+  const enVista = useInView(recorridoRef, { amount: 0.4 });
+  const indiceActual = Math.max(0, PESTANAS.findIndex((p) => p.clave === activa));
+  const actual = PESTANAS[indiceActual];
   const { Mockup } = actual;
+  const corriendo = automatico && enVista && !quieto;
+
+  useEffect(() => {
+    if (!corriendo) return;
+    const id = setTimeout(() => {
+      setActiva(PESTANAS[(indiceActual + 1) % PESTANAS.length].clave);
+    }, MS_POR_MOMENTO);
+    return () => clearTimeout(id);
+  }, [corriendo, indiceActual]);
 
   return (
-    <section className="funciones" id="funciones">
-      <Reveal as="header" className="seccion-cabecera">
-        <span className="seccion-etiqueta">Un recorrido, no un catálogo</span>
-        <h2>La plata se mueve. LukApp también.</h2>
-        <p className="seccion-sub">
-          No te vamos a soltar una vitrina de funciones. Mira cómo LukApp
-          acompaña seis decisiones reales, desde que apartas plata hasta que
-          entiendes el mes completo.
-        </p>
-      </Reveal>
-
-      <Reveal className="funciones-recorrido" delay={0.08}>
-        <div className="funciones-ruta" aria-label="Momentos que LukApp acompaña">
-          <div className="funciones-ruta-presentacion">
-            <span>Tu plata, durante un día</span>
-            <strong>Seis momentos.<br />Un mismo hilo.</strong>
-          </div>
-
-          {PESTANAS.map(({ clave, Icono, etiqueta, relato }, indice) => (
-            <button
-              key={clave}
-              type="button"
-              aria-pressed={clave === activa}
-              aria-controls="funciones-detalle"
-              className={`funcion-parada ${clave === activa ? 'activa' : ''}`}
-              onClick={() => setActiva(clave)}
-            >
-              {clave === activa && (
-                <motion.span
-                  layoutId="funcion-indicador"
-                  className="funcion-indicador"
-                  transition={{ duration: quieto ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
-                />
-              )}
-              <span className="funcion-numero">{String(indice + 1).padStart(2, '0')}</span>
-              <span className="funcion-parada-texto">
-                <strong><Icono size={16} strokeWidth={1.8} aria-hidden />{etiqueta}</strong>
-                <small>{relato}</small>
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <motion.div
-          key={actual.clave}
-          id="funciones-detalle"
-          className="funciones-escena"
-          initial={quieto ? false : { opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-          aria-live="polite"
-        >
-          <div className="funciones-texto">
-            <div className="funciones-escena-meta">
-              <span>{String(PESTANAS.indexOf(actual) + 1).padStart(2, '0')} / {String(PESTANAS.length).padStart(2, '0')}</span>
-              <span>{actual.momento}</span>
-            </div>
-            <h3>{actual.titulo}</h3>
-            <p>{actual.texto}</p>
-          </div>
-          <div className="funciones-visual">
-            <Mockup />
-          </div>
-          <p className="funciones-cierre">
-            Una decisión entra. LukApp conserva el contexto para la siguiente.
+    <section className="funciones seccion seccion-gris" id="funciones">
+      <div className="lp-contenedor ancho">
+        <Reveal as="header" className="seccion-cabecera">
+          <span className="seccion-etiqueta">Un día con tu plata</span>
+          <h2 className="seccion-titulo">
+            Seis momentos. <span className="tono-suave">Un mismo hilo.</span>
+          </h2>
+          <p className="seccion-sub">
+            Desde que apartas plata en la mañana hasta que entiendes el mes completo, LukApp
+            acompaña cada decisión con el contexto de la anterior.
           </p>
-        </motion.div>
-      </Reveal>
+        </Reveal>
+
+        <Reveal className="funciones-recorrido" delay={0.08}>
+          <div ref={recorridoRef}>
+            <div className="segmentado-envoltura">
+              <div className="segmentado" role="group" aria-label="Momentos que LukApp acompaña">
+                {PESTANAS.map(({ clave, Icono, etiqueta }) => {
+                  const esActiva = clave === activa;
+                  return (
+                    <button
+                      key={clave}
+                      type="button"
+                      aria-pressed={esActiva}
+                      aria-controls="funciones-detalle"
+                      className={`segmento ${esActiva ? 'activo' : ''}`}
+                      onClick={() => {
+                        setAutomatico(false);
+                        setActiva(clave);
+                      }}
+                    >
+                      {esActiva && (
+                        <motion.span
+                          layoutId="segmento-indicador"
+                          className="segmento-indicador"
+                          transition={quieto ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}
+                        >
+                          {/* Se monta de nuevo con cada momento para que la
+                              barra arranque vacía junto con su temporizador. */}
+                          {corriendo && (
+                            <span
+                              key={clave}
+                              className="segmento-progreso"
+                              style={{ animationDuration: `${MS_POR_MOMENTO}ms` }}
+                            />
+                          )}
+                        </motion.span>
+                      )}
+                      <span className="segmento-contenido">
+                        <Icono size={16} strokeWidth={2} aria-hidden />
+                        {etiqueta}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="funciones-escena" id="funciones-detalle" aria-live="polite">
+              <motion.div
+                key={actual.clave}
+                className="funciones-texto"
+                initial={quieto ? false : { opacity: 0, y: 14, filter: 'blur(4px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                transition={{ duration: 0.6, ease: CURVA_SUAVE }}
+              >
+                <p className="funciones-meta">
+                  <span>{String(indiceActual + 1).padStart(2, '0')} / {String(PESTANAS.length).padStart(2, '0')}</span>
+                  <span>{actual.momento}</span>
+                </p>
+                <h3>{actual.titulo}</h3>
+                <p className="funciones-parrafo">{actual.texto}</p>
+                <p className="funciones-relato">{actual.relato}</p>
+              </motion.div>
+
+              <motion.div
+                key={`${actual.clave}-visual`}
+                className="funciones-visual"
+                initial={quieto ? false : { opacity: 0, y: 22, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.7, ease: CURVA_SUAVE, delay: quieto ? 0 : 0.05 }}
+              >
+                <Mockup />
+              </motion.div>
+            </div>
+          </div>
+        </Reveal>
+      </div>
     </section>
   );
 };

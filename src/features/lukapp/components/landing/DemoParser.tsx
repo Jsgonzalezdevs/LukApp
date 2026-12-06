@@ -1,17 +1,11 @@
 import { useMovimientoReducido } from '../../lib/useMovimientoReducido';
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  ArrowRight,
-  Calendar,
-  Check,
-  CreditCard,
-  MessageCircle,
-  User
-} from 'lucide-react';
+import { ArrowDown, Calendar, Check, CreditCard, Sparkles, User } from 'lucide-react';
 import { parseTransaction } from '../../lib/parseTransaction';
 import { CATALOGO_BASE, sugerirEmojiCategoria } from '../../categorias';
 import { formatCop } from '../../lib/formatCop';
+import { CURVA_SUAVE } from './curva';
 import { Reveal } from './primitivas';
 
 const EJEMPLOS = [
@@ -88,31 +82,31 @@ export const DemoParser: React.FC = () => {
     }
   ].filter(Boolean) as { clave: string; Icono: typeof Calendar; texto: string }[];
 
+  const porcentaje = Math.round(leido.confidence * 100);
+
   return (
-    <section className="demo-parser" id="demo">
-      <Reveal as="header" className="seccion-cabecera">
-        <span className="seccion-etiqueta">Pruébalo aquí mismo</span>
-        <h2>
-          Dilo a tu manera.
-          <span className="demo-titulo-acento"> LukApp lo deja claro.</span>
-        </h2>
-        <p className="seccion-sub">
-          Prueba una frase o escribe la tuya. No está pregrabado: es el mismo
-          motor que organiza tus movimientos dentro de la app.
-        </p>
-      </Reveal>
+    <section className="demo seccion seccion-gris" id="demo">
+      <div className="lp-contenedor">
+        <Reveal as="header" className="seccion-cabecera">
+          <span className="seccion-etiqueta">Pruébalo aquí mismo</span>
+          <h2 className="seccion-titulo">
+            Escribe como hablas. <span className="tono-suave">LukApp hace el resto.</span>
+          </h2>
+          <p className="seccion-sub">
+            Prueba una frase o escribe la tuya. No está pregrabado: es el mismo motor que organiza
+            tus movimientos dentro de la app.
+          </p>
+        </Reveal>
 
-      <Reveal className="demo-caja" delay={0.1}>
-        <div className="demo-entrada">
-          <div className="demo-panel-cabecera">
-            <span className="demo-paso"><b>01</b> Tú lo cuentas</span>
-            <span className="demo-motor"><i aria-hidden /> Motor real</span>
-          </div>
-
+        <Reveal className="demo-panel" delay={0.08}>
+          {/* El campo es el protagonista, como la barra de búsqueda del
+              sistema: grande, redondo y con un halo que se enciende al
+              escribir. El halo es lo que dice «esto está escuchando» sin
+              poner un texto que lo explique. */}
           <label className="demo-campo">
-            <span className="demo-campo-etiqueta">Escribe como hablas</span>
-            <span className="demo-campo-linea">
-              <MessageCircle size={19} strokeWidth={1.75} aria-hidden />
+            <span className="demo-campo-halo" aria-hidden />
+            <span className="demo-campo-cuerpo">
+              <Sparkles className="demo-campo-icono" size={20} strokeWidth={1.9} aria-hidden />
               <input
                 type="text"
                 value={texto}
@@ -120,56 +114,49 @@ export const DemoParser: React.FC = () => {
                 placeholder="gasté 30 mil en almuerzo"
                 aria-label="Escribe un gasto en lenguaje natural"
                 spellCheck={false}
+                autoComplete="off"
+                enterKeyHint="done"
               />
+              <span className="demo-motor">
+                <i aria-hidden /> Motor real
+              </span>
             </span>
           </label>
 
-          <div className="demo-ejemplos">
-            <span className="demo-ejemplos-titulo">O prueba otra forma de decirlo</span>
-            <div className="demo-ejemplos-lista">
-              {EJEMPLOS.map((frase) => (
-                <button
-                  key={frase}
-                  type="button"
-                  className={`demo-chip ${frase === texto ? 'activo' : ''}`}
-                  onClick={() => setTexto(frase)}
-                  aria-pressed={frase === texto}
-                >
-                  {frase}
-                </button>
-              ))}
-            </div>
+          <div className="demo-ejemplos" role="group" aria-label="Frases de ejemplo">
+            {EJEMPLOS.map((frase) => (
+              <button
+                key={frase}
+                type="button"
+                className={`demo-chip ${frase === texto ? 'activo' : ''}`}
+                onClick={() => setTexto(frase)}
+                aria-pressed={frase === texto}
+              >
+                {frase}
+              </button>
+            ))}
           </div>
-        </div>
 
-        <div className="demo-puente" aria-hidden>
-          <span className="demo-puente-linea" />
-          <span className="demo-puente-icono">
-            <ArrowRight size={20} strokeWidth={1.8} />
-          </span>
-          <span className="demo-puente-texto">entiende</span>
-        </div>
-
-        <div className="demo-salida">
-          <div className="demo-panel-cabecera">
-            <span className="demo-paso"><b>02</b> LukApp lo ordena</span>
-            {leido.amount !== null && (
-              <span className="demo-confianza-texto">
-                {Math.round(leido.confidence * 100)}% claro
-              </span>
-            )}
+          <div className="demo-flujo" aria-hidden>
+            <span />
+            <ArrowDown size={15} strokeWidth={2} />
+            <span />
           </div>
 
           <div className="demo-resultado" aria-live="polite">
+            <div className="demo-resultado-cabecera">
+              <span>LukApp lo ordena</span>
+              {leido.amount !== null && <span className="demo-claridad">{porcentaje}% claro</span>}
+            </div>
+
             {leido.amount === null ? (
               <p className="demo-vacio">
-                Escribe un monto como «30 mil», «45k» o «50 lucas» y LukApp
-                arma el movimiento aquí.
+                Escribe un monto como «30 mil», «45k» o «50 lucas» y LukApp arma el movimiento aquí.
               </p>
             ) : (
               <>
                 <div className="demo-fila">
-                  <span className="demo-icono demo-emoji" aria-hidden="true">
+                  <span className="demo-emoji" aria-hidden="true">
                     {emojiCategoria}
                   </span>
 
@@ -178,12 +165,12 @@ export const DemoParser: React.FC = () => {
                       mientras el nuevo entra, y durante ese rato la tarjeta
                       enseña el monto de la frase anterior junto a la categoría de
                       la nueva — se lee como un error de cálculo. */}
-                  <div className="demo-texto">
-                    <span className="demo-categoria">{nombreCategoriaDinamico}</span>
+                  <div className="demo-textos">
                     <span className="demo-desc">{leido.description || 'Movimiento'}</span>
+                    <span className="demo-categoria">{nombreCategoriaDinamico}</span>
                   </div>
 
-                  <span className={`demo-monto ${leido.kind}`}>
+                  <span className={`demo-monto ${leido.kind === 'ingreso' ? 'monto-entrada' : 'monto-salida'}`}>
                     {leido.kind === 'ingreso' ? '+' : '−'}
                     {formatCop(leido.amount)}
                   </span>
@@ -209,24 +196,24 @@ export const DemoParser: React.FC = () => {
                   </div>
                 )}
 
-                <div className="demo-confianza">
+                <div className="demo-pie">
                   <div className="demo-barra" aria-hidden="true">
                     <motion.span
                       className="demo-barra-lleno"
-                      animate={{ width: `${Math.round(leido.confidence * 100)}%` }}
-                      transition={{ duration: quieto ? 0 : 0.4, ease: 'easeOut' }}
+                      animate={{ width: `${porcentaje}%` }}
+                      transition={{ duration: quieto ? 0 : 0.5, ease: CURVA_SUAVE }}
                     />
                   </div>
                   <span className="demo-listo">
-                    <Check size={14} strokeWidth={2.2} aria-hidden />
+                    <Check size={14} strokeWidth={2.4} aria-hidden />
                     Listo para confirmar
                   </span>
                 </div>
               </>
             )}
           </div>
-        </div>
-      </Reveal>
+        </Reveal>
+      </div>
     </section>
   );
 };

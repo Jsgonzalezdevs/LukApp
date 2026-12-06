@@ -1,10 +1,16 @@
 import { useMovimientoReducido } from '../../lib/useMovimientoReducido';
 import React, { useEffect, useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
+import { CURVA_SUAVE } from './curva';
 
 /**
  * Reveal on scroll. Todo el movimiento de la landing pasa por aquí, así que
  * `useMovimientoReducido` se respeta en un solo sitio en vez de en cada sección.
+ *
+ * Entra con un desenfoque que se aclara mientras sube. Con 0,2 s y solo
+ * opacidad el bloque «aparecía»; con casi un segundo y el foco ajustándose se
+ * lee como algo que llega a su sitio, que es la diferencia que se nota en las
+ * páginas de producto bien hechas.
  */
 export const Reveal: React.FC<{
   children: React.ReactNode;
@@ -18,10 +24,13 @@ export const Reveal: React.FC<{
   return (
     <Etiqueta
       className={className}
-      initial={quieto ? false : { opacity: 0, y: 24 }}
-      whileInView={quieto ? undefined : { opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
-      transition={{ duration: 0.2, delay, ease: 'easeOut' }}
+      initial={quieto ? false : { opacity: 0, y: 28, filter: 'blur(6px)' }}
+      /* Al terminar, el filtro se quita del todo: un `blur(0px)` que se queda
+         puesto convierte al bloque en raíz del fondo, y el vidrio de adentro
+         dejaría de desenfocar lo que tiene detrás. */
+      whileInView={quieto ? undefined : { opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.9, delay, ease: CURVA_SUAVE }}
     >
       {children}
     </Etiqueta>

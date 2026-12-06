@@ -1,97 +1,109 @@
 import { useMovimientoReducido } from '../../lib/useMovimientoReducido';
-import React from 'react';
-import { motion } from 'framer-motion';
-import {
-  ArrowRight,
-  Bus,
-  Film,
-  Home,
-  ShoppingCart,
-  Utensils,
-  type LucideIcon
-} from 'lucide-react';
+import React, { useRef } from 'react';
+import { motion, useScroll, useTransform } from 'framer-motion';
+import { ChevronRight, Target } from 'lucide-react';
 import { MockupTelefono } from './MockupTelefono';
-import { Parallax } from './adornos';
 
 interface HeroProps {
   onGetStarted?: () => void;
 }
 
-/* Las burbujas que flotan detrás del teléfono. Llevan los mismos colores de
-   categoría de la app, así que el fondo dice "esto clasifica tus gastos" sin
-   una sola palabra. Cada una tiene su propia duración para que no laten a
-   la vez, que es lo que delata una animación hecha a máquina. */
-const BURBUJAS: { Icono: LucideIcon; color: string; x: string; y: string; dur: number }[] = [
-  { Icono: Utensils, color: '#f59e0b', x: '4%', y: '12%', dur: 7 },
-  { Icono: Bus, color: '#3b82f6', x: '86%', y: '22%', dur: 9 },
-  { Icono: ShoppingCart, color: '#10b981', x: '0%', y: '62%', dur: 8 },
-  { Icono: Film, color: '#8b5cf6', x: '88%', y: '72%', dur: 10 },
-  { Icono: Home, color: '#ef4444', x: '10%', y: '88%', dur: 11 }
-];
-
+/**
+ * La primera vista, al estilo de una página de producto: el titular arriba,
+ * centrado y enorme, y el producto debajo asomándose. El teléfono no cabe
+ * entero a propósito en un portátil: lo que se corta por abajo es lo que invita
+ * a bajar, y al bajar el teléfono sube a encontrarse con el visitante.
+ *
+ * El h1 conserva la frase que busca la gente —«app de finanzas para controlar
+ * tus gastos»— como antetítulo, y deja el titular corto para el ojo. Así el
+ * buscador lee lo mismo de siempre y la persona lee una promesa de tres
+ * palabras.
+ */
 export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
   const quieto = useMovimientoReducido();
+  const escenaRef = useRef<HTMLDivElement>(null);
+
+  /* Todo el movimiento del hero cuelga de un solo progreso de scroll. Con un
+     listener por pieza, cada una leería el scroll en su propio fotograma y el
+     teléfono y sus tarjetas se despegarían entre sí. */
+  const { scrollYProgress } = useScroll({ target: escenaRef, offset: ['start end', 'end start'] });
+  const escalaTelefono = useTransform(scrollYProgress, [0, 0.42], [0.9, 1]);
+  const subidaTelefono = useTransform(scrollYProgress, [0, 1], [60, -40]);
+  const brilloAura = useTransform(scrollYProgress, [0.05, 0.45], [0.35, 1]);
+  /* Las tarjetas viajan a velocidades distintas del teléfono: esa diferencia
+     es lo único que crea profundidad, sin sombras exageradas ni 3D. */
+  const subidaIzquierda = useTransform(scrollYProgress, [0, 1], [140, -160]);
+  const subidaDerecha = useTransform(scrollYProgress, [0, 1], [220, -60]);
 
   return (
     <section className="hero" aria-labelledby="titulo-lukapp">
-      <div className="hero-text">
-        <h1 id="titulo-lukapp">
-          <span>App de finanzas para controlar tus gastos</span>{' '}
-          <span>
-            sin <em>perder tiempo</em>.
+      <div className="hero-texto">
+        <h1 id="titulo-lukapp" className="hero-titulo">
+          <span className="hero-antetitulo">App de finanzas para controlar tus gastos</span>
+          <span className="hero-frase">
+            Habla. <span className="hero-frase-acento">Queda anotado.</span>
           </span>
         </h1>
 
         <p className="hero-sub">
-          Registra movimientos hablando e importa extractos PDF de bancos colombianos. La IA
-          identifica cada movimiento, comercio, categoría y detalle; LukApp no se conecta directamente a tu banco.
+          Cuenta tus gastos en voz alta o sube el extracto PDF de tu banco. La IA identifica el
+          monto, el comercio y la categoría de cada movimiento, sin conectarse a tu banco.
         </p>
 
         <div className="hero-ctas">
-          <button className="btn-primary" onClick={onGetStarted}>
-            Comenzar ahora
-            <ArrowRight size={17} strokeWidth={2} aria-hidden />
+          <button type="button" className="boton-pill grande" onClick={onGetStarted}>
+            Empieza gratis
           </button>
+          <a className="enlace-flecha" href="#demo">
+            Pruébalo aquí
+            <ChevronRight size={18} strokeWidth={2.2} aria-hidden />
+          </a>
         </div>
-
       </div>
 
-      <div className="hero-visual">
-        {!quieto && (
-          <div className="burbujas" aria-hidden>
-            {BURBUJAS.map(({ Icono, color, x, y, dur }, i) => (
-              <motion.span
-                key={x + y}
-                className="burbuja"
-                style={{
-                  left: x,
-                  top: y,
-                  background: `${color}e6`,
-                  color: '#fff',
-                  boxShadow: `0 6px 16px -4px ${color}80`,
-                }}
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: 1, scale: 1, y: [0, -14, 0] }}
-                transition={{
-                  opacity: { duration: 0.5, delay: 0.7 + i * 0.12 },
-                  scale: { duration: 0.5, delay: 0.7 + i * 0.12 },
-                  y: { duration: dur, repeat: Infinity, ease: 'easeInOut' }
-                }}
-              >
-                <Icono size={19} strokeWidth={2} />
-              </motion.span>
-            ))}
-          </div>
-        )}
+      <div className="hero-escena" ref={escenaRef}>
+        <motion.div className="hero-aura" style={quieto ? undefined : { opacity: brilloAura }} aria-hidden />
 
-        <Parallax distancia={-48}>
-          <motion.div
-            initial={false}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            <MockupTelefono />
-          </motion.div>
-        </Parallax>
+        <motion.div
+          className="hero-telefono"
+          style={quieto ? undefined : { scale: escalaTelefono, y: subidaTelefono }}
+        >
+          <MockupTelefono />
+        </motion.div>
+
+        {/* Dos avisos de vidrio a los lados, solo en pantallas anchas. Son lo
+            que la app hace fuera de la pantalla principal —el registro por voz
+            y el presupuesto que avisa— contado en el lenguaje de una
+            notificación, que es como de verdad llega a la vida de alguien. */}
+        <motion.div
+          className="hero-aviso izquierda vidrio"
+          style={quieto ? undefined : { y: subidaIzquierda }}
+          aria-hidden
+        >
+          <span className="hero-aviso-icono" style={{ background: 'rgb(245 158 11 / 0.16)' }}>🍔</span>
+          <span className="hero-aviso-texto">
+            <strong>Almuerzo</strong>
+            <small>Comida · anotado por voz</small>
+          </span>
+          <span className="hero-aviso-monto monto-salida">−$45.000</span>
+        </motion.div>
+
+        <motion.div
+          className="hero-aviso derecha vidrio"
+          style={quieto ? undefined : { y: subidaDerecha }}
+          aria-hidden
+        >
+          <span className="hero-aviso-icono hero-aviso-icono-meta">
+            <Target size={18} strokeWidth={2} />
+          </span>
+          <span className="hero-aviso-texto">
+            <strong>Presupuesto de comida</strong>
+            <small>Te quedan $180.000 este mes</small>
+            <span className="hero-aviso-riel">
+              <span style={{ width: '78%' }} />
+            </span>
+          </span>
+        </motion.div>
       </div>
     </section>
   );

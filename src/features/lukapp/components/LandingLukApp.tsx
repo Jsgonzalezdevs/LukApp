@@ -1,23 +1,23 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Menu, X } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { BrandWordmark } from './BrandWordmark';
 import { Hero } from './landing/Hero';
 import { MascotaLuki } from './landing/MascotaLuki';
-import { BarraProgreso, Ticker } from './landing/adornos';
+import { Navegacion } from './landing/Navegacion';
 import { Reveal } from './landing/primitivas';
 import '../styles/LandingLukApp.css';
 import { guardarConsentimientoAnalitica, pideConsentimientoAnalitica, registrarVisita } from '../../../lib/visita';
+import { UVT_POR_DEFECTO } from '../lib/gmf';
 
 /* El hero y la navegación forman el primer viewport y llegan con el paquete
    inicial. Estas secciones viven por debajo: separarlas reduce el JS crítico
    sin volver a mostrar un fallback distinto antes de la portada. */
+const Manifiesto = lazy(() => import('./landing/Manifiesto').then(({ Manifiesto }) => ({ default: Manifiesto })));
 const DemoParser = lazy(() => import('./landing/DemoParser').then(({ DemoParser }) => ({ default: DemoParser })));
+const Destacados = lazy(() => import('./landing/Destacados').then(({ Destacados }) => ({ default: Destacados })));
 const Funciones = lazy(() => import('./landing/Funciones').then(({ Funciones }) => ({ default: Funciones })));
-const Cupo4x1000 = lazy(() => import('./landing/Cupo4x1000').then(({ Cupo4x1000 }) => ({ default: Cupo4x1000 })));
-const FormasDeRegistrar = lazy(() => import('./landing/FormasDeRegistrar').then(({ FormasDeRegistrar }) => ({ default: FormasDeRegistrar })));
-const BandaCifras = lazy(() => import('./landing/BandaCifras').then(({ BandaCifras }) => ({ default: BandaCifras })));
-const SecuenciaAnimada = lazy(() => import('./landing/SecuenciaAnimada').then(({ SecuenciaAnimada }) => ({ default: SecuenciaAnimada })));
 const SeccionApplePay = lazy(() => import('./landing/SeccionApplePay').then(({ SeccionApplePay }) => ({ default: SeccionApplePay })));
+const Cupo4x1000 = lazy(() => import('./landing/Cupo4x1000').then(({ Cupo4x1000 }) => ({ default: Cupo4x1000 })));
 
 /** Descarga cada sección cuando está cerca de ser visible, no al montar la
  * portada. Así el primer viewport no compite con el resto de la landing por
@@ -50,51 +50,36 @@ const SeccionDiferida: React.FC<{ children: React.ReactNode; altura?: string }> 
   return <div ref={ref} style={!activa ? { minHeight: altura } : undefined}>{activa && <Suspense fallback={null}>{children}</Suspense>}</div>;
 };
 
-/* La cinta que corre bajo el hero. Son frases que la app de verdad entiende
-   —las mismas que el visitante puede pegar en el demo de abajo— así que además
-   de mover la página está enseñando el producto. */
-const FRASES_TICKER = [
-  'gasté 45k en pizza',
-  'uber a casa 12k',
-  'mercado en el éxito 180 mil',
-  'me pagaron 2 millones',
-  'netflix 38900',
-  'le presté 50 lucas a Andrés',
-  'almuerzo 15 mil con la tarjeta',
-  'tanqueé 120 mil ayer',
-  'arriendo 1.800.000',
-  'cine con Sara 42k'
-];
+/* La barra del navegador del celular se tiñe con `theme-color`. El del HTML es
+   el de la app —crema y morado— porque el mismo index sirve a las dos, y sobre
+   el blanco y el negro de la portada se veía como una franja ajena. */
+const COLOR_BARRA_NAVEGADOR = { claro: '#ffffff', oscuro: '#000000' } as const;
+
+const useColorBarraNavegador = () => {
+  useEffect(() => {
+    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+    const originales = metas.map((meta) => meta.content);
+    metas.forEach((meta) => {
+      meta.content = meta.media.includes('dark') ? COLOR_BARRA_NAVEGADOR.oscuro : COLOR_BARRA_NAVEGADOR.claro;
+    });
+    // Al salir de la portada hacia la app, la app recupera su color.
+    return () => metas.forEach((meta, i) => {
+      meta.content = originales[i];
+    });
+  }, []);
+};
 
 interface LandingProps {
   onGetStarted?: () => void;
   onLogin?: () => void;
 }
 
-const ENLACES = [
-  { href: '#finanzas-personales', texto: 'Aprende', titulo: 'Aprender sobre finanzas personales' },
-  { href: '#demo', texto: 'Pruébalo', titulo: 'Probar la app de finanzas' },
-  { href: '#apple-pay', texto: 'Apple Pay', titulo: 'Configurar Apple Pay con LukApp' },
-  { href: '#funciones', texto: 'Funciones', titulo: 'Conocer las funciones de LukApp' },
-  { href: '#cuatro-por-mil', texto: '4×1000', titulo: 'Calcular el 4x1000' },
-  { href: '/registro', texto: 'Crear cuenta', titulo: 'Crear una cuenta en LukApp' }
-];
-
 export const LandingLukApp: React.FC<LandingProps> = ({
   onGetStarted,
   onLogin
 }) => {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [compacta, setCompacta] = useState(false);
   const [mostrarConsentimientoAnalitica, setMostrarConsentimientoAnalitica] = useState(pideConsentimientoAnalitica);
-  /* La barra se encoge al bajar. `passive` porque el handler no llama a
-     preventDefault y sin eso Chrome bloquea el hilo de scroll en móvil. */
-  useEffect(() => {
-    const alScroll = () => setCompacta(window.scrollY > 24);
-    alScroll();
-    window.addEventListener('scroll', alScroll, { passive: true });
-    return () => window.removeEventListener('scroll', alScroll);
-  }, []);
+  useColorBarraNavegador();
 
   const handleGetStarted = () => {
     onGetStarted?.();
@@ -103,112 +88,135 @@ export const LandingLukApp: React.FC<LandingProps> = ({
   return (
     <div className="landing-finanzas">
       {mostrarConsentimientoAnalitica && (
-        <aside className="fixed inset-x-4 bottom-4 z-[100] mx-auto max-w-xl rounded-2xl border-2 border-[var(--lp-line)] bg-[var(--lp-surface)] p-5 shadow-[0_20px_50px_rgb(0_0_0_/_0.35)]" aria-label="Preferencia de analítica">
-          <p className="text-sm font-bold text-[var(--lp-ink)]">Términos y privacidad</p>
-          <p className="mt-1.5 text-xs leading-relaxed text-[var(--lp-ink-soft)]">Al aceptar, confirmas que conoces nuestros <a className="font-semibold text-[var(--lp-accent)] underline decoration-2 underline-offset-2" href="/legal#terminos">Términos y condiciones</a> y nuestra <a className="font-semibold text-[var(--lp-accent)] underline decoration-2 underline-offset-2" href="/legal#privacidad">Política de privacidad</a>, incluida la analítica opcional descrita allí.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="rounded-xl bg-[var(--lp-accent)] px-4 py-2.5 text-xs font-bold text-[var(--lp-on-accent)] shadow-sm" onClick={() => { guardarConsentimientoAnalitica(true); setMostrarConsentimientoAnalitica(false); registrarVisita(); }}>Aceptar</button>
-            <button type="button" className="rounded-xl bg-[var(--lp-surface-hover)] px-4 py-2.5 text-xs font-bold text-[var(--lp-ink)]" onClick={() => { guardarConsentimientoAnalitica(false); setMostrarConsentimientoAnalitica(false); }}>Declinar</button>
+        <aside className="consentimiento vidrio" aria-label="Preferencia de analítica">
+          <p className="consentimiento-titulo">Términos y privacidad</p>
+          <p className="consentimiento-texto">
+            Al aceptar, confirmas que conoces nuestros <a href="/legal#terminos">Términos y condiciones</a> y nuestra{' '}
+            <a href="/legal#privacidad">Política de privacidad</a>, incluida la analítica opcional descrita allí.
+          </p>
+          <div className="consentimiento-acciones">
+            <button
+              type="button"
+              className="boton-pill pequeno"
+              onClick={() => {
+                guardarConsentimientoAnalitica(true);
+                setMostrarConsentimientoAnalitica(false);
+                registrarVisita();
+              }}
+            >
+              Aceptar
+            </button>
+            <button
+              type="button"
+              className="boton-secundario pequeno"
+              onClick={() => {
+                guardarConsentimientoAnalitica(false);
+                setMostrarConsentimientoAnalitica(false);
+              }}
+            >
+              Declinar
+            </button>
           </div>
         </aside>
       )}
       <a className="saltar-contenido" href="#contenido-principal">
         Saltar al contenido principal
       </a>
-      <header>
-        <nav className={`nav-bar ${compacta ? 'compacta' : ''}`} aria-label="Navegación principal">
-          <BarraProgreso />
-          <div className="nav-content">
-            <a className="logo-enlace" href="/" aria-label="Inicio de LukApp">
-              <BrandWordmark className="logo" />
-            </a>
 
-            <div className={`nav-links ${menuOpen ? 'open' : ''}`}>
-              {ENLACES.map(({ href, texto, titulo }) => (
-                <a href={href} key={href} title={titulo} onClick={() => setMenuOpen(false)}>
-                  {texto}
-                </a>
-              ))}
-              <button
-                className="link-btn"
-                onClick={() => {
-                  onLogin?.();
-                  setMenuOpen(false);
-                }}
-              >
-                Acceder
-              </button>
-            </div>
-            <button
-              className="menu-btn"
-              onClick={() => setMenuOpen(!menuOpen)}
-              aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
-              aria-expanded={menuOpen}
-            >
-              {menuOpen ? <X size={22} strokeWidth={1.75} /> : <Menu size={22} strokeWidth={1.75} />}
-            </button>
-          </div>
-        </nav>
-      </header>
+      <Navegacion onLogin={onLogin} />
 
       <main id="contenido-principal">
         <Hero onGetStarted={handleGetStarted} />
-        <Ticker frases={FRASES_TICKER} />
-        <SeccionDiferida>
-          <SecuenciaAnimada />
+        <SeccionDiferida altura="60vh">
+          <Manifiesto />
         </SeccionDiferida>
         <SeccionDiferida>
           <DemoParser />
         </SeccionDiferida>
         <SeccionDiferida>
-          <SeccionApplePay />
-        </SeccionDiferida>
-        <SeccionDiferida altura="220px">
-          <BandaCifras />
+          <Destacados />
         </SeccionDiferida>
         <SeccionDiferida>
           <Funciones />
         </SeccionDiferida>
         <SeccionDiferida>
-          <Cupo4x1000 />
+          <SeccionApplePay />
         </SeccionDiferida>
         <SeccionDiferida>
-          <FormasDeRegistrar />
-          <section className="final-cta">
-            <Reveal>
-              <MascotaLuki />
-              <h2>¿Listo?</h2>
-              <p>Toma el control de tu dinero desde hoy.</p>
-              <button className="btn-primary-lg" onClick={handleGetStarted}>
-                Comenzar ahora
-                <ArrowRight size={18} strokeWidth={2} aria-hidden />
-              </button>
-            </Reveal>
-          </section>
+          <Cupo4x1000 />
         </SeccionDiferida>
+
+        {/* El cierre no se difiere: es una imagen y dos botones, y diferirlo
+            dejaba un hueco en blanco justo donde el visitante decide. */}
+        <section className="cierre seccion seccion-gris" aria-labelledby="titulo-cierre">
+          <Reveal className="lp-contenedor cierre-contenido">
+            <MascotaLuki className="cierre-luki" />
+            <h2 id="titulo-cierre" className="seccion-titulo">
+              Tu plata, bajo control. <span className="tono-suave">Desde hoy.</span>
+            </h2>
+            <p className="seccion-sub">Crea tu cuenta gratis y anota tu primer gasto en segundos.</p>
+            <div className="cierre-acciones">
+              <button type="button" className="boton-pill grande" onClick={handleGetStarted}>
+                Empieza gratis
+              </button>
+              <button type="button" className="enlace-flecha" onClick={() => onLogin?.()}>
+                Ya tengo cuenta
+                <ChevronRight size={18} strokeWidth={2.2} aria-hidden />
+              </button>
+            </div>
+          </Reveal>
+        </section>
       </main>
 
-      <footer className="footer">
-        <div className="footer-contenido">
-          <div className="footer-marca">
-            <BrandWordmark className="footer-logo" />
-            <p>Tu dinero, bajo control.</p>
+      <footer className="pie">
+        <div className="lp-contenedor">
+          {/* Las notas al pie, como en las páginas de producto: lo que una
+              promesa de arriba necesita para ser exacta va aquí, completo, en
+              vez de llenar de asteriscos los titulares. */}
+          <div className="pie-notas">
+            <p>
+              LukApp no se conecta directamente a tu banco. Tú decides qué movimientos registrar y qué extracto
+              PDF importar; los extractos se leen con ayuda de IA y siempre los revisas antes de guardarlos.
+            </p>
+            <p>
+              Los cálculos del 4×1000 usan la UVT de {UVT_POR_DEFECTO.anio} ({UVT_POR_DEFECTO.fuente}). El registro
+              automático con Apple Pay requiere un iPhone compatible y la app Atajos de Apple.
+            </p>
           </div>
-          <div className="footer-columna">
-            <h2>Legal</h2>
-            <a href="/legal#privacidad">Política de privacidad</a>
-            <a href="/legal#terminos">Términos y condiciones</a>
-            <a href="/legal#almacenamiento">Almacenamiento y analítica</a>
-            <a href="/legal#datos">Tus derechos sobre los datos</a>
-            <a href="/eliminar-datos">Solicitar eliminación de datos</a>
+
+          <div className="pie-columnas">
+            <div className="pie-marca">
+              <BrandWordmark className="pie-logo" />
+              <p>Tu dinero, bajo control.</p>
+            </div>
+            <div className="pie-columna">
+              <h2>Explora</h2>
+              <a href="#demo">Pruébalo</a>
+              <a href="#funciones">Funciones</a>
+              <a href="#apple-pay">Apple Pay</a>
+              <a href="#cuatro-por-mil">4×1000</a>
+              <a href="/blog">Blog</a>
+            </div>
+            <div className="pie-columna">
+              <h2>Legal</h2>
+              <a href="/legal#privacidad">Política de privacidad</a>
+              <a href="/legal#terminos">Términos y condiciones</a>
+              <a href="/legal#almacenamiento">Almacenamiento y analítica</a>
+              <a href="/legal#datos">Tus derechos sobre los datos</a>
+              <a href="/eliminar-datos">Solicitar eliminación de datos</a>
+            </div>
+            <div className="pie-columna">
+              <h2>Contacto</h2>
+              <a href="mailto:jsgonzalezdevs@gmail.com">jsgonzalezdevs@gmail.com</a>
+              <a href="https://www.instagram.com/lukapp.app/" target="_blank" rel="noopener noreferrer">Instagram</a>
+            </div>
           </div>
-          <div className="footer-columna">
-            <h2>Contacto</h2>
-            <a href="mailto:jsgonzalezdevs@gmail.com">jsgonzalezdevs@gmail.com</a>
-            <a href="https://www.instagram.com/lukapp.app/" target="_blank" rel="noopener noreferrer">Instagram</a>
+
+          <div className="pie-base">
+            <p>© 2026 LukApp. Todos los derechos reservados.</p>
+            <p>Hecha para Colombia.</p>
           </div>
         </div>
-        <p className="footer-copyright">© 2026 LukApp. Todos los derechos reservados.</p>
       </footer>
     </div>
   );

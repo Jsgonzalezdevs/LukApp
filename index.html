@@ -13,72 +13,159 @@
          canonical se crea por ruta al renderizar para no declarar / como
          canonical de todos los artículos del blog. -->
     <style>
-      /* Primer fotograma de la portada. Replica el espacio, color y contenido
-         del hero interactivo para que cargar React no parezca cambiar de web. */
+      /* Primer fotograma de la portada. Usa las mismas clases que el hero de
+         React y copia sus medidas. En producción la hoja de la portada llega en
+         este mismo <head> después de este bloque y gana por orden; en
+         desarrollo esa hoja la inyecta el JS, y hasta entonces estas reglas
+         sostienen el pintado para que cargar React no parezca cambiar de web.
+         Por eso aquí solo se declara lo que la hoja real también declara, con
+         los mismos valores: lo que sobrara se colaría en producción. */
       .seo-shell {
-        --seo-bg: #fff;
-        --seo-surface: #fbf9f6;
-        --seo-line: #ede9e3;
-        --seo-ink: #1c1917;
-        --seo-soft: #6b6560;
-        --seo-accent: #772aea;
-        --seo-in: #15803d;
+        --s-bg: #fff;
+        --s-linea: #e3e3e8;
+        --s-ink: #1d1d1f;
+        --s-suave: #6e6e73;
+        --s-acento: #772aea;
+        --s-boton: #772aea;
+        --s-degradado: linear-gradient(96deg, #772aea 0%, #a66cff 52%, #6a5cff 100%);
+        --s-aura:
+          radial-gradient(closest-side at 50% 45%, rgb(139 61 255 / .26), transparent 72%),
+          radial-gradient(closest-side at 28% 60%, rgb(90 120 255 / .16), transparent 70%),
+          radial-gradient(closest-side at 74% 58%, rgb(214 120 255 / .18), transparent 70%);
+        --s-sombra-tel: 0 60px 100px -40px rgb(0 0 0 / .38);
+        --s-marco: linear-gradient(160deg, #e3e1df 0%, #a19d99 22%, #77736f 50%, #a19d99 78%, #dcd9d5 100%);
+        --s-boton-tel: linear-gradient(90deg, #7d7975, #b5b1ad);
+        --s-tel-bg: #fff;
+        --s-tel-card: #fbf9f6;
+        --s-tel-line: #ede9e3;
+        --s-tel-ink: #1c1917;
+        --s-tel-faint: #79736d;
+        --s-entra: #15803d;
+        --s-sale: #d4025a;
+        --s-margen: clamp(20px, 5vw, 44px);
         box-sizing: border-box;
-        min-height: 100vh;
         width: 100%;
-        overflow: hidden;
-        background: var(--seo-bg);
-        color: var(--seo-ink);
-        font: 400 1rem/1.6 Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        min-height: 100vh;
+        overflow-x: clip;
+        background: var(--s-bg);
+        color: var(--s-ink);
+        font: 400 17px/1.47 -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Inter, "Segoe UI", Roboto, system-ui, sans-serif;
+        letter-spacing: -.012em;
+        -webkit-font-smoothing: antialiased;
       }
-      .seo-shell *, .seo-shell *::before, .seo-shell *::after { box-sizing: border-box; }
-      .seo-shell .saltar-contenido { position: fixed; transform: translateY(-180%); }
-      .seo-shell .nav-bar { border-bottom: 1px solid var(--seo-line); background: color-mix(in srgb, var(--seo-bg) 85%, transparent); }
-      .seo-shell .nav-content { display: flex; max-width: 1140px; margin: 0 auto; padding: 1.1rem 1.5rem; align-items: center; justify-content: space-between; }
-      .seo-shell .logo { display: block; width: auto; height: 1.6rem; object-fit: contain; }
-      .seo-shell .nav-links { display: flex; gap: 2rem; align-items: center; }
-      .seo-shell .nav-links a { color: var(--seo-soft); font-size: .9rem; text-decoration: none; }
-      .seo-shell .nav-links .link-btn { border-radius: 999px; padding: .6rem 1.1rem; background: var(--seo-accent); color: #fff; font-weight: 600; }
-      .seo-shell .seo-menu { display: none; width: 1.4rem; color: var(--seo-ink); }
-      .seo-shell .seo-menu span { display: block; height: 2px; margin: 4px 0; border-radius: 2px; background: currentColor; }
-      .seo-shell .hero { display: grid; max-width: 1140px; margin: 0 auto; padding: clamp(3.5rem, 9vw, 7rem) 1.5rem clamp(3rem, 7vw, 5.5rem); grid-template-columns: 1.05fr .95fr; gap: clamp(2rem, 5vw, 4.5rem); align-items: center; }
-      .seo-shell .hero-text h1 { margin: 0 0 1.5rem; color: var(--seo-ink); font-size: clamp(2.4rem, 6.2vw, 4.4rem); font-weight: 700; line-height: 1.05; letter-spacing: -.035em; text-wrap: balance; }
-      .seo-shell .hero-text h1 span { display: block; }
-      .seo-shell .hero-text h1 em { color: var(--seo-in); font-style: normal; }
-      .seo-shell .hero-sub { max-width: 34ch; margin: 0 0 2.25rem; color: var(--seo-soft); font-size: clamp(1rem, 1.6vw, 1.15rem); line-height: 1.65; }
-      .seo-shell .hero-ctas { display: flex; margin-bottom: 1.25rem; }
-      .seo-shell .btn-primary { display: inline-flex; padding: .85rem 1.5rem; gap: .5rem; align-items: center; border-radius: 999px; background: var(--seo-accent); color: #fff; font-size: .95rem; font-weight: 600; text-decoration: none; }
-      .seo-shell .hero-visual { display: flex; align-items: center; justify-content: center; }
-      .seo-shell .seo-phone { width: min(393px, 78vw); aspect-ratio: 393 / 782; padding: 11px; border-radius: 60px; background: linear-gradient(160deg, #d9d5d0, #8a8480 22%, #5f5a56 50%, #8a8480 78%, #cfcac4); box-shadow: 0 40px 80px -32px rgba(28, 25, 23, .35); }
-      .seo-shell .seo-screen { position: relative; height: 100%; overflow: hidden; padding: 4.4rem 1rem 1rem; border-radius: 49px; background: var(--seo-bg); text-align: center; }
-      .seo-shell .seo-island { position: absolute; top: 11px; left: 50%; width: 30%; height: 34px; border-radius: 999px; background: #000; transform: translateX(-50%); }
-      .seo-shell .seo-month { display: inline-block; border-radius: 999px; padding: .5rem .9rem; background: var(--seo-surface); font-size: .9rem; font-weight: 600; }
-      .seo-shell .seo-balance-label { margin: 1.5rem 0 .25rem; color: var(--seo-soft); font-size: .8rem; }
-      .seo-shell .seo-balance { display: block; font-size: clamp(1.8rem, 4vw, 2.75rem); line-height: 1.1; }
-      .seo-shell .seo-totals { display: inline-flex; margin: 1.15rem 0 2rem; overflow: hidden; border-radius: 999px; background: var(--seo-surface); font-size: .9rem; font-weight: 600; }
-      .seo-shell .seo-totals span { padding: .65rem .8rem; }
-      .seo-shell .seo-totals span + span { border-left: 1px solid var(--seo-line); }
-      .seo-shell .seo-out { color: #d4025a; }
-      .seo-shell .seo-in { color: var(--seo-in); }
-      .seo-shell .seo-row { height: 4rem; margin: .65rem 0; border-radius: 1rem; background: var(--seo-surface); }
-      .seo-shell .seo-introduccion { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
-      .seo-shell .seo-introduccion h2 { margin: 2rem 0 .5rem; color: var(--seo-ink); font-size: 1.5rem; line-height: 1.2; }
-      .seo-shell .seo-introduccion p { margin: 0; color: var(--seo-soft); }
       @media (prefers-color-scheme: dark) {
-        .seo-shell { --seo-bg: #1a1817; --seo-surface: #221f1e; --seo-line: #35322f; --seo-ink: #f5f3f0; --seo-soft: #a8a29e; --seo-accent: #a855f7; --seo-in: #4ade80; }
-        .seo-shell .nav-links .link-btn, .seo-shell .btn-primary { color: #1a1817; }
+        .seo-shell {
+          --s-bg: #000;
+          --s-linea: #2c2c2e;
+          --s-ink: #f5f5f7;
+          --s-suave: #a1a1a6;
+          --s-acento: #c084fc;
+          --s-boton: #7c3aed;
+          --s-degradado: linear-gradient(96deg, #b57bff 0%, #e0b8ff 52%, #9d9bff 100%);
+          --s-aura:
+            radial-gradient(closest-side at 50% 45%, rgb(139 61 255 / .34), transparent 72%),
+            radial-gradient(closest-side at 28% 60%, rgb(70 100 255 / .2), transparent 70%),
+            radial-gradient(closest-side at 74% 58%, rgb(200 100 255 / .22), transparent 70%);
+          --s-sombra-tel: 0 60px 120px -40px rgb(124 58 237 / .35);
+          --s-marco: linear-gradient(160deg, #5a5856 0%, #2e2c2b 24%, #1c1b1a 50%, #2e2c2b 76%, #54524f 100%);
+          --s-boton-tel: linear-gradient(90deg, #2a2827, #4a4744);
+          --s-tel-bg: #1a1817;
+          --s-tel-card: #221f1e;
+          --s-tel-line: #35322f;
+          --s-tel-ink: #f5f3f0;
+          --s-tel-faint: #8a847f;
+          --s-entra: #4ade80;
+          --s-sale: #ff5c92;
+        }
       }
-      @media (max-width: 900px) {
-        .seo-shell .hero { grid-template-columns: minmax(0, 1fr); }
-        .seo-shell .hero-sub { max-width: none; }
+      /* Tailwind quita este margen en la hoja global, que en desarrollo llega
+         con el JS: sin esto el primer fotograma bajaba 8px y luego subía. */
+      body { margin: 0; }
+      .seo-shell *, .seo-shell *::before, .seo-shell *::after { box-sizing: border-box; }
+      .seo-shell .saltar-contenido { position: fixed; top: .75rem; left: .75rem; z-index: 200; transform: translateY(-180%); }
+
+      .seo-shell .nav { position: fixed; inset: 0 0 auto; z-index: 100; display: flex; justify-content: center; }
+      .seo-shell .nav-capsula { display: flex; align-items: center; gap: 1.5rem; width: min(100% - 2 * var(--s-margen), 1200px); height: 64px; }
+      .seo-shell .nav-logo { display: block; flex: none; line-height: 0; }
+      .seo-shell .logo { display: block; width: auto; height: 28px; }
+      .seo-shell .nav-enlaces { display: flex; align-items: center; gap: clamp(1rem, 2.2vw, 2rem); margin-inline: auto; }
+      .seo-shell .nav-enlaces a, .seo-shell .nav-entrar { color: var(--s-ink); font-size: .8125rem; letter-spacing: -.008em; text-decoration: none; opacity: .8; }
+      .seo-shell .nav-acciones { display: flex; align-items: center; gap: .35rem; flex: none; }
+      /* En React «Acceder» es un botón y centra solo su texto; aquí es un
+         enlace y necesita el flex para quedar a la misma altura. */
+      .seo-shell .nav-entrar { display: inline-flex; align-items: center; min-height: 32px; padding: 0 .7rem; }
+      .seo-shell .nav-hamburguesa { position: relative; display: none; flex: none; width: 44px; height: 44px; margin-left: auto; color: var(--s-ink); }
+      .seo-shell .nav-hamburguesa span { position: absolute; left: 13px; right: 13px; height: 1.5px; border-radius: 2px; background: currentColor; }
+      .seo-shell .nav-hamburguesa span:first-child { top: 18px; }
+      .seo-shell .nav-hamburguesa span:last-child { top: 25px; }
+
+      .seo-shell .boton-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.35rem; border-radius: 980px; background: var(--s-boton); color: #fff; font-size: 1.0625rem; font-weight: 500; letter-spacing: -.014em; line-height: 1; text-decoration: none; white-space: nowrap; }
+      .seo-shell .boton-pill.grande { min-height: 52px; padding: 0 1.8rem; }
+      .seo-shell .boton-pill.pequeno { min-height: 32px; padding: 0 .95rem; font-size: .8125rem; }
+      .seo-shell .enlace-flecha { display: inline-flex; align-items: center; gap: .05em; min-height: 44px; color: var(--s-acento); font-size: 1.0625rem; font-weight: 500; letter-spacing: -.014em; text-decoration: none; }
+
+      .seo-shell .hero { position: relative; padding-top: clamp(7.25rem, 5rem + 7vw, 10.5rem); text-align: center; }
+      .seo-shell .hero-texto { width: min(100% - 2 * var(--s-margen), 1040px); margin: 0 auto; }
+      .seo-shell .hero-titulo { margin: 0; font-weight: inherit; }
+      .seo-shell .hero-antetitulo { display: block; margin-bottom: 1rem; color: var(--s-acento); font-size: clamp(1.0625rem, .95rem + .5vw, 1.375rem); font-weight: 600; line-height: 1.25; letter-spacing: -.016em; text-wrap: balance; }
+      .seo-shell .hero-frase { display: block; color: var(--s-ink); font-size: clamp(3rem, 1.6rem + 6vw, 6.25rem); font-weight: 700; line-height: 1.02; letter-spacing: -.042em; text-wrap: balance; }
+      .seo-shell .hero-frase-acento { padding-bottom: .06em; background: var(--s-degradado); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .seo-shell .hero-sub { max-width: 640px; margin: 1.5rem auto 0; color: var(--s-suave); font-size: clamp(1.125rem, 1rem + .45vw, 1.3125rem); font-weight: 500; line-height: 1.42; letter-spacing: -.014em; text-wrap: pretty; }
+      .seo-shell .hero-ctas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1.75rem; margin-top: 2rem; }
+      .seo-shell .hero-escena { position: relative; display: flex; justify-content: center; margin-top: clamp(3rem, 2rem + 3.5vw, 5rem); padding-bottom: clamp(4.5rem, 3rem + 5vw, 8rem); }
+      .seo-shell .hero-aura { position: absolute; top: 2%; left: 50%; z-index: 0; width: min(1180px, 150vw); aspect-ratio: 1.45; transform: translateX(-50%); background: var(--s-aura); filter: blur(40px); opacity: .45; }
+      /* El brillo y la escala son los que el scroll del hero real calcula al
+         cargar arriba del todo; con otros, el teléfono saltaría al montar React. */
+      .seo-shell .hero-telefono { position: relative; z-index: 1; transform: translateY(48px) scale(.93); transform-origin: 50% 0%; }
+
+      .seo-shell .telefono-envoltura { --escala: .9; position: relative; display: inline-block; vertical-align: top; width: calc(393px * var(--escala)); height: calc(782px * var(--escala)); }
+      .seo-shell .telefono-marco { position: relative; width: 393px; padding: 11px; border-radius: 60px; background: var(--s-marco); box-shadow: var(--s-sombra-tel), inset 0 0 0 1px rgb(255 255 255 / .35); transform: scale(var(--escala)); transform-origin: top left; }
+      .seo-shell .telefono-pantalla { position: relative; height: 760px; overflow: hidden; border-radius: 49px; background: var(--s-tel-bg); color: var(--s-tel-ink); font-family: Poppins, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; letter-spacing: normal; line-height: 1.5; text-align: left; }
+      .seo-shell .isla-dinamica { position: absolute; top: 11px; left: 50%; z-index: 3; width: 118px; height: 34px; transform: translateX(-50%); border-radius: 999px; background: #000; }
+      .seo-shell .telefono-boton-accion, .seo-shell .telefono-boton-vol, .seo-shell .telefono-boton-lateral { position: absolute; width: 3px; border-radius: 2px; background: var(--s-boton-tel); }
+      .seo-shell .telefono-boton-accion { top: 112px; left: -3px; height: 32px; }
+      .seo-shell .telefono-boton-vol.arriba { top: 168px; left: -3px; height: 62px; }
+      .seo-shell .telefono-boton-vol.abajo { top: 244px; left: -3px; height: 62px; }
+      .seo-shell .telefono-boton-lateral { top: 196px; right: -3px; height: 96px; }
+      /* La pantalla de adentro es solo de este fotograma: React la cambia por
+         la app animada, así que la hoja real no la conoce. */
+      .seo-shell .seo-pantalla { height: 100%; padding: 68px 16px 0; text-align: center; }
+      .seo-shell .seo-cabecera { display: flex; align-items: center; justify-content: space-between; }
+      .seo-shell .seo-mes { border-radius: 999px; padding: 8px 14px; background: var(--s-tel-card); font-size: 15px; font-weight: 600; }
+      .seo-shell .seo-iconos { display: flex; gap: 8px; }
+      .seo-shell .seo-iconos i { width: 36px; height: 36px; border-radius: 999px; background: var(--s-tel-card); }
+      .seo-shell .seo-saldo-etiqueta { margin: 24px 0 0; color: var(--s-tel-faint); font-size: 13px; }
+      .seo-shell .seo-saldo { display: block; margin-top: 4px; font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+      .seo-shell .seo-totales { display: inline-flex; margin-top: 16px; overflow: hidden; border-radius: 999px; background: var(--s-tel-card); font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .seo-shell .seo-totales span { padding: 10px 16px; }
+      .seo-shell .seo-totales span + span { border-left: 1px solid var(--s-tel-line); }
+      .seo-shell .seo-sale { color: var(--s-sale); }
+      .seo-shell .seo-entra { color: var(--s-entra); }
+      .seo-shell .seo-filas { margin-top: 28px; }
+      .seo-shell .seo-fila { height: 64px; border-radius: 20px; background: var(--s-tel-card); }
+      .seo-shell .seo-fila + .seo-fila { margin-top: 12px; }
+
+      .seo-shell .seo-introduccion { max-width: 900px; margin: 0 auto; padding: 3rem var(--s-margen) 5rem; }
+      .seo-shell .seo-introduccion h2 { margin: 2rem 0 .5rem; color: var(--s-ink); font-size: 1.5rem; line-height: 1.2; letter-spacing: -.02em; }
+      .seo-shell .seo-introduccion p { margin: 0; color: var(--s-suave); }
+      .seo-shell .seo-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; max-width: 900px; margin: 0 auto; padding: 1.5rem var(--s-margen) 3rem; border-top: 1px solid var(--s-linea); color: var(--s-suave); font-size: .8125rem; }
+      .seo-shell .seo-footer p { margin: 0; }
+      .seo-shell .seo-footer a { color: inherit; }
+
+      @media (max-width: 860px) {
+        .seo-shell .nav-enlaces, .seo-shell .nav-acciones { display: none; }
+        .seo-shell .nav-hamburguesa { display: block; }
+        .seo-shell .nav-capsula { height: 56px; }
       }
-      @media (max-width: 768px) {
-        .seo-shell .nav-links { display: none; }
-        .seo-shell .seo-menu { display: block; }
+      @media (min-width: 1100px) and (min-height: 900px) {
+        .seo-shell .telefono-envoltura { --escala: 1; }
       }
-      @media (max-width: 480px) {
-        .seo-shell .hero-ctas, .seo-shell .btn-primary { width: 100%; }
-        .seo-shell .btn-primary { justify-content: center; }
+      @media (max-width: 470px) {
+        .seo-shell .telefono-envoltura { --escala: .8; }
+        .seo-shell .hero-telefono { transform: translateY(42px) scale(.945); }
+      }
+      @media (max-width: 360px) {
+        .seo-shell .telefono-envoltura { --escala: .7; }
       }
     </style>
 
@@ -190,61 +277,87 @@
     <meta name="twitter:image" content="https://lukapp.app/lukapp-og.png" />
   </head>
   <body class="fin-page">
-    <!-- El primer fotograma comparte el contenido y la geometría del hero real.
-         Sigue siendo útil sin JavaScript, pero ya no parece una página distinta
-         mientras React activa la experiencia completa. -->
+    <!-- El primer fotograma repite el marcado del hero real, con sus mismas
+         clases: así la hoja de la portada lo dibuja igual que a React y el
+         cambio no se nota. Sigue siendo útil sin JavaScript. -->
     <div id="root">
       <div class="landing-finanzas seo-shell">
         <a class="saltar-contenido" href="#contenido-principal">Saltar al contenido principal</a>
-        <header>
-          <nav class="nav-bar" aria-label="Navegación principal">
-            <div class="nav-content">
-              <a class="logo-enlace" href="/" aria-label="Inicio de LukApp">
-                <img class="logo" src="/brand/lukapp-wordmark-160.webp" alt="LukApp" width="160" height="76" />
-              </a>
-              <div class="nav-links">
-                <a href="#demo">Pruébalo</a>
-                <a href="#apple-pay">Apple Pay</a>
-                <a href="#funciones">Funciones</a>
-                <a href="#cuatro-por-mil">4×1000</a>
-                <a href="#privacidad">Privacidad</a>
-                <a href="#registro">Crear cuenta</a>
-                <a class="link-btn" href="https://mi.lukapp.app/entrar">Acceder</a>
-              </div>
-              <span class="seo-menu" aria-hidden="true"><span></span><span></span><span></span></span>
+        <header class="nav">
+          <nav class="nav-capsula" aria-label="Navegación principal">
+            <a class="nav-logo" href="/" aria-label="Inicio de LukApp">
+              <img class="logo" src="/brand/lukapp-wordmark-160.webp" alt="LukApp" width="160" height="76" />
+            </a>
+            <div class="nav-enlaces">
+              <a href="#demo">Pruébalo</a>
+              <a href="#funciones">Funciones</a>
+              <a href="#apple-pay">Apple Pay</a>
+              <a href="#cuatro-por-mil">4×1000</a>
+              <a href="/blog">Aprende</a>
             </div>
+            <div class="nav-acciones">
+              <a class="nav-entrar" href="https://mi.lukapp.app/entrar">Acceder</a>
+              <a class="boton-pill pequeno" href="/registro" title="Crear una cuenta en LukApp">Crear cuenta</a>
+            </div>
+            <span class="nav-hamburguesa" aria-hidden="true"><span></span><span></span></span>
           </nav>
         </header>
         <main id="contenido-principal">
           <section class="hero" aria-labelledby="titulo-lukapp">
-            <div class="hero-text">
-              <h1 id="titulo-lukapp">
-                <span>App de finanzas para controlar tus gastos</span>
-                <span>sin <em>perder tiempo</em>.</span>
+            <div class="hero-texto">
+              <h1 id="titulo-lukapp" class="hero-titulo">
+                <span class="hero-antetitulo">App de finanzas para controlar tus gastos</span>
+                <span class="hero-frase">Habla. <span class="hero-frase-acento">Queda anotado.</span></span>
               </h1>
               <p class="hero-sub">
-                Registra movimientos hablando e importa extractos PDF de bancos colombianos. La IA
-                identifica cada movimiento, comercio, categoría y detalle; LukApp no se conecta directamente a tu banco.
+                Cuenta tus gastos en voz alta o sube el extracto PDF de tu banco. La IA identifica el
+                monto, el comercio y la categoría de cada movimiento, sin conectarse a tu banco.
               </p>
               <div class="hero-ctas">
-                <a class="btn-primary" href="https://mi.lukapp.app/entrar">
-                  Comenzar ahora
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                <a class="boton-pill grande" href="https://mi.lukapp.app/registro">Empieza gratis</a>
+                <a class="enlace-flecha" href="#demo">
+                  Pruébalo aquí
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
                 </a>
               </div>
             </div>
-            <div class="hero-visual" aria-hidden="true">
-              <div class="seo-phone">
-                <div class="seo-screen">
-                  <span class="seo-island"></span>
-                  <span class="seo-month">septiembre</span>
-                  <p class="seo-balance-label">Tienes en total</p>
-                  <strong class="seo-balance">$3.180.000</strong>
-                  <div class="seo-totals"><span class="seo-out">↓ $1.842.600</span><span class="seo-in">↑ $4.100.000</span></div>
-                  <div class="seo-row"></div><div class="seo-row"></div><div class="seo-row"></div>
+            <div class="hero-escena" aria-hidden="true">
+              <div class="hero-aura"></div>
+              <div class="hero-telefono">
+                <div class="telefono-envoltura">
+                  <div class="telefono-marco">
+                    <span class="telefono-boton-accion"></span>
+                    <span class="telefono-boton-vol arriba"></span>
+                    <span class="telefono-boton-vol abajo"></span>
+                    <span class="telefono-boton-lateral"></span>
+                    <div class="telefono-pantalla">
+                      <span class="isla-dinamica"></span>
+                      <div class="seo-pantalla">
+                        <div class="seo-cabecera">
+                          <span class="seo-mes" id="seo-mes">Este mes</span>
+                          <span class="seo-iconos"><i></i><i></i></span>
+                        </div>
+                        <p class="seo-saldo-etiqueta">Tienes en total</p>
+                        <strong class="seo-saldo">$3.180.000</strong>
+                        <div class="seo-totales"><span class="seo-sale">↓ $1.842.600</span><span class="seo-entra">↑ $4.100.000</span></div>
+                        <div class="seo-filas"><div class="seo-fila"></div><div class="seo-fila"></div><div class="seo-fila"></div></div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
+            <script>
+              // El teléfono de React abre en el mes en curso; sin esto el
+              // fotograma estático mostraría un mes fijo que caduca solo.
+              (function () {
+                try {
+                  var mes = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' })
+                    .format(new Date()).replace(' de ', ' ');
+                  document.getElementById('seo-mes').textContent = mes.charAt(0).toUpperCase() + mes.slice(1);
+                } catch (e) { /* «Este mes» sirve igual. */ }
+              }());
+            </script>
           </section>
           <section class="seo-introduccion" aria-labelledby="seo-finanzas">
             <h2 id="seo-finanzas">Finanzas personales claras para Colombia</h2>
@@ -270,7 +383,7 @@
             <article>
               <h3>Cómo hacer un presupuesto mensual</h3>
               <p>Empieza anotando tus ingresos, separa los gastos fijos de los variables y define un límite para cada categoría. Revisar el presupuesto durante el mes te ayuda a corregir a tiempo y a reservar dinero para tus metas.</p>
-              <a href="#registro" title="Crear una cuenta gratis en LukApp">Organiza tu presupuesto con LukApp</a>
+              <a href="/registro" title="Crear una cuenta gratis en LukApp">Organiza tu presupuesto con LukApp</a>
             </article>
             <article>
               <h3>Qué es el 4x1000 y cómo calcularlo</h3>
