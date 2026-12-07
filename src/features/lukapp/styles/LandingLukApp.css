@@ -448,7 +448,7 @@
   transform: scale(0.97);
 }
 
-.landing-finanzas .boton-pill.grande {
+.landing-finanzas :is(.boton-pill, .boton-secundario).grande {
   min-height: 52px;
   padding: 0 1.8rem;
 }
@@ -501,6 +501,30 @@
 .landing-finanzas .enlace-flecha.pequeno {
   min-height: 36px;
   font-size: 0.9375rem;
+}
+
+/* EL DISTINTIVO DE GOOGLE PLAY
+   La imagen oficial tal cual: Google no deja cambiarle el color, la opacidad
+   ni la forma, así que no tiene hover y solo se hunde al pulsarla, como los
+   botones. Su negro con borde gris ya se lee sobre el blanco y sobre el negro,
+   por eso no hay versión para el tema oscuro. La altura la pone quien la usa. */
+.landing-finanzas .insignia-google-play {
+  display: inline-block;
+  vertical-align: top;
+  border-radius: 6px;
+  line-height: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.35s var(--lp-curva);
+}
+
+.landing-finanzas .insignia-google-play img {
+  display: block;
+  width: auto;
+  height: 40px;
+}
+
+.landing-finanzas .insignia-google-play:active {
+  transform: scale(0.97);
 }
 
 /* ── Vidrio ──────────────────────────────────────────────────────────────
@@ -876,6 +900,28 @@
   justify-content: center;
   gap: 0.75rem 1.75rem;
   margin-top: 2rem;
+}
+
+.landing-finanzas .hero-tienda {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+/* En Android va antes que los botones y un poco más alto que el botón grande
+   (52px), para que se lea como la acción principal. Lo que lo separa de los
+   botones cumple el aire mínimo que pide Google alrededor del distintivo: un
+   cuarto de su altura. */
+.landing-finanzas .hero-tienda.destacada {
+  margin-top: 2rem;
+}
+
+.landing-finanzas .hero-tienda.destacada img {
+  height: 56px;
+}
+
+.landing-finanzas .hero-tienda.destacada + .hero-ctas {
+  margin-top: 1rem;
 }
 
 .landing-finanzas .hero-escena {
@@ -2944,6 +2990,10 @@
 
 .landing-finanzas .pie-marca p {
   margin: 0.65rem 0 0;
+}
+
+.landing-finanzas .pie-tienda {
+  margin-top: 1.1rem;
 }
 
 .landing-finanzas .pie-columna {

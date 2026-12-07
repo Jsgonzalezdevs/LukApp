@@ -3,6 +3,8 @@ import React, { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { ChevronRight, Target } from 'lucide-react';
 import { MockupTelefono } from './MockupTelefono';
+import { InsigniaGooglePlay } from './InsigniaGooglePlay';
+import { esAndroid } from './googlePlay';
 
 interface HeroProps {
   onGetStarted?: () => void;
@@ -22,6 +24,12 @@ interface HeroProps {
 export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
   const quieto = useMovimientoReducido();
   const escenaRef = useRef<HTMLDivElement>(null);
+  /* A quien llega desde un Android le sirve más la app que la web: el
+     distintivo sube por encima de los botones, crece, y «Empieza gratis» se
+     vuelve secundario para que haya una sola acción principal. En los demás
+     se queda debajo, chico. Va en ese orden en el DOM y no solo a la vista,
+     para que el lector de pantalla lo anuncie en el mismo lugar. */
+  const android = esAndroid();
 
   /* Todo el movimiento del hero cuelga de un solo progreso de scroll. Con un
      listener por pieza, cada una leería el scroll en su propio fotograma y el
@@ -50,8 +58,14 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
           monto, el comercio y la categoría de cada movimiento, sin conectarse a tu banco.
         </p>
 
+        {android && <InsigniaGooglePlay className="hero-tienda destacada" />}
+
         <div className="hero-ctas">
-          <button type="button" className="boton-pill grande" onClick={onGetStarted}>
+          <button
+            type="button"
+            className={android ? 'boton-secundario grande' : 'boton-pill grande'}
+            onClick={onGetStarted}
+          >
             Empieza gratis
           </button>
           <a className="enlace-flecha" href="#demo">
@@ -59,6 +73,8 @@ export const Hero: React.FC<HeroProps> = ({ onGetStarted }) => {
             <ChevronRight size={18} strokeWidth={2.2} aria-hidden />
           </a>
         </div>
+
+        {!android && <InsigniaGooglePlay className="hero-tienda" />}
       </div>
 
       <div className="hero-escena" ref={escenaRef}>

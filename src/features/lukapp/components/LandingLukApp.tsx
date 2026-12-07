@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { BrandWordmark } from './BrandWordmark';
 import { Hero } from './landing/Hero';
+import { InsigniaGooglePlay } from './landing/InsigniaGooglePlay';
 import { MascotaLuki } from './landing/MascotaLuki';
 import { Navegacion } from './landing/Navegacion';
 import { Reveal } from './landing/primitivas';
@@ -189,7 +190,8 @@ export const LandingLukApp: React.FC<LandingProps> = ({
             </p>
             <p>
               Los cálculos del 4×1000 usan la UVT de {UVT_POR_DEFECTO.anio} ({UVT_POR_DEFECTO.fuente}). El registro
-              automático con Apple Pay requiere un iPhone compatible y la app Atajos de Apple.
+              automático con Apple Pay requiere un iPhone compatible y la app Atajos de Apple. Google Play y el
+              logotipo de Google Play son marcas comerciales de Google LLC.
             </p>
           </div>
 
@@ -197,6 +199,7 @@ export const LandingLukApp: React.FC<LandingProps> = ({
             <div className="pie-marca">
               <BrandWordmark className="pie-logo" />
               <p>Tu dinero, bajo control.</p>
+              <InsigniaGooglePlay className="pie-tienda" diferida />
             </div>
             <div className="pie-columna">
               <h2>Explora</h2>

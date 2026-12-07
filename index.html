@@ -34,6 +34,7 @@
       .seo-shell {
         --s-bg: #fff;
         --s-linea: #e3e3e8;
+        --s-linea-fuerte: #d2d2d7;
         --s-ink: #1d1d1f;
         --s-suave: #6e6e73;
         --s-acento: #772aea;
@@ -84,6 +85,7 @@
         :root:not([data-tema='claro']) .seo-shell {
           --s-bg: #000;
           --s-linea: #2c2c2e;
+          --s-linea-fuerte: #424245;
           --s-ink: #f5f5f7;
           --s-suave: #a1a1a6;
           --s-acento: #c084fc;
@@ -120,6 +122,7 @@
       :root[data-tema='oscuro'] .seo-shell {
         --s-bg: #000;
         --s-linea: #2c2c2e;
+        --s-linea-fuerte: #424245;
         --s-ink: #f5f5f7;
         --s-suave: #a1a1a6;
         --s-acento: #c084fc;
@@ -174,7 +177,8 @@
       .seo-shell .nav-hamburguesa span:last-child { top: 25px; }
 
       .seo-shell .boton-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.35rem; border-radius: 980px; background: var(--s-boton); color: #fff; font-size: 1.0625rem; font-weight: 500; letter-spacing: -.014em; line-height: 1; text-decoration: none; white-space: nowrap; }
-      .seo-shell .boton-pill.grande { min-height: 52px; padding: 0 1.8rem; }
+      .seo-shell .boton-secundario { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 1.35rem; border-radius: 980px; background: transparent; box-shadow: inset 0 0 0 1px var(--s-linea-fuerte); color: var(--s-ink); font-size: 1.0625rem; font-weight: 500; letter-spacing: -.014em; line-height: 1; text-decoration: none; white-space: nowrap; }
+      .seo-shell :is(.boton-pill, .boton-secundario).grande { min-height: 52px; padding: 0 1.8rem; }
       .seo-shell .boton-pill.pequeno { min-height: 32px; padding: 0 .95rem; font-size: .8125rem; }
       .seo-shell .enlace-flecha { display: inline-flex; align-items: center; gap: .05em; min-height: 44px; color: var(--s-acento); font-size: 1.0625rem; font-weight: 500; letter-spacing: -.014em; text-decoration: none; }
 
@@ -186,6 +190,12 @@
       .seo-shell .hero-frase-acento { padding-bottom: .06em; background: var(--s-degradado); -webkit-background-clip: text; background-clip: text; color: transparent; }
       .seo-shell .hero-sub { max-width: 640px; margin: 1.5rem auto 0; color: var(--s-suave); font-size: clamp(1.125rem, 1rem + .45vw, 1.3125rem); font-weight: 500; line-height: 1.42; letter-spacing: -.014em; text-wrap: pretty; }
       .seo-shell .hero-ctas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem 1.75rem; margin-top: 2rem; }
+      .seo-shell .hero-tienda { display: flex; justify-content: center; margin-top: 1.5rem; }
+      .seo-shell .hero-tienda.destacada { margin-top: 2rem; }
+      .seo-shell .hero-tienda.destacada + .hero-ctas { margin-top: 1rem; }
+      .seo-shell .insignia-google-play { display: inline-block; vertical-align: top; border-radius: 6px; line-height: 0; }
+      .seo-shell .insignia-google-play img { display: block; width: auto; height: 40px; }
+      .seo-shell .hero-tienda.destacada img { height: 56px; }
       .seo-shell .hero-escena { position: relative; display: flex; justify-content: center; margin-top: clamp(3rem, 2rem + 3.5vw, 5rem); padding-bottom: clamp(4.5rem, 3rem + 5vw, 8rem); }
       .seo-shell .hero-aura { position: absolute; top: 2%; left: 50%; z-index: 0; width: min(1180px, 150vw); aspect-ratio: 1.45; transform: translateX(-50%); background: var(--s-aura); filter: blur(40px); opacity: .45; }
       /* El brillo y la escala son los que el scroll del hero real calcula al
@@ -297,7 +307,8 @@
             "url": "https://lukapp.app/",
             "description": "Registra gastos por voz, organiza presupuestos e importa extractos bancarios con LukApp, la app de finanzas personales para Colombia.",
             "applicationCategory": "FinanceApplication",
-            "operatingSystem": "Web",
+            "operatingSystem": "Web, Android",
+            "downloadUrl": "https://play.google.com/store/apps/details?id=lukApp.App",
             "inLanguage": "es-CO",
             "isAccessibleForFree": true,
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "COP" },
@@ -426,6 +437,27 @@
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
                 </a>
               </div>
+              <div class="hero-tienda" id="seo-tienda">
+                <a class="insignia-google-play" href="https://play.google.com/store/apps/details?id=lukApp.App">
+                  <img src="/tiendas/google-play.png" alt="Descargar en Google Play" width="646" height="250" decoding="async" />
+                </a>
+              </div>
+              <script>
+                // El mismo criterio de `esAndroid()` (landing/googlePlay.ts),
+                // antes del primer pintado: en un Android el distintivo sube
+                // sobre los botones y crece, y «Empieza gratis» pasa a
+                // secundario, como lo dibuja React. Sin esto el hero cambiaría
+                // de forma al cargar. Dentro de la app de Play no va.
+                (function () {
+                  var tienda = document.getElementById('seo-tienda');
+                  if (window.__LUKAPP_NATIVE__ === true) { tienda.remove(); return; }
+                  if (!/Android/i.test(navigator.userAgent)) return;
+                  var botones = tienda.previousElementSibling;
+                  tienda.className = 'hero-tienda destacada';
+                  botones.parentNode.insertBefore(tienda, botones);
+                  botones.firstElementChild.className = 'boton-secundario grande';
+                }());
+              </script>
             </div>
             <div class="hero-escena" aria-hidden="true">
               <div class="hero-aura"></div>
@@ -508,7 +540,7 @@
             <h3>¿Necesito una cuenta?</h3>
             <p>Sí. Debes crear una cuenta o iniciar sesión para usar la aplicación. Esto permite proteger y sincronizar tu información personal.</p>
             <h3>¿Puedo usar LukApp desde el celular?</h3>
-            <p>Sí. LukApp funciona desde el navegador del celular y puede instalarse como aplicación web progresiva.</p>
+            <p>Sí. En Android puedes descargarla desde <a href="https://play.google.com/store/apps/details?id=lukApp.App">Google Play</a>, y en cualquier celular funciona desde el navegador y puede instalarse como aplicación web progresiva.</p>
             <h2 id="finanzas-personales">Aprende a organizar tus finanzas personales</h2>
             <article>
               <h3>Cómo hacer un presupuesto mensual</h3>
