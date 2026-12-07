@@ -16,6 +16,7 @@ import { rutasSuperadmin } from './server_lib/rutas/superadmin.ts';
 import { rutasCuenta } from './server_lib/rutas/cuenta.ts';
 import { rutasExtractosVoz } from './server_lib/rutas/extractosVoz.ts';
 import { rutasAsesor } from './server_lib/rutas/asesor.ts';
+import { rutasRendimiento } from './server_lib/rutas/rendimiento.ts';
 
 dotenv.config();
 
@@ -105,6 +106,7 @@ app.use(rutasAsesor);
 app.use(rutasPagos);
 app.use(rutasPagosGoogle);
 app.use(rutasExtractosVoz);
+app.use(rutasRendimiento);
 
 /**
  * Señal de vida del servicio, y si hay un modelo detrás.

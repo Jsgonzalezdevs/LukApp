@@ -60,7 +60,7 @@ export interface MetricasIAResponse {
   consumoPorUsuario: Array<{ usuarioEmail: string; consultas: number; exitosas: number; locales: number; tokens: number }>;
 }
 
-export type TabSuperadmin = 'usuarios' | 'roles' | 'facturacion' | 'ia-tokens' | 'visitantes' | 'auditoria' | 'legal';
+export type TabSuperadmin = 'usuarios' | 'roles' | 'facturacion' | 'ia-tokens' | 'visitantes' | 'rendimiento' | 'auditoria' | 'legal';
 
 /** Un rol personalizado con sus permisos, tal como lo devuelve /api/roles. */
 export interface RolPersonalizado {
@@ -82,3 +82,33 @@ export interface BarraItem {
   valor: number;
   secundario?: number;
 }
+
+/** dist/rendimiento-build.json: lo escribe scripts/rendimiento/pesoInicial.ts en cada build. */
+export interface PesoArchivoBuild {
+  archivo: string;
+  bytes: number;
+  gzip: number;
+  brotli: number;
+}
+
+export interface PesoBuild {
+  version: string;
+  generadoEn: string;
+  jsInicial: { archivos: PesoArchivoBuild[]; bytes: number; gzip: number; brotli: number };
+  cssInicial: { archivos: PesoArchivoBuild[]; bytes: number; gzip: number; brotli: number };
+  html: PesoArchivoBuild | null;
+  jsDiferido: { archivos: number; bytes: number; gzip: number };
+}
+
+/** Respuesta de /api/superadmin/play-store. */
+export type DescargasPlay =
+  | { configurado: false; falta: string }
+  | {
+      configurado: true;
+      paquete: string;
+      totalUsuarios: number | null;
+      dispositivosActivos: number | null;
+      ultimaFecha: string | null;
+      porDia: Array<{ fecha: string; instalaciones: number; desinstalaciones: number }>;
+      archivos: string[];
+    };

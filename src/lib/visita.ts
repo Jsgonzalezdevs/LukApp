@@ -19,6 +19,14 @@ export const guardarConsentimientoAnalitica = (acepta: boolean): void => {
   try { localStorage.setItem(CLAVE_CONSENTIMIENTO, acepta ? 'aceptada' : 'esencial'); } catch { /* opcional */ }
 };
 
+/**
+ * Quien eligió «solo lo esencial» dijo que no quiere ayudar a medir: tampoco
+ * se le mide el rendimiento, aunque esa medida sea anónima.
+ */
+export const rechazoAnalitica = (): boolean => {
+  try { return localStorage.getItem(CLAVE_CONSENTIMIENTO) === 'esencial'; } catch { return false; }
+};
+
 export const pideConsentimientoAnalitica = (): boolean => {
   try { return localStorage.getItem(CLAVE_CONSENTIMIENTO) === null; } catch { return false; }
 };

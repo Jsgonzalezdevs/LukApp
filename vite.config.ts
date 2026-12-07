@@ -1,12 +1,17 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { configDefaults, defineConfig } from 'vitest/config'
+import { pluginPesoInicial } from './scripts/rendimiento/pesoInicial.ts'
+import { VERSION } from './src/version.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    // Deja en dist/rendimiento-build.json cuánto pesa el JS inicial de esta
+    // versión, para que el superadmin lo muestre sin tener que adivinarlo.
+    pluginPesoInicial(VERSION),
   ],
   build: {
     sourcemap: false,

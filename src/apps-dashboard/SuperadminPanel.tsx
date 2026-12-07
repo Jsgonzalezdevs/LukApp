@@ -8,6 +8,7 @@ import {
   History,
   CreditCard,
   FileText,
+  Gauge,
 } from 'lucide-react';
 import { TemaToggle } from '../features/lukapp/components/TemaToggle';
 import type { Tema } from '../features/lukapp/data/useTema';
@@ -22,12 +23,14 @@ import { useRolesAdmin } from './superadmin/roles';
 import { useAuditoriaAdmin } from './superadmin/auditoria';
 import { useMetricasIAAdmin } from './superadmin/metricasIA';
 import { useVisitasAdmin } from './superadmin/visitas';
+import { useRendimientoAdmin } from './superadmin/rendimiento';
 import { useRachaAdmin } from './superadmin/racha';
 import { PestanaUsuarios } from './superadmin/PestanaUsuarios';
 import { PestanaRoles } from './superadmin/PestanaRoles';
 import { PestanaTerminos } from './superadmin/PestanaTerminos';
 import { PestanaIATokens } from './superadmin/PestanaIATokens';
 import { PestanaTrafico } from './superadmin/PestanaTrafico';
+import { PestanaRendimiento } from './superadmin/PestanaRendimiento';
 import { PestanaAuditoria } from './superadmin/PestanaAuditoria';
 import { ModalUsuario } from './superadmin/ModalUsuario';
 import { ModalRol } from './superadmin/ModalRol';
@@ -77,6 +80,7 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
   const auditoriaAdmin = useAuditoriaAdmin();
   const metricasIAAdmin = useMetricasIAAdmin();
   const visitasAdmin = useVisitasAdmin();
+  const rendimientoAdmin = useRendimientoAdmin();
   const rachaAdmin = useRachaAdmin();
 
   const { usuarios, setLoadingUsuarios, setUsuarioActualId, fetchUsuarios, isModalOpen, borrando, impersonando } = usuariosAdmin;
@@ -124,6 +128,11 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
     if (tabActiva === 'legal') cargarTerminos();
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [tabActiva, fetchVisitas, fetchVisitasHoy, rol]);
+
+  useEffect(() => {
+    if (tabActiva === 'rendimiento') rendimientoAdmin.fetchRendimiento();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabActiva, rendimientoAdmin.rango]);
 
   useEffect(() => {
     if (tabActiva !== 'visitantes') return;
@@ -279,6 +288,20 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
             </button>
           )}
 
+          {puede('ver_visitantes') && (
+            <button
+              onClick={() => setTabActiva('rendimiento')}
+              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+                tabActiva === 'rendimiento'
+                  ? 'bg-purple-600 text-white'
+                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
+              }`}
+            >
+              <Gauge className="h-4 w-4" />
+              Rendimiento
+            </button>
+          )}
+
           {puede('ver_auditoria') && (
             <button
               onClick={() => setTabActiva('auditoria')}
@@ -333,6 +356,13 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
           {/* ========================================================================= */}
           {tabActiva === 'visitantes' && (
             <PestanaTrafico v={visitasAdmin} />
+          )}
+
+          {/* ========================================================================= */}
+          {/* TAB: RENDIMIENTO REAL Y DESCARGAS DE GOOGLE PLAY */}
+          {/* ========================================================================= */}
+          {tabActiva === 'rendimiento' && (
+            <PestanaRendimiento r={rendimientoAdmin} />
           )}
 
           {/* ========================================================================= */}

@@ -10,7 +10,10 @@ export const GraficaBarrasUnificada: React.FC<{
   items: BarraItem[];
   vacio: string;
   pieDeGrafica?: React.ReactNode;
-}> = ({ titulo, subtitulo, icono, items, vacio, pieDeGrafica }) => {
+  /** Singular y plural de lo que mide cada barra; por defecto, visitas. */
+  unidad?: readonly [string, string];
+  unidadSecundaria?: readonly [string, string];
+}> = ({ titulo, subtitulo, icono, items, vacio, pieDeGrafica, unidad = ['vista', 'vistas'], unidadSecundaria = ['visitante', 'visitantes'] }) => {
   const [hovered, setHovered] = useState<BarraItem | null>(null);
   const maxValor = Math.max(...items.map((i) => i.valor), 1);
   const total = items.reduce((acc, i) => acc + i.valor, 0);
@@ -45,11 +48,11 @@ export const GraficaBarrasUnificada: React.FC<{
               {activo.etiqueta}
             </span>
             <span className="rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">
-              {safeNum(activo.valor)} {activo.valor === 1 ? 'vista' : 'vistas'}
+              {safeNum(activo.valor)} {activo.valor === 1 ? unidad[0] : unidad[1]}
             </span>
             {activo.secundario !== undefined && activo.secundario > 0 && (
               <span className="text-[10px] text-[var(--fin-ink-soft)] font-medium">
-                · {activo.secundario} {activo.secundario === 1 ? 'visitante' : 'visitantes'}
+                · {activo.secundario} {activo.secundario === 1 ? unidadSecundaria[0] : unidadSecundaria[1]}
               </span>
             )}
           </div>
@@ -81,7 +84,7 @@ export const GraficaBarrasUnificada: React.FC<{
                       esHover ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'
                     }`}
                   >
-                    {item.etiqueta}: {item.valor} vistas
+                    {item.etiqueta}: {item.valor} {item.valor === 1 ? unidad[0] : unidad[1]}
                     <div className="absolute left-1/2 -bottom-1 -translate-x-1/2 border-4 border-transparent border-t-[var(--fin-ink)]" />
                   </div>
 

@@ -23,6 +23,7 @@ const clienteFalso = {
 vi.mock('../features/lukapp/data/supabase', () => ({ obtenerSupabase: () => clienteFalso }));
 
 import { SuperadminPanel } from './SuperadminPanel';
+import { resumirRendimientoWeb } from '../lib/rendimientoWeb';
 
 const USUARIOS = [
   { id: 'u-yo', email: 'admin@lukapp.co', usuario: 'Admin', rol: 'admin', rol_personalizado_id: null, created_at: '2026-01-10T12:00:00Z', ultimo_acceso_at: '2026-11-26T20:15:00Z' },
@@ -79,6 +80,9 @@ const fetchFalso = vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
   if (r === '/api/roles') return responder(ROLES);
   if (r === '/api/metricas-ia') return responder(METRICAS);
   if (r === '/api/superadmin/visitas') return responder(VISITAS);
+  if (r === '/api/superadmin/rendimiento') return responder(RENDIMIENTO);
+  if (r === '/api/superadmin/play-store') return responder(PLAY);
+  if (r === '/rendimiento-build.json') return responder(BUILD);
   if (r === '/api/auditoria-logs') return responder(LOGS);
   if (r === '/api/superadmin/legal/terminos' && metodo === 'GET') return responder({ contenido: 'Términos vigentes de prueba.', actualizadoEn: '2026-10-01T15:00:00Z' });
   if (r === '/api/superadmin/legal/terminos') return responder({ contenido: cuerpo?.contenido, actualizadoEn: '2026-11-27T15:00:00Z' });
@@ -96,6 +100,28 @@ const fetchFalso = vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
   if (r === '/api/editar-usuario' || r === '/api/crear-rol' || r === '/api/editar-rol' || r === '/api/eliminar-rol' || r === '/api/eliminar-usuario') return responder({ ok: true });
   return responder({});
 });
+
+const RENDIMIENTO = {
+  dias: 30,
+  desde: '2026-10-29T05:00:00.000Z',
+  migracionPendiente: false,
+  truncado: false,
+  resumen: resumirRendimientoWeb([
+    { vista: 'v1', metrica: 'LCP', valor: 3200, superficie: 'portada', dispositivo: 'movil', version: '12.3.0' },
+    { vista: 'v1', metrica: 'CLS', valor: 0.31, superficie: 'portada', dispositivo: 'movil', version: '12.3.0' },
+    { vista: 'v1', metrica: 'JS', valor: 118.2, superficie: 'portada', dispositivo: 'movil', version: '12.3.0' },
+    { vista: 'v2', metrica: 'LCP', valor: 1500, superficie: 'app', dispositivo: 'escritorio', version: '12.3.0' },
+  ]),
+};
+const BUILD = {
+  version: '12.3.0',
+  generadoEn: '2026-12-06T12:00:00Z',
+  jsInicial: { archivos: [{ archivo: 'assets/react-x.js', bytes: 182951, gzip: 57252, brotli: 49492 }], bytes: 182951, gzip: 57252, brotli: 49492 },
+  cssInicial: { archivos: [], bytes: 0, gzip: 0, brotli: 0 },
+  html: { archivo: 'index.html', bytes: 41279, gzip: 11082, brotli: 9484 },
+  jsDiferido: { archivos: 118, bytes: 1662513, gzip: 503693 },
+};
+const PLAY = { configurado: false, falta: 'GOOGLE_PLAY_BUCKET_REPORTES' };
 
 const DIRECTORIO = process.env.VOLCADO_SUPERADMIN;
 let paso = 0;
@@ -265,6 +291,31 @@ describe('SuperadminPanel', () => {
     volcar('auditoria', container);
 
     volcarLlamadas('admin');
+  });
+
+  it('rendimiento: muestra el celular primero, el peso del build y qué falta para Google Play', async () => {
+    const { container } = render(<SuperadminPanel rol="admin" permisos={[]} {...props} />);
+    await screen.findByText('ana@correo.co');
+    pestana(/^Rendimiento$/);
+
+    // El p75 sale en la tarjeta y se repite en las tablas por pantalla y por versión.
+    expect((await screen.findAllByText('3,2 s')).length).toBe(3);
+    expect(screen.getAllByText('0,31').length).toBe(3);
+    expect(screen.getAllByText('118 KB').length).toBe(3);
+    expect(screen.getByText('1 carga · mediana 3,2 s', { exact: false })).toBeTruthy();
+    expect(screen.getByText(/Solo 1 carga medida/)).toBeTruthy();
+    // Total del build y su único archivo.
+    expect((await screen.findAllByText('48,3 KB')).length).toBe(2);
+    expect(await screen.findByText(/Falta GOOGLE_PLAY_BUCKET_REPORTES en Render/)).toBeTruthy();
+    expect(llamadas.some((l) => l.ruta === '/api/superadmin/rendimiento?dias=30')).toBe(true);
+    expect(llamadas.some((l) => l.ruta.startsWith('/rendimiento-build.json?v='))).toBe(true);
+    volcar('rendimiento-celular', container);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Computador/ }));
+    expect(screen.getAllByText('1,5 s').length).toBe(3);
+
+    fireEvent.click(screen.getByRole('button', { name: '7 días' }));
+    await waitFor(() => expect(llamadas.some((l) => l.ruta === '/api/superadmin/rendimiento?dias=7')).toBe(true));
   });
 
   it('rol personalizado: solo ve las pestañas de sus permisos', async () => {

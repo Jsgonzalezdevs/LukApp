@@ -10,6 +10,8 @@ export const PRODUCTO_PREMIUM_GOOGLE = 'lukapp_premium';
 export const PASARELA_GOOGLE_PLAY = 'google_play';
 const PAQUETE_POR_DEFECTO = 'lukApp.App';
 const ALCANCE_ANDROID_PUBLISHER = 'https://www.googleapis.com/auth/androidpublisher';
+/** Los reportes de descargas viven en Cloud Storage, no en la API de Play. */
+export const ALCANCE_LECTURA_STORAGE = 'https://www.googleapis.com/auth/devstorage.read_only';
 // Fija, no la del JSON: si la credencial trajera otra `token_uri`, el JWT
 // firmado terminaría en un servidor ajeno.
 const URL_TOKEN_GOOGLE = 'https://oauth2.googleapis.com/token';
@@ -61,11 +63,15 @@ export const configuracionGooglePlay = (entorno: NodeJS.ProcessEnv = process.env
 
 const base64Url = (valor: Buffer | string): string => Buffer.from(valor).toString('base64url');
 
-export const firmarJwtCuentaServicio = (cuenta: CuentaServicioGoogle, ahoraSegundos: number): string => {
+export const firmarJwtCuentaServicio = (
+  cuenta: CuentaServicioGoogle,
+  ahoraSegundos: number,
+  alcance: string = ALCANCE_ANDROID_PUBLISHER,
+): string => {
   const cabecera = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
   const reclamos = base64Url(JSON.stringify({
     iss: cuenta.client_email,
-    scope: ALCANCE_ANDROID_PUBLISHER,
+    scope: alcance,
     aud: URL_TOKEN_GOOGLE,
     iat: ahoraSegundos,
     exp: ahoraSegundos + 3600,
@@ -78,18 +84,24 @@ export const firmarJwtCuentaServicio = (cuenta: CuentaServicioGoogle, ahoraSegun
 // Un token de acceso dura una hora; pedir uno por compra gastaría cuota y
 // sumaría latencia a cada verificación.
 const cacheTokens = new Map<string, { token: string; venceMs: number }>();
+const claveCacheToken = (cuenta: CuentaServicioGoogle, alcance: string) => `${cuenta.client_email} ${alcance}`;
 export const reiniciarCacheTokenGoogle = () => cacheTokens.clear();
+export const olvidarTokenGoogle = (cuenta: CuentaServicioGoogle, alcance: string) => cacheTokens.delete(claveCacheToken(cuenta, alcance));
 
 export const obtenerTokenAccesoGoogle = async (
-  config: ConfiguracionGooglePlay,
+  config: Pick<ConfiguracionGooglePlay, 'cuenta'>,
   fetchFn: Fetch = fetch,
   ahoraMs = Date.now(),
+  // Un token solo sirve para el alcance con que se pidió: por eso la caché
+  // separa el de cobros del de reportes aunque la cuenta sea la misma.
+  alcance: string = ALCANCE_ANDROID_PUBLISHER,
 ): Promise<string> => {
-  const enCache = cacheTokens.get(config.cuenta.client_email);
+  const clave = claveCacheToken(config.cuenta, alcance);
+  const enCache = cacheTokens.get(clave);
   // Un minuto de margen: un token que vence durante la llamada da 401.
   if (enCache && enCache.venceMs - 60_000 > ahoraMs) return enCache.token;
 
-  const assertion = firmarJwtCuentaServicio(config.cuenta, Math.floor(ahoraMs / 1000));
+  const assertion = firmarJwtCuentaServicio(config.cuenta, Math.floor(ahoraMs / 1000), alcance);
   const respuesta = await fetchFn(URL_TOKEN_GOOGLE, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -100,7 +112,7 @@ export const obtenerTokenAccesoGoogle = async (
     throw new ErrorGooglePlay('Google rechazó las credenciales de la cuenta de servicio.', 503);
   }
   const segundos = Number(datos.expires_in);
-  cacheTokens.set(config.cuenta.client_email, {
+  cacheTokens.set(clave, {
     token: datos.access_token,
     venceMs: ahoraMs + (Number.isFinite(segundos) && segundos > 0 ? segundos : 3600) * 1000,
   });
@@ -119,7 +131,7 @@ const llamarPublisher = async (
     headers: { Authorization: `Bearer ${token}`, ...(metodo === 'POST' ? { 'Content-Type': 'application/json' } : {}) },
     ...(metodo === 'POST' ? { body: '{}' } : {}),
   });
-  if (respuesta.status === 401) cacheTokens.delete(config.cuenta.client_email);
+  if (respuesta.status === 401) olvidarTokenGoogle(config.cuenta, ALCANCE_ANDROID_PUBLISHER);
   if (!respuesta.ok) {
     throw new ErrorGooglePlay(`Google Play respondió ${respuesta.status} en ${ruta.split('/')[0]}.`, respuesta.status);
   }

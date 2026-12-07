@@ -179,6 +179,16 @@ describe('credenciales de la cuenta de servicio', () => {
     expect(formulario.get('assertion')?.split('.')).toHaveLength(3);
   });
 
+  it('guarda un token por alcance: el de reportes no sirve para cobros', async () => {
+    let n = 0;
+    const fetchFalso = vi.fn(async () => respuestaJson({ access_token: `ya29.${++n}`, expires_in: 3600 }));
+    const ahora = Date.parse('2026-11-30T12:00:00Z');
+    await expect(obtenerTokenAccesoGoogle(config, fetchFalso, ahora)).resolves.toBe('ya29.1');
+    await expect(obtenerTokenAccesoGoogle(config, fetchFalso, ahora, 'https://www.googleapis.com/auth/devstorage.read_only')).resolves.toBe('ya29.2');
+    await expect(obtenerTokenAccesoGoogle(config, fetchFalso, ahora)).resolves.toBe('ya29.1');
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
+  });
+
   it('rechaza credenciales que Google no acepta', async () => {
     const fetchFalso = vi.fn(async () => respuestaJson({ error: 'invalid_grant' }, 400));
     await expect(obtenerTokenAccesoGoogle(config, fetchFalso)).rejects.toMatchObject({ status: 503 });
