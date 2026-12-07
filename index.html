@@ -357,24 +357,30 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=optional">
 
-    <!-- Open Graph / Facebook -->
+    <!-- Open Graph / Facebook
+         La imagen es la tarjeta de scripts/og/tarjeta.html: el titular del hero
+         y el teléfono con el Inicio. Se regenera con
+         `node scripts/og/generar_og.mjs`, y el ?v= cambia con ella, porque
+         WhatsApp y Facebook guardan la vista previa por URL y sin eso seguirían
+         enseñando la anterior. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="LukApp" />
     <meta property="og:locale" content="es_CO" />
     <meta property="og:url" content="https://lukapp.app/" />
     <meta property="og:title" content="App para Controlar Gastos en Colombia | LukApp" />
     <meta property="og:description" content="Registra gastos por voz, organiza presupuestos e importa extractos bancarios. Empieza gratis con LukApp, hecha para Colombia." />
-    <meta property="og:image" content="https://lukapp.app/lukapp-og.png" />
+    <meta property="og:image" content="https://lukapp.app/lukapp-og.png?v=12.1.1" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Logo de LukApp" />
+    <meta property="og:image:alt" content="Habla. Queda anotado. LukApp en un teléfono: el dinero disponible del mes y un almuerzo de $45.000 anotado por voz." />
     <meta property="og:image:type" content="image/png" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="App para Controlar Gastos en Colombia | LukApp" />
     <meta name="twitter:description" content="Registra gastos por voz, organiza presupuestos e importa extractos bancarios. Empieza gratis con LukApp, hecha para Colombia." />
-    <meta name="twitter:image" content="https://lukapp.app/lukapp-og.png" />
+    <meta name="twitter:image" content="https://lukapp.app/lukapp-og.png?v=12.1.1" />
+    <meta name="twitter:image:alt" content="Habla. Queda anotado. LukApp en un teléfono: el dinero disponible del mes y un almuerzo de $45.000 anotado por voz." />
   </head>
   <body class="fin-page">
     <!-- El primer fotograma repite el marcado del hero real, con sus mismas

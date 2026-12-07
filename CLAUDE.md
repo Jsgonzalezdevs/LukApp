@@ -106,7 +106,7 @@ npm run build    # tsc -b && vite build
 | `src/apps-dashboard/` | Enrutado, launcher, superadmin y estadísticas. |
 | `api/`, `server.ts` | La API (Express + funciones de Netlify). |
 | `public/brand/` | El arte oficial de marca, tal como lo entregó diseño. |
-| `scripts/` | Utilidades; entre ellas la que deriva los iconos del logo. |
+| `scripts/` | Utilidades; entre ellas la que deriva los iconos del logo y la que genera la imagen para compartir (`scripts/og/`). |
 | `docs/` | Notas de arquitectura. |
 
 ## Convenciones de la casa
@@ -121,7 +121,11 @@ npm run build    # tsc -b && vite build
 - **El color significa algo**: verde entró, rojo salió. Gastarlo en decorar
   quita ese significado.
 - **La marca**: el logo y el manual están en `public/brand/`. Los iconos no se
-  editan a mano — salen de `python3 scripts/generar-iconos-marca.py`.
+  editan a mano — salen de `python3 scripts/generar-iconos-marca.py`. La imagen
+  que sale al compartir el link (`public/lukapp-og.png`) tampoco: sale de
+  `node scripts/og/generar_og.mjs`, que fotografía el teléfono del hero. Si
+  cambias el Inicio o el hero, regenérala y sube el `?v=` de `og:image` en
+  `index.html`.
 - **Luki** (la nutria) es la mascota de LukApp y la cara del asesor. Sus poses
   vienen de `public/brand/luki-*.webp` y se usan tal cual, sin redibujar. La
   «Estrella IA» se eliminó en la v11.21.3: no la vuelvas a crear.

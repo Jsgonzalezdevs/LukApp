@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- La tarjeta que se ve al pegar lukapp.app en WhatsApp, iMessage, X o
+     LinkedIn. No es parte de la página: `generar_og.sh` la abre con el
+     servidor de desarrollo, le toma una foto de 1200×630 y la guarda en
+     public/lukapp-og.png. Se abre a mano en
+     http://localhost:5173/scripts/og/tarjeta.html (con ?tema=oscuro para la
+     versión negra). -->
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1200" />
+    <title>Tarjeta para compartir · LukApp</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- `block` y no `optional` como en la portada: aquí no hay prisa por
+         pintar, y una foto con la letra de reserva no se puede corregir
+         después. -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=block" />
+    <style>
+      html,
+      body {
+        width: 1200px;
+        height: 630px;
+        margin: 0;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./tarjeta.tsx"></script>
+  </body>
+</html>

@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.1.1', fecha: '2026-12-06', texto: 'Cuando compartes lukapp.app por WhatsApp o en redes, la vista previa ya dice qué es LukApp: «Habla. Queda anotado.», con el logo y tu Inicio en un teléfono. Antes solo salía la U sobre morado. 💬' },
   { version: '12.1.0', fecha: '2026-12-06', texto: 'Ahora eliges el tema de la portada desde el pie de página: Claro, Oscuro o Sistema. Se guarda junto con el que escoges dentro de la app, así que LukApp se ve igual en los dos lados y ya no parpadea al abrir. 🌗' },
   { version: '12.0.2', fecha: '2026-12-06', texto: 'En Inicio ya caben todos los botones en pantallas pequeñas: el ojo para ocultar tus saldos, la lupa y ajustes se habían salido por la derecha en muchos celulares. Ahora tu racha y esos botones van arriba, y el mes baja a su propia fila, justo encima de tu dinero. 🔥' },
   { version: '12.0.1', fecha: '2026-12-06', texto: 'El teléfono de la portada ahora muestra tu Inicio tal como lo ves en LukApp: tu dinero disponible, la racha, tus movimientos del día, la barra para anotar y las pestañas de abajo. Y los movimientos que van apareciendo ya no se montan unos encima de otros. 📱' },

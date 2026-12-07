@@ -53,12 +53,10 @@ def main() -> None:
     # para caber entero en la zona segura (el 80% central).
     icono(iso, 512, 0.46).save(SALIDA / 'lukapp-icon-maskable-512.png')
 
-    # Open Graph: 1200x630 apaisado, isotipo centrado sobre el morado.
-    og = Image.new('RGBA', (1200, 630), FONDO)
-    alto = 380
-    marca = iso.resize((round(iso.width * alto / iso.height), alto), Image.LANCZOS)
-    og.alpha_composite(marca, ((1200 - marca.width) // 2, (630 - alto) // 2))
-    og.convert('RGB').save(SALIDA / 'lukapp-og.png')
+    # La imagen para compartir (lukapp-og.png) ya no sale de aquí: era la «U»
+    # sola sobre morado, sin nombre ni mensaje. Ahora la genera
+    # `node scripts/og/generar_og.mjs` con el titular y el teléfono de la
+    # portada; volver a escribirla aquí la pisaría con la vieja.
 
     # Isotipo transparente en tamaño de interfaz: el original son 2040px y
     # 120 KB para pintarse a 20px en una cabecera.
