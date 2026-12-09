@@ -157,7 +157,7 @@ export const SolicitudEliminacionDatos: React.FC = () => {
               <strong className="text-[#1c1917]">Tu cuenta seguirá activa.</strong> Esta solicitud elimina datos, no tu cuenta. Si necesitas eliminar la cuenta completa, puedes hacerlo desde los ajustes de LukApp.
             </div>
 
-            {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">{error}</p>}
+            {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300" role="alert">{error}</p>}
 
             <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#772aea] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#6521cf] sm:w-auto">
               <Mail size={17} aria-hidden /> Preparar solicitud por correo
@@ -165,7 +165,7 @@ export const SolicitudEliminacionDatos: React.FC = () => {
           </form>
 
           {enviado && (
-            <p className="mt-5 flex items-start gap-2 rounded-2xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-800" role="status">
+            <p className="mt-5 flex items-start gap-2 rounded-2xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200" role="status">
               <CheckCircle2 className="mt-0.5 shrink-0" size={18} aria-hidden />
               <span>Se abrió tu aplicación de correo con la solicitud. Si no se abrió, <a className="font-bold underline underline-offset-2" href={enlaceCorreo}>abre el correo preparado aquí</a>.</span>
             </p>

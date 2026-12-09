@@ -19,7 +19,7 @@ export const ModalEliminarUsuario: React.FC<{ u: UsuariosAdmin; borrando: Perfil
         </p>
 
         {formError && (
-          <div className="mt-3 rounded-xl bg-red-500/10 p-2.5 text-xs text-red-600">{formError}</div>
+          <div className="mt-3 rounded-xl bg-red-500/10 p-2.5 text-xs text-red-700 dark:text-red-300">{formError}</div>
         )}
 
         <div className="mt-6 flex justify-end gap-2">

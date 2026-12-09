@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+/* `dark:` sigue el tema de la app, no solo el del sistema. Antes usaba
+   `prefers-color-scheme` a secas: con el sistema en oscuro y LukApp en claro,
+   los avisos pintaban texto pálido (amber-200, rose-300…) sobre fondo crema.
+   Misma prioridad que los tokens de lukapp.css: `data-tema` en <html> manda y
+   el sistema decide solo cuando no hay elección. */
+@custom-variant dark {
+  &:where([data-tema='oscuro'], [data-tema='oscuro'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-tema]), :root:not([data-tema]) *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Poppins', sans-serif;

@@ -39,7 +39,7 @@ export const ModalAsesorar: React.FC<{ u: UsuariosAdmin; impersonando: Perfil }>
         </div>
 
         {formError && (
-          <div className="mb-3 rounded-xl bg-red-500/10 p-2.5 text-xs text-red-600">{formError}</div>
+          <div className="mb-3 rounded-xl bg-red-500/10 p-2.5 text-xs text-red-700 dark:text-red-300">{formError}</div>
         )}
 
         <div className="flex justify-end gap-2">

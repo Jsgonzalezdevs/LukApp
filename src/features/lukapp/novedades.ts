@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.3.1', fecha: '2026-12-09', texto: 'Los avisos de colores (advertencias, errores y confirmaciones) ya se leen bien en el tema claro aunque tu equipo esté en modo oscuro, y al revés. 🎨' },
   { version: '12.3.0', fecha: '2026-12-06', texto: 'Empezamos a medir qué tan rápido abre LukApp en tu celular: cuánto tarda en verse, si la pantalla salta y cuánto tiene que descargar. Es anónimo (sin tu cuenta, tu IP ni cookies) y sirve para saber qué arreglar primero. Si tu navegador pide «No rastrear» o rechazaste la analítica, no se mide nada. ⚡' },
   { version: '12.2.0', fecha: '2026-12-06', texto: 'Desde lukapp.app ya llegas a la app de Android: el botón de Google Play está en la portada, debajo de «Empieza gratis», y en el pie. Si entras desde un Android, sale de primero y más grande. Pásale el link a quien quieras invitar. 📲' },
   { version: '12.1.1', fecha: '2026-12-06', texto: 'Cuando compartes lukapp.app por WhatsApp o en redes, la vista previa ya dice qué es LukApp: «Habla. Queda anotado.», con el logo y tu Inicio en un teléfono. Antes solo salía la U sobre morado. 💬' },

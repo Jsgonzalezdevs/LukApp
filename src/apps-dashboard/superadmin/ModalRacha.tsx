@@ -49,7 +49,7 @@ export const ModalRacha: React.FC<{ racha: RachaAdmin; rachaDe: Perfil }> = ({ r
         />
 
         {rachaError && (
-          <div className="mt-3 rounded-xl bg-red-500/10 p-2.5 text-xs text-red-600">{rachaError}</div>
+          <div className="mt-3 rounded-xl bg-red-500/10 p-2.5 text-xs text-red-700 dark:text-red-300">{rachaError}</div>
         )}
 
         <div className="mt-6 flex flex-wrap justify-end gap-2">

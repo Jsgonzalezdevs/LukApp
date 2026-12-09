@@ -20,7 +20,7 @@ export const ModalEliminarRol: React.FC<{ r: RolesAdmin; borrandoRol: RolPersona
         </p>
 
         {rolFormError && (
-          <div className="mt-3 rounded-xl bg-red-500/10 p-2.5 text-xs text-red-600">{rolFormError}</div>
+          <div className="mt-3 rounded-xl bg-red-500/10 p-2.5 text-xs text-red-700 dark:text-red-300">{rolFormError}</div>
         )}
 
         <div className="mt-6 flex justify-end gap-2">
