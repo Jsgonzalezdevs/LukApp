@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, ChevronDown, Copy, Download, Info, KeyRound, Plus, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Copy, Download, Info, KeyRound, Plus, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { apiUrl } from '../../../lib/api';
 import { obtenerSupabase } from '../data/supabase';
+import { type LlaveAtajo, llavesRevocadasEnUso } from '../lib/llavesAtajo';
 
 /**
  * Los atajos firmados que sirve la propia web (public/atajos). Salen de
@@ -68,15 +69,6 @@ const GUIAS: Record<TipoAtajo, GuiaAtajo> = {
     ],
   },
 };
-
-interface LlaveAtajo {
-  id: string;
-  pista: string;
-  etiqueta: string;
-  creada_en: string;
-  usada_en: string | null;
-  revocada_en: string | null;
-}
 
 /** Fecha corta, sin hora: es de un vistazo, no un registro exacto. */
 const fechaCorta = (iso: string): string =>
@@ -196,6 +188,7 @@ export const PanelAtajos: React.FC = () => {
   };
 
   const vivas = (llaves ?? []).filter((l) => !l.revocada_en);
+  const revocadasEnUso = llavesRevocadasEnUso(llaves ?? []);
   const guia = GUIAS[tipoAtajo];
   const urlEndpoint = apiUrl('/api/atajo/movimiento');
 
@@ -208,6 +201,19 @@ export const PanelAtajos: React.FC = () => {
 
       {error ? (
         <p role="alert" className="rounded-[var(--fin-r-card)] bg-[var(--fin-out-bg)] px-4 py-3 text-[13px] text-[var(--fin-out-ink)]">{error}</p>
+      ) : null}
+
+      {revocadasEnUso.length > 0 ? (
+        <div role="status" className="flex gap-3 rounded-[var(--fin-r-card)] bg-[var(--fin-warn-bg)] px-4 py-3 text-[13px] text-[var(--fin-warn-ink)]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="font-semibold">Un atajo sigue usando una llave que revocaste</p>
+            <p className="mt-1 leading-relaxed">
+              El {fechaCorta(revocadasEnUso[0]!.usada_en!)} tu iPhone intentó anotar un movimiento con la llave{' '}
+              {revocadasEnUso.map((l) => `···${l.pista}`).join(', ')} y no se guardó. Vuelve a añadir tus atajos en el paso 2 con una llave vigente; si no la tienes guardada, crea otra.
+            </p>
+          </div>
+        </div>
       ) : null}
 
       <div className="flex gap-3 rounded-[var(--fin-r-card)] border border-[var(--fin-line)] bg-[var(--fin-card)] p-4 sm:gap-4 sm:p-5">

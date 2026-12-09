@@ -99,6 +99,36 @@ export const identidadDeToken = (cabecera: string | undefined): { id: string; em
 let cola: FilaEventoServidor[] = [];
 let temporizador: ReturnType<typeof setTimeout> | null = null;
 
+/** Correos ya buscados, para no preguntarle a Auth por el mismo usuario en cada lote. */
+const correos = new Map<string, string | null>();
+const MAX_CORREOS = 500;
+
+/**
+ * Pone el correo a las filas que traen usuario pero no correo.
+ *
+ * Pasa con las rutas sin sesión de Supabase, como la del atajo: la ruta sabe
+ * de quién es la llave, pero no tiene un JWT de donde leer el correo. Se busca
+ * aquí, al guardar el lote, y no en la ruta, para no hacer esperar al teléfono.
+ * Si la búsqueda falla, la fila se guarda igual, con el id y sin correo.
+ */
+export const completarCorreos = async (
+  lote: FilaEventoServidor[],
+  buscarCorreo: (usuarioId: string) => Promise<string | null>,
+): Promise<void> => {
+  const faltan = [...new Set(lote.filter((f) => f.usuario_id && !f.usuario_email).map((f) => f.usuario_id!))];
+  await Promise.all(faltan.filter((id) => !correos.has(id)).map(async (id) => {
+    try {
+      if (correos.size >= MAX_CORREOS) correos.clear();
+      correos.set(id, await buscarCorreo(id));
+    } catch {
+      // Sin correo esta vez; se vuelve a intentar en el próximo lote.
+    }
+  }));
+  for (const fila of lote) {
+    if (fila.usuario_id && !fila.usuario_email) fila.usuario_email = correos.get(fila.usuario_id) ?? null;
+  }
+};
+
 const vaciar = async () => {
   temporizador = null;
   if (cola.length === 0) return;
@@ -107,6 +137,10 @@ const vaciar = async () => {
   const cliente = clienteAdmin();
   if (!cliente) return;
   try {
+    await completarCorreos(lote, async (id) => {
+      const { data } = await cliente.auth.admin.getUserById(id);
+      return data.user?.email ?? null;
+    });
     const { error } = await cliente.from('registro_eventos').insert(lote);
     if (error) console.error('[registro-eventos] No se pudo guardar el lote:', error.message);
   } catch (error) {
@@ -123,6 +157,7 @@ export const anotarEventoServidor = (fila: FilaEventoServidor): void => {
     && ultima.ruta === fila.ruta
     && ultima.estado === fila.estado
     && ultima.usuario_id === fila.usuario_id
+    && ultima.detalle === fila.detalle
   ) {
     ultima.veces = Math.min(ultima.veces + 1, 10_000);
     return;
@@ -138,6 +173,20 @@ export const anotarEventoServidor = (fila: FilaEventoServidor): void => {
 
 /** Para que una ruta deje el motivo de un 500 que no pasó por `res.json`. */
 export const MOTIVO_ERROR = 'motivoErrorRegistro';
+
+/**
+ * Para que una ruta que no usa la sesión de Supabase diga de quién fue la
+ * petición: `{ id, email }`, con `email` en null si no lo sabe. La del atajo se
+ * autentica con su llave, así que sin esto todo lo suyo salía «Sin sesión».
+ */
+export const QUIEN_REGISTRO = 'quienRegistro';
+
+/**
+ * Contexto que va a la Auditoría pero NO a quien llamó. Se agrega debajo del
+ * error que vio la app. Ejemplo: cuál llave de atajo se rechazó y por qué,
+ * cuando al teléfono se le contesta lo mismo en todos los casos.
+ */
+export const NOTA_REGISTRO = 'notaRegistro';
 
 /**
  * Va antes de las rutas. Mira la respuesta cuando ya salió (`finish`), así que
@@ -166,8 +215,12 @@ export const middlewareRegistroEventos = (version: string | null) =>
       const fallo = estado >= 400;
       if (!fallo && req.method === 'GET') return;
       const ruta = normalizarRuta(rutaOriginal);
-      const identidad = estado === 401 || estado === 403 ? null : identidadDeToken(req.headers.authorization);
-      const motivo = res.locals[MOTIVO_ERROR];
+      // Lo que diga la ruta va primero: ella ya validó a quién pertenece la
+      // petición. El JWT se lee sin verificar, así que en un 401/403 no cuenta.
+      const propia = res.locals[QUIEN_REGISTRO] as { id: string; email: string | null } | undefined;
+      const identidad = propia ?? (estado === 401 || estado === 403 ? null : identidadDeToken(req.headers.authorization));
+      const partes = [res.locals[MOTIVO_ERROR], res.locals[NOTA_REGISTRO]]
+        .filter((texto): texto is string => typeof texto === 'string' && texto.length > 0);
       anotarEventoServidor({
         tipo: fallo ? 'error' : 'actividad',
         origen: 'servidor',
@@ -178,7 +231,7 @@ export const middlewareRegistroEventos = (version: string | null) =>
         estado,
         duracion_ms: Date.now() - inicio,
         veces: 1,
-        detalle: typeof motivo === 'string' ? motivo.slice(0, 1000) : null,
+        detalle: partes.length > 0 ? partes.join('\n').slice(0, 1000) : null,
         version_app: version,
       });
     });
@@ -200,6 +253,7 @@ export const capturarExcepcionRuta = (
 export const colaServidorParaPruebas = () => cola;
 export const reiniciarColaServidor = () => {
   cola = [];
+  correos.clear();
   if (temporizador) clearTimeout(temporizador);
   temporizador = null;
 };

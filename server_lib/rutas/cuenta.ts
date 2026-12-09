@@ -7,10 +7,11 @@ import { CUENTA_DEMO, clienteAdmin, contextoDe, exigirUsuario, rateLimiter, regi
 import { type DestinoAviso, cronAutorizado, enviarAvisosRacha } from '../avisosRacha.ts';
 import { esUltimoAdmin } from '../superadmin.ts';
 import express from 'express';
-import { type CategoriaPropia, type CuerpoAtajo, type MovimientoPrevio, type MovimientoReciente, MINUTOS_GEMELO, buscarGemelo, categoriaPorHistorial, generarLlave, hashLlave, idDesdeClaveIdempotencia, llaveDeCabecera, mensajeDeError, mensajeDeOmision, mensajeDeRegistro, movimientoDesdeAtajo, nombreDeCategoria, normalizarMensajeBancolombia, normalizarNotificacionNequi, pareceAvisoDelBanco, pistaDeLlave, resolverCategoria, seleccionarCuentaDeBanco, seleccionarCuentaNequi } from '../atajos.ts';
+import { type CategoriaPropia, type CuerpoAtajo, type MovimientoPrevio, type MovimientoReciente, MINUTOS_GEMELO, buscarGemelo, categoriaPorHistorial, generarLlave, hashLlave, idDesdeClaveIdempotencia, llaveDeCabecera, mensajeDeError, mensajeDeOmision, mensajeDeRegistro, motivoLlaveRechazada, movimientoDesdeAtajo, nombreDeCategoria, normalizarMensajeBancolombia, normalizarNotificacionNequi, pareceAvisoDelBanco, pistaDeLlave, resolverCategoria, seleccionarCuentaDeBanco, seleccionarCuentaNequi } from '../atajos.ts';
 import { randomUUID } from 'node:crypto';
 import { validarApodo } from '../../src/lib/apodo.ts';
 import { validarFirmaWebhookResend } from '../firmaWebhookResend.ts';
+import { NOTA_REGISTRO, QUIEN_REGISTRO } from '../registroEventos.ts';
 
 export const rutasCuenta = Router();
 
@@ -461,16 +462,38 @@ rutasCuenta.post('/api/atajo/movimiento', async (req, res) => {
   try {
     const { data: fila, error: errorLlave } = await cliente
       .from('llaves_atajo')
-      .select('user_id, revocada_en')
+      .select('user_id, pista, revocada_en')
       .eq('hash', hashLlave(llave))
-      .single();
+      .maybeSingle();
+
+    // Que Supabase no conteste no dice nada de la llave. Antes caía en el 401
+    // de abajo, y el teléfono le pedía a la persona crear otra llave y volver a
+    // instalar todos sus atajos por una caída de un minuto.
+    if (errorLlave) {
+      console.error('Error validando llave de atajo:', errorLlave);
+      res.locals[NOTA_REGISTRO] = `Supabase no respondió al validar la llave: ${errorLlave.message}`;
+      return fallar(503, 'No pude revisar tu llave en este momento. Vuelve a intentarlo en un minuto');
+    }
 
     // Mismo mensaje tanto si la llave no existe como si fue revocada: decir
     // "esta llave fue revocada" a quien no la tiene confirmaría que otra
-    // llave, la que sí probó, existe de verdad.
-    if (errorLlave || !fila || fila.revocada_en) {
+    // llave, la que sí probó, existe de verdad. El porqué va solo a Auditoría.
+    if (!fila || fila.revocada_en) {
+      res.locals[NOTA_REGISTRO] = motivoLlaveRechazada(llave, fila);
+      if (fila) {
+        res.locals[QUIEN_REGISTRO] = { id: fila.user_id, email: null };
+        // En una llave revocada, `usada_en` posterior a `revocada_en` quiere
+        // decir que un atajo la sigue usando: Ajustes → Atajos lo avisa,
+        // porque esos pagos no se están anotando y el dueño no lo sabe.
+        void cliente
+          .from('llaves_atajo')
+          .update({ usada_en: new Date().toISOString() })
+          .eq('hash', hashLlave(llave))
+          .then(() => {});
+      }
       return fallar(401, 'Llave inválida o revocada. Crea una nueva en LukApp → Ajustes → Atajos');
     }
+    res.locals[QUIEN_REGISTRO] = { id: fila.user_id, email: null };
 
     const cuerpoOriginal = (req.body && typeof req.body === 'object' ? req.body : {}) as CuerpoAtajo & { solo_prueba?: unknown };
     const soloPrueba = cuerpoOriginal.solo_prueba === true || cuerpoOriginal.solo_prueba === 'true';

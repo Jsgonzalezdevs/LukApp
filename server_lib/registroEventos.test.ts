@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import express from 'express';
 import type { AddressInfo } from 'node:net';
 import {
+  type FilaEventoServidor,
+  anotarEventoServidor,
   colaServidorParaPruebas,
+  completarCorreos,
   identidadDeToken,
   middlewareRegistroEventos,
   nombreDeAccion,
@@ -64,6 +67,33 @@ describe('registro de eventos del servidor', () => {
     expect(cola[0]!.usuario_id).toBe('u1');
     expect(cola[1]!.detalle).toBe('Se cayó el modelo');
     expect(cola[2]!.usuario_id).toBeNull();
+  });
+
+  it('no junta dos fallos seguidos si el motivo es distinto', () => {
+    const base: FilaEventoServidor = {
+      tipo: 'error', origen: 'servidor', usuario_id: null, usuario_email: null, accion: 'Falló: x', ruta: '/api/x',
+      estado: 401, duracion_ms: 1, veces: 1, detalle: 'Llave ···aaaa', version_app: null,
+    };
+    anotarEventoServidor({ ...base });
+    anotarEventoServidor({ ...base });
+    anotarEventoServidor({ ...base, detalle: 'Llave ···bbbb' });
+    expect(colaServidorParaPruebas().map((f) => [f.detalle, f.veces])).toEqual([['Llave ···aaaa', 2], ['Llave ···bbbb', 1]]);
+  });
+
+  it('pone el correo a las filas que solo traen usuario, buscando una vez por persona', async () => {
+    const fila = (usuario_id: string | null, usuario_email: string | null): FilaEventoServidor => ({
+      tipo: 'actividad', origen: 'servidor', usuario_id, usuario_email, accion: 'a', ruta: '/api/a',
+      estado: 200, duracion_ms: 1, veces: 1, detalle: null, version_app: null,
+    });
+    const lote = [fila('u1', null), fila('u1', null), fila('u2', 'ya@tiene.co'), fila(null, null), fila('u3', null)];
+    const pedidos: string[] = [];
+    await completarCorreos(lote, async (id) => {
+      pedidos.push(id);
+      if (id === 'u3') throw new Error('Auth no responde');
+      return `${id}@correo.co`;
+    });
+    expect(pedidos).toEqual(['u1', 'u3']);
+    expect(lote.map((f) => f.usuario_email)).toEqual(['u1@correo.co', 'u1@correo.co', 'ya@tiene.co', null, null]);
   });
 
   it('limpia la búsqueda para que no rompa el filtro de PostgREST', () => {

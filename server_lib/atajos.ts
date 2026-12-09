@@ -152,6 +152,39 @@ export const idDesdeClaveIdempotencia = (usuario: string, clave: string, evento:
 /** Los últimos cuatro caracteres: lo justo para reconocerla en una lista. */
 export const pistaDeLlave = (llave: string): string => llave.trim().slice(-4);
 
+/** Cuántos caracteres tiene una llave bien copiada: el prefijo y 32 bytes en base64url. */
+export const LARGO_LLAVE = PREFIJO_LLAVE.length + Math.ceil((32 * 8) / 6);
+
+/**
+ * Por qué no valió una llave, en palabras para la Auditoría.
+ *
+ * Esto NUNCA se le contesta al teléfono: a quien llama se le dice siempre lo
+ * mismo, para no confirmarle a un extraño que una llave existe. Pero a quien
+ * administra le sirve saber cuál de las tres cosas pasó, porque cada una se
+ * arregla distinto: una revocada que sigue en un atajo, una cuenta que se borró
+ * con el atajo todavía instalado, o una llave que se pegó a medias.
+ *
+ * Si lo que llegó ni siquiera parece una llave no se muestra ni un carácter:
+ * pudo ser una contraseña pegada en el campo equivocado.
+ */
+export const motivoLlaveRechazada = (
+  llave: string,
+  fila: { pista?: string | null; revocada_en: string | null } | null,
+): string => {
+  const limpia = llave.trim();
+  if (fila?.revocada_en) {
+    const dia = new Date(fila.revocada_en).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+    return `La llave ···${fila.pista || pistaDeLlave(limpia)} se revocó el ${dia} y un atajo la sigue usando.`;
+  }
+  if (!limpia.startsWith(PREFIJO_LLAVE)) {
+    return `Lo que llegó no es una llave de LukApp (${limpia.length} caracteres, no empieza por ${PREFIJO_LLAVE}).`;
+  }
+  if (limpia.length !== LARGO_LLAVE) {
+    return `La llave ···${pistaDeLlave(limpia)} llegó incompleta o con algo de más: ${limpia.length} caracteres en vez de ${LARGO_LLAVE}.`;
+  }
+  return `La llave ···${pistaDeLlave(limpia)} no existe: se borró con su cuenta o nunca se creó.`;
+};
+
 /**
  * La llave que trae una cabecera HTTP.
  *

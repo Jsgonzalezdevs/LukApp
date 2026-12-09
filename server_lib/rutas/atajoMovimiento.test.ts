@@ -2,7 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import express from 'express';
 import type { AddressInfo } from 'node:net';
 import { type Server, request } from 'node:http';
-import { hashLlave } from '../atajos.ts';
+import { LARGO_LLAVE, generarLlave, hashLlave } from '../atajos.ts';
+import { colaServidorParaPruebas, middlewareRegistroEventos, reiniciarColaServidor } from '../registroEventos.ts';
 
 /**
  * La ruta que llama el iPhone, de punta a punta: llave, lectura del aviso,
@@ -20,13 +21,14 @@ vi.mock('../nucleo.ts', async (original) => ({
   clienteAdmin: () => estado.cliente,
 }));
 
-const crearCliente = (tablas: Tablas) => ({
+const crearCliente = (tablas: Tablas, caidas: readonly string[] = []) => ({
   from: (tabla: string) => {
     let filas = [...(tablas[tabla] ?? [])];
     let modo: 'select' | 'insert' | 'update' = 'select';
-    let unica = false;
+    let unica: false | 'una' | 'quizas' = false;
     let carga: Fila = {};
     const resolver = () => {
+      if (caidas.includes(tabla)) return { data: null, error: { message: 'fetch failed' } };
       if (modo === 'insert') {
         const lista = (tablas[tabla] ??= []);
         if (lista.some((f) => f.id === carga.id)) return { error: { message: 'duplicate key value violates unique constraint' } };
@@ -37,6 +39,7 @@ const crearCliente = (tablas: Tablas) => ({
         for (const f of filas) Object.assign(f, carga);
         return { error: null };
       }
+      if (unica === 'quizas' && filas.length === 0) return { data: null, error: null };
       if (unica) return filas.length === 1 ? { data: filas[0], error: null } : { data: null, error: { message: 'sin filas' } };
       return { data: filas, error: null };
     };
@@ -49,7 +52,8 @@ const crearCliente = (tablas: Tablas) => ({
       gte: (c: string, v: string) => { filas = filas.filter((f) => typeof f[c] === 'string' && (f[c] as string) >= v); return consulta; },
       order: () => consulta,
       limit: (n: number) => { filas = filas.slice(0, n); return consulta; },
-      single: () => { unica = true; return consulta; },
+      single: () => { unica = 'una'; return consulta; },
+      maybeSingle: () => { unica = 'quizas'; return consulta; },
       insert: (fila: Fila) => { modo = 'insert'; carga = fila; return consulta; },
       update: (cambios: Fila) => { modo = 'update'; carga = cambios; return consulta; },
       then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => Promise.resolve(resolver()).then(ok, ko),
@@ -69,6 +73,7 @@ let base = '';
 beforeAll(async () => {
   const { rutasCuenta } = await import('./cuenta.ts');
   const app = express();
+  app.use(middlewareRegistroEventos('9.9.9'));
   app.use(express.json());
   app.use(rutasCuenta);
   servidor = app.listen(0);
@@ -76,9 +81,13 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
 });
 
-afterAll(() => new Promise<void>((listo) => servidor.close(() => listo())));
+afterAll(() => {
+  reiniciarColaServidor();
+  return new Promise<void>((listo) => servidor.close(() => listo()));
+});
 
 beforeEach(() => {
+  reiniciarColaServidor();
   tablas = {
     llaves_atajo: [
       { hash: hashLlave(LLAVE), user_id: USUARIO, revocada_en: null },
@@ -114,6 +123,9 @@ const enviar = (cuerpo: unknown, llave: string | null = LLAVE) =>
 
 const guardados = () => tablas.transacciones.filter((t) => t.id !== 'viejo');
 
+/** El registro de Auditoría se escribe en `finish`, un instante después de que llega la respuesta. */
+const esperar = () => new Promise((listo) => setTimeout(listo, 20));
+
 describe('POST /api/atajo/movimiento', () => {
   it('sin llave o con una revocada responde 401 con un mensaje para la notificación', async () => {
     const sin = await enviar({ monto: 1000, comercio: 'X' }, null);
@@ -124,6 +136,58 @@ describe('POST /api/atajo/movimiento', () => {
     expect(revocada.status).toBe(401);
     expect(revocada.json.success).toBe(false);
     expect(revocada.json.estado).toBe('error');
+  });
+
+  it('a Auditoría le dice de quién era la llave revocada y por qué falló, sin contárselo al teléfono', async () => {
+    const revocada = await enviar({ monto: 1000, comercio: 'X' }, 'atj_revocada');
+    expect(revocada.json.error).toBe('Llave inválida o revocada. Crea una nueva en LukApp → Ajustes → Atajos');
+    expect(JSON.stringify(revocada.json)).not.toContain('2026-10-31');
+    await esperar();
+
+    const [fila] = colaServidorParaPruebas();
+    expect(fila).toMatchObject({ tipo: 'error', estado: 401, usuario_id: USUARIO });
+    // 2026-11-01 00:00 UTC todavía es 31 de octubre en Colombia.
+    expect(fila!.detalle).toBe(
+      'Llave inválida o revocada. Crea una nueva en LukApp → Ajustes → Atajos\n'
+      + 'La llave ···cada se revocó el 2026-10-31 y un atajo la sigue usando.',
+    );
+    // La huella para que Ajustes → Atajos avise que un atajo quedó con la llave vieja.
+    expect(tablas.llaves_atajo![1]!.usada_en).toEqual(expect.any(String));
+  });
+
+  it('una llave que no existe queda en Auditoría sin dueño, con la pista de qué pasó', async () => {
+    expect(LARGO_LLAVE).toBe(generarLlave().length);
+    await enviar({ monto: 1000, comercio: 'X' }, 'atj_cortada');
+    await enviar({ monto: 1000, comercio: 'X' }, `atj_${'x'.repeat(LARGO_LLAVE - 4)}`);
+    await enviar({ monto: 1000, comercio: 'X' }, 'clave-del-banco');
+    await esperar();
+
+    const filas = colaServidorParaPruebas();
+    expect(filas.map((f) => [f.estado, f.usuario_id])).toEqual([[401, null], [401, null], [401, null]]);
+    expect(filas[0]!.detalle).toContain('La llave ···tada llegó incompleta o con algo de más: 11 caracteres en vez de 47.');
+    expect(filas[1]!.detalle).toContain('La llave ···xxxx no existe: se borró con su cuenta o nunca se creó.');
+    // Lo que no parece una llave pudo ser una contraseña: no se guarda ni un pedazo.
+    expect(filas[2]!.detalle).toContain('Lo que llegó no es una llave de LukApp (15 caracteres, no empieza por atj_).');
+    expect(filas[2]!.detalle).not.toContain('anco');
+  });
+
+  it('si Supabase no responde al validar la llave, pide reintentar en vez de mandar a crear otra', async () => {
+    estado.cliente = crearCliente(tablas, ['llaves_atajo']);
+    const r = await enviar({ monto: 1000, comercio: 'X' });
+    expect(r.status).toBe(503);
+    expect(r.json.mensaje).toBe('⚠️ LukApp no anotó el movimiento: No pude revisar tu llave en este momento. Vuelve a intentarlo en un minuto');
+    expect(guardados()).toHaveLength(0);
+    await esperar();
+    expect(colaServidorParaPruebas()[0]!.detalle).toContain('Supabase no respondió al validar la llave: fetch failed');
+  });
+
+  it('lo que anota un atajo queda en Auditoría a nombre del dueño de la llave', async () => {
+    const r = await enviar({ precio: '32.500', lugar: 'Crepes & Waffles', categoria: '🍔 Comida', tipo: 'Gasto' });
+    expect(r.status).toBe(201);
+    await esperar();
+    expect(colaServidorParaPruebas()).toEqual([
+      expect.objectContaining({ tipo: 'actividad', accion: 'Registró un movimiento desde un atajo', usuario_id: USUARIO }),
+    ]);
   });
 
   it('guarda lo que pide el atajo manual: precio, lugar y categoría elegida', async () => {
