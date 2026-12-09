@@ -73,3 +73,38 @@ export const cuotaGroqDesdeCabeceras = (cabeceras: Headers): CuotaProveedorIA | 
   };
   return Object.values(cuota).some((valor) => valor !== null) ? cuota : null;
 };
+
+const MS_POR_MINUTO = 60_000;
+
+export interface CuotaMinutoVigente {
+  tokensRestantesMinuto: number | null;
+  porcentajeUsado: number | null;
+}
+
+/**
+ * Las cabeceras son una foto del instante de la respuesta, pero Groq repone
+ * la cuota por minuto de forma continua (límite/60 tokens por segundo): un
+ * minuto sin consultas basta para que vuelva a estar completa. Sin esta
+ * proyección el panel repetía la última foto hasta la siguiente consulta.
+ */
+export const cuotaMinutoVigente = (
+  cuota: (Pick<CuotaProveedorIA, 'limiteTokensMinuto' | 'tokensRestantesMinuto'> & { observadaEn: string }) | null,
+  ahoraMs: number,
+): CuotaMinutoVigente => {
+  const limite = cuota?.limiteTokensMinuto;
+  const restantes = cuota?.tokensRestantesMinuto ?? null;
+  if (!cuota || !limite || restantes === null) {
+    return { tokensRestantesMinuto: restantes, porcentajeUsado: null };
+  }
+
+  const observadaMs = Date.parse(cuota.observadaEn);
+  // Un reloj del servidor por detrás de la fecha guardada no debe gastar cuota.
+  const transcurridoMs = Number.isFinite(observadaMs) ? Math.max(0, ahoraMs - observadaMs) : MS_POR_MINUTO;
+  const repuestos = limite * Math.min(transcurridoMs, MS_POR_MINUTO) / MS_POR_MINUTO;
+  const vigentes = Math.min(limite, Math.round(Math.min(restantes, limite) + repuestos));
+
+  return {
+    tokensRestantesMinuto: vigentes,
+    porcentajeUsado: Number((Math.max(0, 1 - vigentes / limite) * 100).toFixed(2)),
+  };
+};

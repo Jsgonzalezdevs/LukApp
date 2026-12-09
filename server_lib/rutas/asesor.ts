@@ -8,7 +8,7 @@ import { CONTEXTO_PRODUCTO_LUKAPP } from '../../src/lib/contextoProductoIA.ts';
 import { type ClienteAdmin, clienteAdmin, exigirAdmin, exigirConfiguracionSegura, exigirPermiso, exigirUsuario, rateLimiter } from '../nucleo.ts';
 import { type FilaFinanciera, construirPerfilFinancieroCompleto, huellaPerfilFinanciero } from '../perfilAsesor.ts';
 import { INSTRUCCIONES_BLOQUES_ASESOR, extraerPropuestaModelo, extraerSeguimientosModelo, interpretarRespuestaModelo, quitarDetallesInternos, quitarMontosRepetidos, serializarRespuestaVisual } from '../../src/lib/bloquesAsesor.ts';
-import { LIMITE_TOKENS_DIARIOS_REFERENCIA_GROQ_GRATIS } from '../usoProveedorIA.ts';
+import { LIMITE_TOKENS_DIARIOS_REFERENCIA_GROQ_GRATIS, cuotaMinutoVigente } from '../usoProveedorIA.ts';
 import { MAX_CARACTERES_MEMORIA_ASESOR, MAX_CARACTERES_PERFIL_INSIGHTS, MAX_CARACTERES_PREGUNTA_ASESOR, MAX_TOKENS_RESPUESTA_ASESOR, acotarHistorialAsesor, caracteresContextoDisponibles, compactarParaIA, insightsSiguenVigentes, recortarConMuestras } from '../presupuestoAsesor.ts';
 import { MAX_FILAS_TELEMETRIA_IA_HOY, asegurarDiaActualMetricas, cargarTelemetriaIADeHoy, consumoPorUsuarioDesdePeticiones, cuotaProveedorDesdeFila, metricasIA, registrarUsoIA } from '../telemetriaIA.ts';
 import { RESPUESTA_TEMA_TECNICO, clasificarAlcanceAsesor } from '../../src/lib/alcanceAsesor.ts';
@@ -162,9 +162,7 @@ rutasAsesor.get('/api/metricas-ia', async (req, res) => {
     ? Math.round(latenciasMs.reduce((a, b) => a + b, 0) / latenciasMs.length)
     : 0;
 
-  const porcentajeCapacidadTokens = cuotaProveedor?.limiteTokensMinuto && cuotaProveedor.tokensRestantesMinuto !== null
-    ? Number((Math.max(0, 1 - cuotaProveedor.tokensRestantesMinuto / cuotaProveedor.limiteTokensMinuto) * 100).toFixed(2))
-    : null;
+  const cuotaMinuto = cuotaMinutoVigente(cuotaProveedor, Date.now());
 
   return res.status(200).json({
     success: true,
@@ -178,10 +176,10 @@ rutasAsesor.get('/api/metricas-ia', async (req, res) => {
     llamadasExitosas: llamadasExitosasHoy,
     llamadasFallback: llamadasFallbackHoy,
     limiteTokensProveedorMinuto: cuotaProveedor?.limiteTokensMinuto ?? null,
-    tokensProveedorRestantesMinuto: cuotaProveedor?.tokensRestantesMinuto ?? null,
+    tokensProveedorRestantesMinuto: cuotaMinuto.tokensRestantesMinuto,
     limiteSolicitudesProveedorDia: cuotaProveedor?.limiteSolicitudesDia ?? null,
     solicitudesProveedorRestantesDia: cuotaProveedor?.solicitudesRestantesDia ?? null,
-    porcentajeCapacidadTokens,
+    porcentajeCapacidadTokens: cuotaMinuto.porcentajeUsado,
     cuotaProveedorObservadaEn: cuotaProveedor?.observadaEn ?? null,
     latenciaPromedioMs: latenciaPromedio,
     costoEstimadoCop: 0,

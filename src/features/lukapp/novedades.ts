@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.4.1', fecha: '2026-12-09', texto: 'En el monitor de IA del superadmin, la capacidad de tokens por minuto ya se va liberando sola con el paso de los segundos, como lo hace Groq, en vez de quedarse con la cifra de la última consulta. ⏱️' },
   { version: '12.4.0', fecha: '2026-12-09', texto: 'Ahora nos enteramos solos cuando algo falla en la app, para arreglarlo antes de que tengas que avisarnos. Solo se anota qué tipo de acción hiciste y si salió bien; nunca tus montos ni descripciones. 🛠️' },
   { version: '12.3.2', fecha: '2026-12-09', texto: 'La analítica de tráfico ya no se queda clavada en 1.000 páginas vistas: ahora cuenta todas las visitas del rango que elijas. 📈' },
   { version: '12.3.1', fecha: '2026-12-09', texto: 'Los avisos de colores (advertencias, errores y confirmaciones) ya se leen bien en el tema claro aunque tu equipo esté en modo oscuro, y al revés. 🎨' },

@@ -136,7 +136,7 @@ export const PestanaIATokens: React.FC<{ m: MetricasIAAdmin; rol: 'admin' | 'usu
               </div>
             </div>
 
-            {/* Barra de capacidad de tokens observada en la última respuesta */}
+            {/* El servidor proyecta la última lectura al momento actual, porque Groq repone la cuota de forma continua */}
             <div className="mt-4">
               <div className="flex justify-between text-xs font-medium text-[var(--fin-ink-soft)] mb-2">
                 <span>Capacidad de tokens por minuto</span>
@@ -156,7 +156,7 @@ export const PestanaIATokens: React.FC<{ m: MetricasIAAdmin; rol: 'admin' | 'usu
               </div>
               <p className="mt-2 text-[10px] text-[var(--fin-ink-faint)]">
                 {metricasIA.cuotaProveedorObservadaEn
-                  ? `Última lectura del proveedor: ${formatearFechaHoraConsulta(metricasIA.cuotaProveedorObservadaEn)}. Los límites se renuevan según su ventana, no a medianoche de LukApp.`
+                  ? `Estimado desde la última lectura del proveedor: ${formatearFechaHoraConsulta(metricasIA.cuotaProveedorObservadaEn)}. Groq repone la cuota de forma continua: un minuto sin consultas la deja completa.`
                   : 'La capacidad real se muestra cuando el proveedor responde la próxima consulta.'}
               </p>
               {metricasIA.limiteTokensDiariosReferencia !== null && (

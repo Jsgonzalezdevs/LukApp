@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   cuotaGroqDesdeCabeceras,
+  cuotaMinutoVigente,
   LIMITE_TOKENS_DIARIOS_REFERENCIA_GROQ_GRATIS,
   usoDesdeRespuestaChat,
   usoDesdeRespuestaClaude,
@@ -45,5 +46,41 @@ describe('uso del proveedor de IA', () => {
 
   it('no convierte cabeceras ausentes en una cuota de cero', () => {
     expect(cuotaGroqDesdeCabeceras(new Headers())).toBeNull();
+  });
+});
+
+describe('cuota por minuto vigente', () => {
+  const observadaEn = '2026-12-09T15:24:17.000Z';
+  const observadaMs = Date.parse(observadaEn);
+  const cuota = { limiteTokensMinuto: 8000, tokensRestantesMinuto: 5095, observadaEn };
+
+  it('en el instante de la lectura repite lo que dijo el proveedor', () => {
+    expect(cuotaMinutoVigente(cuota, observadaMs)).toEqual({ tokensRestantesMinuto: 5095, porcentajeUsado: 36.31 });
+  });
+
+  it('repone límite/60 tokens por segundo mientras no haya consultas', () => {
+    // 10 s a 8000/60 tokens por segundo son 1333 tokens repuestos.
+    expect(cuotaMinutoVigente(cuota, observadaMs + 10_000)).toEqual({ tokensRestantesMinuto: 6428, porcentajeUsado: 19.65 });
+  });
+
+  it('un minuto después de la última consulta la cuota está completa', () => {
+    expect(cuotaMinutoVigente(cuota, observadaMs + 60_000)).toEqual({ tokensRestantesMinuto: 8000, porcentajeUsado: 0 });
+    expect(cuotaMinutoVigente(cuota, observadaMs + 3_600_000)).toEqual({ tokensRestantesMinuto: 8000, porcentajeUsado: 0 });
+  });
+
+  it('una cuota agotada se repone igual, sin pasar del límite', () => {
+    const agotada = { ...cuota, tokensRestantesMinuto: 0 };
+    expect(cuotaMinutoVigente(agotada, observadaMs)).toEqual({ tokensRestantesMinuto: 0, porcentajeUsado: 100 });
+    expect(cuotaMinutoVigente(agotada, observadaMs + 30_000)).toEqual({ tokensRestantesMinuto: 4000, porcentajeUsado: 50 });
+  });
+
+  it('un reloj atrasado no gasta cuota que nadie consumió', () => {
+    expect(cuotaMinutoVigente(cuota, observadaMs - 5_000)).toEqual({ tokensRestantesMinuto: 5095, porcentajeUsado: 36.31 });
+  });
+
+  it('sin límite o sin lectura no inventa un porcentaje', () => {
+    expect(cuotaMinutoVigente(null, observadaMs)).toEqual({ tokensRestantesMinuto: null, porcentajeUsado: null });
+    expect(cuotaMinutoVigente({ ...cuota, limiteTokensMinuto: null }, observadaMs)).toEqual({ tokensRestantesMinuto: 5095, porcentajeUsado: null });
+    expect(cuotaMinutoVigente({ ...cuota, tokensRestantesMinuto: null }, observadaMs)).toEqual({ tokensRestantesMinuto: null, porcentajeUsado: null });
   });
 });
