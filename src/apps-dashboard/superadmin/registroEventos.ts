@@ -1,10 +1,13 @@
 /**
  * Estado de las listas «Actividad» y «Fallos» de la pestaña Auditoría: pide
- * de a 100 eventos y sigue hacia atrás con «Cargar más».
+ * de a 100 eventos y sigue hacia atrás con «Cargar más». También el resumen de
+ * uso por app y de fallos más repetidos.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tokenSesion } from './sesion';
 import { apiUrl } from '../../lib/api';
+import type { GrupoApp } from '../../lib/clienteApp';
+import { nombresTecnicos } from './explicarEvento';
 
 export type TipoEvento = 'actividad' | 'error';
 export type OrigenEvento = 'app' | 'servidor';
@@ -38,7 +41,22 @@ interface RespuestaEventos {
   error?: string;
 }
 
-export const useRegistroEventos = (tipo: TipoEvento, origen: OrigenEvento | null, buscar: string) => {
+/** Un evento concreto, para ver solo sus repeticiones (se elige en «Lo que más falla»). */
+export interface EventoExacto {
+  accion: string;
+  ruta: string | null;
+}
+
+export interface FiltrosEventos {
+  origen: OrigenEvento | null;
+  app: GrupoApp | null;
+  buscar: string;
+  /** Solo lo de esta persona («Ver actividad» desde Usuarios). */
+  correo: string | null;
+  exacto: EventoExacto | null;
+}
+
+export const useRegistroEventos = (tipo: TipoEvento, { origen, app, buscar, correo, exacto }: FiltrosEventos) => {
   const [eventos, setEventos] = useState<EventoRegistro[]>([]);
   const [hayMas, setHayMas] = useState(false);
   const [cargando, setCargando] = useState(false);
@@ -56,7 +74,17 @@ export const useRegistroEventos = (tipo: TipoEvento, origen: OrigenEvento | null
       const token = await tokenSesion();
       const params = new URLSearchParams({ tipo });
       if (origen) params.set('origen', origen);
-      if (buscar.trim().length >= 2) params.set('buscar', buscar.trim());
+      if (app) params.set('app', app);
+      if (correo) params.set('correo', correo);
+      if (exacto) {
+        params.set('accion', exacto.accion);
+        if (exacto.ruta) params.set('ruta', exacto.ruta);
+      }
+      if (buscar.trim().length >= 2) {
+        params.set('buscar', buscar.trim());
+        // Lo que se lee en pantalla («movimientos») no es lo guardado («transacciones»).
+        for (const tecnico of nombresTecnicos(buscar)) params.append('tambien', tecnico);
+      }
       if (antes) params.set('antes', antes);
       const res = await fetch(apiUrl(`/api/registro-eventos?${params.toString()}`), {
         headers: { Authorization: `Bearer ${token}` },
@@ -76,7 +104,7 @@ export const useRegistroEventos = (tipo: TipoEvento, origen: OrigenEvento | null
     } finally {
       if (numero === pedido.current) setCargando(false);
     }
-  }, [tipo, origen, buscar]);
+  }, [tipo, origen, app, buscar, correo, exacto]);
 
   useEffect(() => {
     // Espera un momento mientras se escribe en el buscador.
@@ -91,4 +119,60 @@ export const useRegistroEventos = (tipo: TipoEvento, origen: OrigenEvento | null
   }, [eventos, pedir]);
 
   return { eventos, hayMas, cargando, error, faltaMigracion, resumen, recargar, cargarMas };
+};
+
+export interface UsoApp {
+  grupo: GrupoApp;
+  personas: number;
+  aperturas: number;
+  versiones: { version: string; personas: number }[];
+}
+
+export interface FalloFrecuente {
+  origen: OrigenEvento;
+  accion: string;
+  ruta: string | null;
+  estado: number | null;
+  veces: number;
+  personas: number;
+  ultimo: string;
+}
+
+export interface ResumenRegistro {
+  dias: number;
+  usoPorApp: UsoApp[];
+  fallosFrecuentes: FalloFrecuente[];
+  parcial: boolean;
+}
+
+/** Resumen de uso por app (en los últimos `dias`) y de fallos más repetidos (24 h). */
+export const useResumenRegistro = (dias: number) => {
+  const [resumen, setResumen] = useState<ResumenRegistro | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const pedido = useRef(0);
+
+  const recargar = useCallback(async () => {
+    const numero = ++pedido.current;
+    setCargando(true);
+    try {
+      const token = await tokenSesion();
+      const res = await fetch(apiUrl(`/api/registro-eventos/resumen?dias=${dias}`), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const datos = (await res.json().catch(() => null)) as Partial<ResumenRegistro> | null;
+      if (numero !== pedido.current) return;
+      // Si falla, la lista sigue sirviendo: el resumen simplemente no se muestra.
+      setResumen(res.ok && datos?.usoPorApp && datos.fallosFrecuentes ? (datos as ResumenRegistro) : null);
+    } catch {
+      if (numero === pedido.current) setResumen(null);
+    } finally {
+      if (numero === pedido.current) setCargando(false);
+    }
+  }, [dias]);
+
+  useEffect(() => {
+    void recargar();
+  }, [recargar]);
+
+  return { resumen, cargando, recargar };
 };

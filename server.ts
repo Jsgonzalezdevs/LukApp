@@ -54,6 +54,7 @@ app.use('/api', cors({
     'Content-Type',
     'X-Api-Key',
     'X-Lukapp-Cliente',
+    'X-Lukapp-Version',
     'X-Lukapp-Transcription-Mode',
     'X-Lukapp-Vocabulario',
   ],

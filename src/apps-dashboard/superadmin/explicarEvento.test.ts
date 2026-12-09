@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duracionLegible, explicarEvento, lugarCorto, lugarLargo, nombreEstado } from './explicarEvento';
+import { duracionLegible, explicarEvento, lugarCorto, lugarLargo, nombreEstado, nombresTecnicos } from './explicarEvento';
 
 type Base = Parameters<typeof explicarEvento>[0];
 
@@ -118,5 +118,30 @@ describe('contexto del evento', () => {
     expect(duracionLegible(2500)).toBe('2,5 s · lento');
     expect(nombreEstado(201)).toBe('Creado');
     expect(nombreEstado(418)).toBe('Rechazado');
+  });
+});
+
+describe('nombresTecnicos', () => {
+  it('traduce lo que se lee en pantalla a lo que está guardado', () => {
+    expect(nombresTecnicos('movimientos')).toEqual(expect.arrayContaining(['transacciones', 'revisiones_dudosas']));
+    // «cajita_movimientos» ya lo encuentra la palabra misma: no hace falta mandarlo.
+    expect(nombresTecnicos('movimientos')).not.toContain('cajita_movimientos');
+    expect(nombresTecnicos('actualizó su racha')).toEqual(['sincronizar_racha']);
+    expect(nombresTecnicos('mensaje del chat')).toEqual(['Guardó mensaje del asesor']);
+    // Sin tildes y sin importar mayúsculas.
+    expect(nombresTecnicos('ABRIO LUKAPP')).toEqual(['Abrió la app']);
+    expect(nombresTecnicos('código de la app')).toEqual(['Error de JavaScript']);
+  });
+
+  it('las rutas con id se buscan por lo que va antes del id', () => {
+    expect(nombresTecnicos('documento de la IA')).toContain('/api/superadmin/ia/conocimiento');
+    expect(nombresTecnicos('documento de la IA').some((t) => t.includes(':'))).toBe(false);
+  });
+
+  it('no agrega nada si lo escrito ya es técnico, es muy corto o no existe', () => {
+    expect(nombresTecnicos('transacciones')).toEqual([]);
+    expect(nombresTecnicos('mo')).toEqual([]);
+    expect(nombresTecnicos('ana@correo.co')).toEqual([]);
+    expect(nombresTecnicos('a'.repeat(3), 2).length).toBeLessThanOrEqual(2);
   });
 });

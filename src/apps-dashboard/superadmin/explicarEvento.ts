@@ -10,6 +10,7 @@
  * una tabla o ruta nueva nunca deja el registro en blanco.
  */
 import type { EventoRegistro } from './registroEventos';
+import type { GrupoApp } from '../../lib/clienteApp';
 
 export interface ExplicacionEvento {
   /** Frase corta para la fila de la lista. */
@@ -563,7 +564,49 @@ export const explicarEvento = (e: Evento): ExplicacionEvento => {
 };
 
 // ---------------------------------------------------------------------------
+// Búsqueda: lo que se lee en pantalla no es lo que está guardado. Quien busca
+// «movimientos» quiere las filas «Guardó · transacciones»; esto le dice al
+// servidor qué nombres técnicos buscar además de lo escrito.
+
+const sinTildes = (texto: string) => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/** Cada texto legible con el nombre técnico que lo encuentra en `accion` o `ruta`. */
+const INDICE_BUSQUEDA: readonly { legible: string; tecnico: string }[] = [
+  ...Object.entries(TABLAS).map(([nombre, t]) => ({ legible: t.cosa, tecnico: nombre })),
+  ...Object.entries(RPCS).flatMap(([nombre, r]) => [r.titulo, r.infinitivo].map((legible) => ({ legible, tecnico: nombre }))),
+  ...RUTAS.flatMap((r) => {
+    // Las rutas con `:id` se buscan por lo que va antes: los dos puntos no pasan la limpieza del servidor.
+    const tecnicos = r.nombre ? [r.nombre] : r.claves.map((c) => c.split(' ')[1]!.split('/:')[0]!);
+    return [r.titulo, r.infinitivo].flatMap((legible) => tecnicos.map((tecnico) => ({ legible, tecnico })));
+  }),
+  ...Object.entries(AUTH_RECHAZADA).map(([nombre, a]) => ({ legible: a.titulo, tecnico: nombre })),
+  { legible: 'No pudo iniciar sesión', tecnico: 'Inicio de sesión rechazado' },
+  { legible: 'Error en el código de la app', tecnico: 'Error de JavaScript' },
+  { legible: 'Error en una tarea en segundo plano', tecnico: 'Promesa rechazada sin manejar' },
+  { legible: 'Se cayó una pantalla', tecnico: 'Pantalla caída' },
+].map(({ legible, tecnico }) => ({ legible: sinTildes(legible), tecnico }));
+
+/** Nombres técnicos que corresponden a lo escrito. Vacío si no hay ninguno o si es muy corto. */
+export const nombresTecnicos = (texto: string, maximo = 15): string[] => {
+  const buscado = sinTildes(texto.trim());
+  if (buscado.length < 3) return [];
+  const encontrados = new Set<string>();
+  for (const { legible, tecnico } of INDICE_BUSQUEDA) {
+    if (legible.includes(buscado) && !sinTildes(tecnico).includes(buscado)) encontrados.add(tecnico);
+  }
+  return [...encontrados].slice(0, maximo);
+};
+
+// ---------------------------------------------------------------------------
 // Datos de contexto que salen en la fila y en el detalle.
+
+/** Cómo se llama cada tipo de app en los filtros y las tarjetas. */
+export const NOMBRE_GRUPO_APP: Record<GrupoApp, string> = {
+  play: 'Play Store',
+  pwa: 'PWA',
+  navegador: 'Navegador',
+  'otra-app': 'Navegador de otra app',
+};
 
 /** Desde qué app, en corto: «App de Play Store», «PWA · celular». */
 export const lugarCorto = (e: Pick<EventoRegistro, 'origen' | 'dispositivo'>): string =>

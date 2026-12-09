@@ -8,15 +8,22 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { type AuditoriaAdmin } from './auditoria';
 import {
+  type EventoExacto,
   type EventoRegistro,
+  type FalloFrecuente,
   type OrigenEvento,
+  type ResumenRegistro,
   type TipoEvento,
+  type UsoApp,
   useRegistroEventos,
+  useResumenRegistro,
 } from './registroEventos';
 import {
+  NOMBRE_GRUPO_APP,
   anotadoPor,
   duracionLegible,
   explicarEvento,
@@ -25,6 +32,7 @@ import {
   lugarLargo,
   nombreEstado,
 } from './explicarEvento';
+import { GRUPOS_APP, type GrupoApp } from '../../lib/clienteApp';
 
 type Seccion = 'seguridad' | 'actividad' | 'fallos';
 
@@ -42,8 +50,29 @@ const fechaLarga = (iso: string) =>
 const formatoNumero = (n: number | null | undefined) =>
   n === null || n === undefined ? '—' : n.toLocaleString('es-CO');
 
-export const PestanaAuditoria: React.FC<{ a: AuditoriaAdmin }> = ({ a }) => {
-  const [seccion, setSeccion] = useState<Seccion>('seguridad');
+const plural = (n: number, uno: string, varios: string) => `${formatoNumero(n)} ${n === 1 ? uno : varios}`;
+
+/** «hace 3 min», «hace 2 h»: en los fallos frecuentes importa qué tan reciente es. */
+const hace = (iso: string) => {
+  const minutos = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (minutos < 1) return 'hace un momento';
+  if (minutos < 60) return `hace ${minutos} min`;
+  return `hace ${Math.round(minutos / 60)} h`;
+};
+
+export const PestanaAuditoria: React.FC<{
+  a: AuditoriaAdmin;
+  /** Abre la actividad de esta persona (botón «Ver actividad» de Usuarios). */
+  correo?: string | null;
+  alQuitarCorreo?: () => void;
+}> = ({ a, correo = null, alQuitarCorreo }) => {
+  const [seccion, setSeccion] = useState<Seccion>(correo ? 'actividad' : 'seguridad');
+  // Si llega otra persona desde Usuarios con la pestaña ya abierta, se va a su actividad.
+  const [correoVisto, setCorreoVisto] = useState(correo);
+  if (correo !== correoVisto) {
+    setCorreoVisto(correo);
+    if (correo && seccion === 'seguridad') setSeccion('actividad');
+  }
 
   return (
     <div className="space-y-6">
@@ -73,9 +102,11 @@ export const PestanaAuditoria: React.FC<{ a: AuditoriaAdmin }> = ({ a }) => {
         ))}
       </div>
 
-      {seccion === 'seguridad' && <ListaSeguridad a={a} />}
-      {seccion === 'actividad' && <ListaEventos key="actividad" tipo="actividad" />}
-      {seccion === 'fallos' && <ListaEventos key="fallos" tipo="error" />}
+      {seccion === 'seguridad' ? (
+        <ListaSeguridad a={a} />
+      ) : (
+        <SeccionEventos tipo={seccion === 'fallos' ? 'error' : 'actividad'} correo={correo} alQuitarCorreo={alQuitarCorreo} />
+      )}
     </div>
   );
 };
@@ -89,7 +120,6 @@ const BotonActualizar: React.FC<{ cargando: boolean; onClick: () => void }> = ({
     Actualizar
   </button>
 );
-
 const ListaSeguridad: React.FC<{ a: AuditoriaAdmin }> = ({ a }) => {
   const { logsAuditoria, loadingAuditoria, fetchAuditoria } = a;
 
@@ -153,11 +183,53 @@ const ORIGENES: { valor: OrigenEvento | null; etiqueta: string }[] = [
   { valor: 'servidor', etiqueta: 'Servidor' },
 ];
 
-const ListaEventos: React.FC<{ tipo: TipoEvento }> = ({ tipo }) => {
+const RANGOS_USO: { dias: number; etiqueta: string }[] = [
+  { dias: 1, etiqueta: '24 h' },
+  { dias: 7, etiqueta: '7 días' },
+  { dias: 30, etiqueta: '30 días' },
+];
+
+/**
+ * Actividad y Fallos comparten el resumen: se queda montado al cambiar entre
+ * las dos para no pedirlo otra vez. Cada lista tiene sus propios filtros.
+ */
+const SeccionEventos: React.FC<{ tipo: TipoEvento; correo: string | null; alQuitarCorreo?: () => void }> = ({ tipo, correo, alQuitarCorreo }) => {
+  const [dias, setDias] = useState(7);
+  const resumen = useResumenRegistro(dias);
+  return (
+    <ListaEventos
+      key={tipo}
+      tipo={tipo}
+      correo={correo}
+      alQuitarCorreo={alQuitarCorreo}
+      resumen={resumen.resumen}
+      dias={dias}
+      setDias={setDias}
+      recargarResumen={() => void resumen.recargar()}
+    />
+  );
+};
+
+const ListaEventos: React.FC<{
+  tipo: TipoEvento;
+  correo: string | null;
+  alQuitarCorreo?: () => void;
+  resumen: ResumenRegistro | null;
+  dias: number;
+  setDias: (dias: number) => void;
+  recargarResumen: () => void;
+}> = ({ tipo, correo, alQuitarCorreo, resumen, dias, setDias, recargarResumen }) => {
   const [origen, setOrigen] = useState<OrigenEvento | null>(null);
+  const [app, setApp] = useState<GrupoApp | null>(null);
   const [buscar, setBuscar] = useState('');
-  const r = useRegistroEventos(tipo, origen, buscar);
+  const [exacto, setExacto] = useState<EventoExacto | null>(null);
+  const r = useRegistroEventos(tipo, { origen, app, buscar, correo, exacto });
   const esFallo = tipo === 'error';
+
+  const elegirFallo = (f: FalloFrecuente) => {
+    setExacto({ accion: f.accion, ruta: f.ruta });
+    setBuscar('');
+  };
 
   return (
     <div className="space-y-3">
@@ -168,7 +240,13 @@ const ListaEventos: React.FC<{ tipo: TipoEvento }> = ({ tipo }) => {
             : 'Lo que guarda, edita o elimina cada persona, y cuándo entra o sale. Sin montos ni descripciones. Se guarda 30 días.'}
           {' '}Toca cualquiera para ver la explicación.
         </p>
-        <BotonActualizar cargando={r.cargando} onClick={() => void r.recargar()} />
+        <BotonActualizar
+          cargando={r.cargando}
+          onClick={() => {
+            void r.recargar();
+            recargarResumen();
+          }}
+        />
       </div>
 
       {r.resumen && (
@@ -178,16 +256,32 @@ const ListaEventos: React.FC<{ tipo: TipoEvento }> = ({ tipo }) => {
         </div>
       )}
 
+      {!esFallo && resumen && (
+        <UsoPorApp uso={resumen.usoPorApp} dias={dias} setDias={setDias} app={app} setApp={setApp} parcial={resumen.parcial} />
+      )}
+      {esFallo && resumen && <FallosFrecuentes fallos={resumen.fallosFrecuentes} elegido={exacto} alElegir={elegirFallo} />}
+
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fin-ink-faint)]" />
           <input
             value={buscar}
             onChange={(e) => setBuscar(e.target.value)}
-            placeholder="Buscar por correo, acción o mensaje..."
+            placeholder="Buscar por correo, acción o mensaje (ej. movimientos, racha)..."
             className="w-full rounded-xl border border-[var(--fin-line)] bg-[var(--fin-card)] py-2 pl-8 pr-3 text-base text-[var(--fin-ink)] outline-none sm:text-sm focus:border-[var(--fin-ink-faint)]"
           />
         </label>
+        <select
+          value={app ?? ''}
+          onChange={(e) => setApp((e.target.value || null) as GrupoApp | null)}
+          aria-label="Filtrar por app"
+          className="rounded-xl border border-[var(--fin-line)] bg-[var(--fin-card)] px-2.5 py-1.5 text-base font-bold text-[var(--fin-ink)] outline-none sm:py-2 sm:text-xs"
+        >
+          <option value="">Todas las apps</option>
+          {GRUPOS_APP.map((g) => (
+            <option key={g} value={g}>{NOMBRE_GRUPO_APP[g]}</option>
+          ))}
+        </select>
         <div className="flex rounded-xl border border-[var(--fin-line)] bg-[var(--fin-card)] p-0.5">
           {ORIGENES.map(({ valor, etiqueta }) => (
             <button
@@ -204,6 +298,21 @@ const ListaEventos: React.FC<{ tipo: TipoEvento }> = ({ tipo }) => {
         </div>
       </div>
 
+      {(correo || exacto || app) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {correo && (
+            <Filtro etiqueta={`${esFallo ? 'Fallos' : 'Actividad'} de ${correo}`} alQuitar={alQuitarCorreo} />
+          )}
+          {app && <Filtro etiqueta={`Solo ${NOMBRE_GRUPO_APP[app]}`} alQuitar={() => setApp(null)} />}
+          {exacto && (
+            <Filtro
+              etiqueta={`Solo «${explicarEvento({ tipo, origen: 'servidor', accion: exacto.accion, ruta: exacto.ruta, estado: null }).titulo}»`}
+              alQuitar={() => setExacto(null)}
+            />
+          )}
+        </div>
+      )}
+
       <div className="rounded-3xl border border-[var(--fin-line)] bg-[var(--fin-card)] p-3 shadow-sm sm:p-4">
         {r.faltaMigracion ? (
           <Vacio>
@@ -217,7 +326,11 @@ const ListaEventos: React.FC<{ tipo: TipoEvento }> = ({ tipo }) => {
             <Loader2 className="h-8 w-8 animate-spin text-[var(--fin-ink-faint)]" />
           </div>
         ) : r.eventos.length === 0 ? (
-          <Vacio>{esFallo ? 'Sin fallos registrados.' : 'Todavía no hay actividad registrada.'}</Vacio>
+          <Vacio>
+            {correo || exacto || app || buscar || origen
+              ? 'Nada con estos filtros.'
+              : esFallo ? 'Sin fallos registrados.' : 'Todavía no hay actividad registrada.'}
+          </Vacio>
         ) : (
           <ul className="divide-y divide-[var(--fin-line)]">
             {r.eventos.map((e) => <FilaEvento key={e.id} e={e} />)}
@@ -238,6 +351,130 @@ const ListaEventos: React.FC<{ tipo: TipoEvento }> = ({ tipo }) => {
     </div>
   );
 };
+
+const Filtro: React.FC<{ etiqueta: string; alQuitar?: () => void }> = ({ etiqueta, alQuitar }) => (
+  <span className="flex max-w-full items-center gap-1 rounded-full bg-[var(--fin-soft)] py-1 pl-3 pr-1 text-[11px] font-bold text-[var(--fin-ink)]">
+    <span className="truncate">{etiqueta}</span>
+    {alQuitar && (
+      <button
+        onClick={alQuitar}
+        aria-label={`Quitar filtro: ${etiqueta}`}
+        className="rounded-full p-0.5 text-[var(--fin-ink-soft)] hover:bg-[var(--fin-line)] hover:text-[var(--fin-ink)]"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    )}
+  </span>
+);
+
+const UsoPorApp: React.FC<{
+  uso: UsoApp[];
+  dias: number;
+  setDias: (dias: number) => void;
+  app: GrupoApp | null;
+  setApp: (app: GrupoApp | null) => void;
+  parcial: boolean;
+}> = ({ uso, dias, setDias, app, setApp, parcial }) => (
+  <section className="rounded-3xl border border-[var(--fin-line)] bg-[var(--fin-card)] p-4 shadow-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-sm font-extrabold text-[var(--fin-ink)]">Quién usa cada app</h3>
+      <div className="flex rounded-xl border border-[var(--fin-line)] p-0.5">
+        {RANGOS_USO.map((r) => (
+          <button
+            key={r.dias}
+            onClick={() => setDias(r.dias)}
+            aria-pressed={dias === r.dias}
+            className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+              dias === r.dias ? 'bg-[var(--fin-soft)] text-[var(--fin-ink)]' : 'text-[var(--fin-ink-faint)]'
+            }`}
+          >
+            {r.etiqueta}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {uso.map((u) => (
+        <button
+          key={u.grupo}
+          onClick={() => setApp(app === u.grupo ? null : u.grupo)}
+          aria-pressed={app === u.grupo}
+          title={app === u.grupo ? 'Quitar el filtro' : `Ver solo ${NOMBRE_GRUPO_APP[u.grupo]}`}
+          className={`flex flex-col items-start rounded-2xl border p-3 text-left transition-colors ${
+            app === u.grupo
+              ? 'border-[var(--fin-ink-faint)] bg-[var(--fin-soft)]'
+              : 'border-[var(--fin-line)] bg-[var(--fin-bg-soft)] hover:bg-[var(--fin-soft)]'
+          }`}
+        >
+          <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--fin-ink-faint)]">{NOMBRE_GRUPO_APP[u.grupo]}</p>
+          <p className="mt-0.5 text-xl font-extrabold tabular-nums text-[var(--fin-ink)]">
+            {formatoNumero(u.personas)}
+            <span className="ml-1 text-[11px] font-semibold text-[var(--fin-ink-soft)]">{u.personas === 1 ? 'persona' : 'personas'}</span>
+          </p>
+          <p className="text-[11px] text-[var(--fin-ink-soft)]">{plural(u.aperturas, 'apertura', 'aperturas')}</p>
+          {u.versiones.length > 0 && (
+            <p className="mt-1 w-full truncate text-[10px] tabular-nums text-[var(--fin-ink-faint)]" title="Versión (personas)">
+              {u.versiones.map((v) => `v${v.version} (${v.personas})`).join(' · ')}
+            </p>
+          )}
+        </button>
+      ))}
+    </div>
+
+    <p className="mt-3 text-[11px] leading-relaxed text-[var(--fin-ink-faint)]">
+      Una persona que usa dos apps cuenta en las dos. La versión es la de su último uso. La app de Play Store anota sus
+      aperturas y su versión desde v12.6.0; las personas con una versión anterior solo aparecen cuando usan algo del servidor
+      (el asesor, los pagos, los atajos).
+      {parcial && ' Hubo demasiados eventos y el conteo es aproximado.'}
+    </p>
+  </section>
+);
+
+const FallosFrecuentes: React.FC<{
+  fallos: FalloFrecuente[];
+  elegido: EventoExacto | null;
+  alElegir: (f: FalloFrecuente) => void;
+}> = ({ fallos, elegido, alElegir }) => (
+  <section className="rounded-3xl border border-[var(--fin-line)] bg-[var(--fin-card)] p-4 shadow-sm">
+    <h3 className="text-sm font-extrabold text-[var(--fin-ink)]">Lo que más falla · últimas 24 h</h3>
+    {fallos.length === 0 ? (
+      <p className="mt-2 text-xs text-[var(--fin-ink-soft)]">Nada falló en las últimas 24 horas. 🎉</p>
+    ) : (
+      <ol className="mt-2 space-y-1">
+        {fallos.map((f, i) => {
+          const x = explicarEvento({ tipo: 'error', origen: f.origen, accion: f.accion, ruta: f.ruta, estado: f.estado });
+          const activo = elegido?.accion === f.accion && elegido.ruta === f.ruta;
+          return (
+            <li key={`${f.accion}|${f.ruta ?? ''}`}>
+              <button
+                onClick={() => alElegir(f)}
+                aria-pressed={activo}
+                title="Ver solo estos fallos"
+                className={`flex w-full items-start gap-3 rounded-xl px-2 py-2 text-left text-xs transition-colors ${
+                  activo ? 'bg-[var(--fin-soft)]' : 'hover:bg-[var(--fin-bg-soft)]'
+                }`}
+              >
+                <span className="mt-0.5 w-4 shrink-0 text-right font-bold tabular-nums text-[var(--fin-ink-faint)]">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-bold text-[var(--fin-ink)]">{x.titulo}</span>
+                    {f.estado !== null && (
+                      <span className="rounded-full bg-red-500/10 px-1.5 text-[10px] font-bold tabular-nums text-red-600 dark:text-red-400">{f.estado}</span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-[var(--fin-ink-soft)]">
+                    {plural(f.veces, 'vez', 'veces')} · {f.personas > 0 ? plural(f.personas, 'persona', 'personas') : 'sin sesión'} · {hace(f.ultimo)}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    )}
+  </section>
+);
 
 const Contador: React.FC<{ etiqueta: string; valor: number | null; alerta?: boolean }> = ({ etiqueta, valor, alerta }) => (
   <div className="rounded-2xl border border-[var(--fin-line)] bg-[var(--fin-card)] px-4 py-3">
@@ -288,7 +525,7 @@ const FilaEvento: React.FC<{ e: EventoRegistro }> = ({ e }) => {
             {e.usuario_email ?? 'Sin sesión'}
             {' · '}
             {lugarCorto(e)}
-            {e.version_app ? ` · v${e.version_app}` : ''}
+            {e.version_app && !e.version_app.startsWith('api-') ? ` · v${e.version_app}` : ''}
             {e.duracion_ms !== null ? ` · ${e.duracion_ms} ms` : ''}
           </span>
           {esFallo && e.detalle && !abierta && (
@@ -305,6 +542,18 @@ const FilaEvento: React.FC<{ e: EventoRegistro }> = ({ e }) => {
   );
 };
 
+/**
+ * Desde v12.7.0 el servidor guarda la versión de la app; si la app no la dijo,
+ * la suya con «api-» delante. Antes guardaba siempre la del servidor, sin marca:
+ * esas filas viejas no traen `dispositivo`.
+ */
+const etiquetaVersion = (e: EventoRegistro): [string, string] => {
+  const version = e.version_app ?? '';
+  if (version.startsWith('api-')) return ['Versión del servidor', `v${version.slice(4)} (la app no dijo la suya)`];
+  if (e.origen === 'servidor' && !e.dispositivo) return ['Versión del servidor', `v${version}`];
+  return ['Versión de la app', `v${version}`];
+};
+
 const DetalleEvento: React.FC<{ e: EventoRegistro; x: ExplicacionEvento }> = ({ e, x }) => {
   const esFallo = e.tipo === 'error';
   const datos: [string, React.ReactNode][] = [
@@ -313,8 +562,7 @@ const DetalleEvento: React.FC<{ e: EventoRegistro; x: ExplicacionEvento }> = ({ 
     ['Desde', lugarLargo(e)],
     ['Lo anotó', anotadoPor(e)],
   ];
-  // En las filas del servidor es la versión del servidor, no la de la app de la persona.
-  if (e.version_app) datos.push([e.origen === 'servidor' ? 'Versión del servidor' : 'Versión de la app', `v${e.version_app}`]);
+  if (e.version_app) datos.push(etiquetaVersion(e));
   if (e.duracion_ms !== null) datos.push(['Tiempo de respuesta', duracionLegible(e.duracion_ms)]);
   if (e.veces > 1) datos.push(['Repeticiones', `${e.veces} veces seguidas (se juntan en una fila para no llenar el registro)`]);
   if (e.estado !== null) datos.push(['Resultado', `${e.estado} · ${nombreEstado(e.estado)}`]);

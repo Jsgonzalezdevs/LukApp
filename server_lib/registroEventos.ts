@@ -14,7 +14,15 @@
  */
 import type express from 'express';
 import { clienteAdmin } from './nucleo.ts';
-import { CABECERA_CLIENTE, type ClienteApp, clienteDeUserAgent, esClienteApp } from '../src/lib/clienteApp.ts';
+import {
+  CABECERA_CLIENTE,
+  CABECERA_VERSION,
+  type ClienteApp,
+  clienteDeUserAgent,
+  esClienteApp,
+  esVersionApp,
+  versionDeUserAgent,
+} from '../src/lib/clienteApp.ts';
 
 export interface FilaEventoServidor {
   tipo: 'actividad' | 'error';
@@ -27,6 +35,10 @@ export interface FilaEventoServidor {
   duracion_ms: number;
   veces: number;
   detalle: string | null;
+  /**
+   * La versión de la app que hizo la petición. Si la app no la dice, la del
+   * servidor con «api-» delante, para que nadie la tome por la de la persona.
+   */
   version_app: string | null;
   /** Qué app hizo la petición: ver src/lib/clienteApp.ts. */
   dispositivo: string | null;
@@ -185,6 +197,13 @@ export const clienteDePeticion = (req: Pick<express.Request, 'get'>): ClienteApp
   return esClienteApp(declarado) ? declarado : clienteDeUserAgent(req.get('user-agent'));
 };
 
+/** La versión de la app según su cabecera o, en la de Play, su User-Agent. */
+export const versionDePeticion = (req: Pick<express.Request, 'get'>, versionServidor: string | null): string | null => {
+  const declarada = req.get(CABECERA_VERSION);
+  if (esVersionApp(declarada)) return declarada;
+  return versionDeUserAgent(req.get('user-agent')) ?? (versionServidor ? `api-${versionServidor}` : null);
+};
+
 /** Para que una ruta deje el motivo de un 500 que no pasó por `res.json`. */
 export const MOTIVO_ERROR = 'motivoErrorRegistro';
 
@@ -246,7 +265,7 @@ export const middlewareRegistroEventos = (version: string | null) =>
         duracion_ms: Date.now() - inicio,
         veces: 1,
         detalle: partes.length > 0 ? partes.join('\n').slice(0, 1000) : null,
-        version_app: version,
+        version_app: versionDePeticion(req, version),
         dispositivo: clienteDePeticion(req),
       });
     });

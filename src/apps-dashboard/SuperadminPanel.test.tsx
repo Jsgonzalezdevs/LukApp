@@ -71,6 +71,19 @@ const FALLOS = {
   hayMas: false,
   resumen: { errores24h: 3, actividad24h: 41 },
 };
+const RESUMEN_REGISTRO = {
+  dias: 7,
+  usoPorApp: [
+    { grupo: 'play', personas: 2, aperturas: 5, versiones: [{ version: '12.6.0', personas: 2 }] },
+    { grupo: 'pwa', personas: 1, aperturas: 3, versiones: [] },
+    { grupo: 'navegador', personas: 0, aperturas: 0, versiones: [] },
+    { grupo: 'otra-app', personas: 0, aperturas: 0, versiones: [] },
+  ],
+  fallosFrecuentes: [{
+    origen: 'servidor', accion: 'Falló: Preguntó al asesor IA', ruta: '/api/asesor-ia', estado: 500, veces: 3, personas: 1, ultimo: '2026-11-27T13:00:00Z',
+  }],
+  parcial: false,
+};
 const RACHA = { rachaActual: 12, rachaMaxima: 30, diasRegalados: 3, anotadoHoy: false };
 
 type Llamada = { metodo: string; ruta: string; cuerpo: unknown };
@@ -93,6 +106,7 @@ const fetchFalso = vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
   if (r === '/api/superadmin/play-store') return responder(PLAY);
   if (r === '/rendimiento-build.json') return responder(BUILD);
   if (r === '/api/auditoria-logs') return responder(LOGS);
+  if (r === '/api/registro-eventos/resumen') return responder(RESUMEN_REGISTRO);
   if (r === '/api/registro-eventos') return responder(url.searchParams.get('tipo') === 'error' ? FALLOS : { eventos: [], hayMas: false, resumen: FALLOS.resumen });
   if (r === '/api/superadmin/legal/terminos' && metodo === 'GET') return responder({ contenido: 'Términos vigentes de prueba.', actualizadoEn: '2026-10-01T15:00:00Z' });
   if (r === '/api/superadmin/legal/terminos') return responder({ contenido: cuerpo?.contenido, actualizadoEn: '2026-11-27T15:00:00Z' });
@@ -300,14 +314,26 @@ describe('SuperadminPanel', () => {
     await screen.findByText('Editó usuario');
     volcar('auditoria', container);
     fireEvent.click(screen.getByRole('tab', { name: /Fallos/ }));
-    // El título técnico se traduce y al tocarlo se abre la explicación.
-    fireEvent.click(await screen.findByText('No se pudo responder su pregunta a Luki'));
+    // El título técnico se traduce: sale en «Lo que más falla» y en la lista.
+    await screen.findByText('Lo que más falla · últimas 24 h');
+    await waitFor(() => expect(screen.getAllByText('No se pudo responder su pregunta a Luki')).toHaveLength(2));
+    expect(screen.getByText('3 veces · 1 persona · hace 2 h')).toBeTruthy();
+    // Al tocar la fila de la lista se abre la explicación.
+    fireEvent.click(screen.getAllByText('No se pudo responder su pregunta a Luki')[1]!);
     expect(screen.getByText('Qué significa')).toBeTruthy();
     expect(screen.getByText('500 · Error interno del servidor')).toBeTruthy();
     expect(screen.getByText('×3')).toBeTruthy();
     expect(screen.getByText('41')).toBeTruthy();
     await waitFor(() => expect(llamadas.some((l) => l.ruta === '/api/registro-eventos?tipo=error')).toBe(true));
     volcar('auditoria-fallos', container);
+
+    // Tocar un fallo frecuente deja solo ese fallo.
+    fireEvent.click(screen.getAllByText('No se pudo responder su pregunta a Luki')[0]!);
+    await waitFor(() => expect(llamadas.some((l) => {
+      const q = new URL(l.ruta, 'http://localhost').searchParams;
+      return q.get('accion') === 'Falló: Preguntó al asesor IA' && q.get('ruta') === '/api/asesor-ia';
+    })).toBe(true));
+    expect(screen.getByText('Solo «No se pudo responder su pregunta a Luki»')).toBeTruthy();
 
     volcarLlamadas('admin');
   });
@@ -335,6 +361,45 @@ describe('SuperadminPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '7 días' }));
     await waitFor(() => expect(llamadas.some((l) => l.ruta === '/api/superadmin/rendimiento?dias=7')).toBe(true));
+  });
+
+  it('auditoría: uso por app, filtro por app y «Ver actividad» desde Usuarios', async () => {
+    render(<SuperadminPanel rol="admin" permisos={[]} {...props} />);
+    await screen.findByText('ana@correo.co');
+
+    // Desde la fila de Ana se abre su actividad.
+    fireEvent.click(screen.getByRole('button', { name: 'Ver la actividad de Ana' }));
+    expect(await screen.findByText('Actividad de ana@correo.co')).toBeTruthy();
+    await waitFor(() => expect(llamadas.some((l) => l.ruta === '/api/registro-eventos?tipo=actividad&correo=ana%40correo.co')).toBe(true));
+
+    // Cuánta gente usa cada app; tocar la tarjeta filtra la lista.
+    await screen.findByText('Quién usa cada app');
+    expect(screen.getByText('5 aperturas')).toBeTruthy();
+    expect(screen.getByText('v12.6.0 (2)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^PWA/ }));
+    await waitFor(() => expect(llamadas.some((l) => l.ruta === '/api/registro-eventos?tipo=actividad&app=pwa&correo=ana%40correo.co')).toBe(true));
+    expect(screen.getByText('Solo PWA')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '30 días' }));
+    await waitFor(() => expect(llamadas.some((l) => l.ruta === '/api/registro-eventos/resumen?dias=30')).toBe(true));
+
+    // Al quitar el filtro de la persona se ve la de todos.
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar filtro: Actividad de ana@correo.co' }));
+    await waitFor(() => expect(llamadas.some((l) => l.ruta === '/api/registro-eventos?tipo=actividad&app=pwa')).toBe(true));
+
+    // Lo escrito se busca también con su nombre técnico.
+    fireEvent.change(screen.getByPlaceholderText(/Buscar por correo/), { target: { value: 'movimientos' } });
+    await waitFor(() => expect(llamadas.some((l) => {
+      const q = new URL(l.ruta, 'http://localhost').searchParams;
+      return q.get('buscar') === 'movimientos' && q.getAll('tambien').includes('transacciones');
+    })).toBe(true));
+
+    // Salir de Auditoría olvida a la persona.
+    pestana(/Usuarios/);
+    await screen.findByText('ana@correo.co');
+    fireEvent.click(screen.getByRole('button', { name: 'Ver la actividad de Ana' }));
+    pestana(/^Roles$/);
+    pestana(/Auditoría/);
+    expect(await screen.findByText('Editó usuario')).toBeTruthy();
   });
 
   it('rol personalizado: solo ve las pestañas de sus permisos', async () => {

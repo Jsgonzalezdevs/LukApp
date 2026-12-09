@@ -71,6 +71,15 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
     return 'usuarios';
   });
 
+  // «Ver actividad» desde Usuarios: abre Auditoría con lo de esa persona. Se
+  // olvida al salir de Auditoría, para que la próxima vez abra sin filtro.
+  const [correoAuditoria, setCorreoAuditoria] = useState<string | null>(null);
+  if (tabActiva !== 'auditoria' && correoAuditoria !== null) setCorreoAuditoria(null);
+  const verActividad = useCallback((email: string) => {
+    setCorreoAuditoria(email);
+    setTabActiva('auditoria');
+  }, []);
+
 
   // Cada tema guarda su estado en su propio hook, pero todos viven aquí: así
   // cambiar de pestaña no borra una búsqueda ni un formulario a medio llenar.
@@ -325,7 +334,13 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
           {/* TAB 1: GESTIÓN DE USUARIOS */}
           {/* ========================================================================= */}
           {tabActiva === 'usuarios' && (
-            <PestanaUsuarios u={usuariosAdmin} roles={roles} puede={puede} abrirRacha={abrirRacha} />
+            <PestanaUsuarios
+              u={usuariosAdmin}
+              roles={roles}
+              puede={puede}
+              abrirRacha={abrirRacha}
+              verActividad={puede('ver_auditoria') ? verActividad : undefined}
+            />
           )}
 
           {/* ========================================================================= */}
@@ -369,7 +384,7 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
           {/* TAB 4: AUDITORÍA & SEGURIDAD */}
           {/* ========================================================================= */}
           {tabActiva === 'auditoria' && (
-            <PestanaAuditoria a={auditoriaAdmin} />
+            <PestanaAuditoria a={auditoriaAdmin} correo={correoAuditoria} alQuitarCorreo={() => setCorreoAuditoria(null)} />
           )}
         </div>
       </main>

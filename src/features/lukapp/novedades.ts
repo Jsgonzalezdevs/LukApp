@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.7.0', fecha: '2026-12-09', texto: 'Más pistas en la Auditoría del superadmin: cuántas personas usan la app de Play Store, la PWA o el navegador y con qué versión; lo que más está fallando en las últimas 24 horas; un botón en Usuarios para ver la actividad de una persona, y un buscador que entiende las palabras que ves en pantalla («movimientos», «racha»). 📊' },
   { version: '12.6.0', fecha: '2026-12-09', texto: 'En la Auditoría del superadmin cada evento ya se lee en palabras normales («Guardó movimientos», «Actualizó su racha», «No se pudo cargar su plan») y al tocarlo explica qué pasó, cuánto tardó y, si falló, qué significa. Además se distingue si abriste LukApp desde la app de Play Store, desde el ícono instalado en tu pantalla de inicio o desde el navegador: solo el tipo de app, nada de lo que haces en ella. 🔎' },
   { version: '12.5.0', fecha: '2026-12-09', texto: 'Si un atajo de tu iPhone se quedó con una llave que ya revocaste, ahora te avisamos en Ajustes → Atajos: esos pagos no se estaban anotando. Y si tenemos un tropiezo al revisar tu llave, el atajo te pide intentarlo otra vez en vez de decirte que crees una nueva. 🔑' },
   { version: '12.4.1', fecha: '2026-12-09', texto: 'En el monitor de IA del superadmin, la capacidad de tokens por minuto ya se va liberando sola con el paso de los segundos, como lo hace Groq, en vez de quedarse con la cifra de la última consulta. ⏱️' },

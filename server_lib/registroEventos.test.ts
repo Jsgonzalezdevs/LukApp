@@ -5,6 +5,7 @@ import {
   type FilaEventoServidor,
   anotarEventoServidor,
   clienteDePeticion,
+  versionDePeticion,
   colaServidorParaPruebas,
   completarCorreos,
   identidadDeToken,
@@ -13,7 +14,7 @@ import {
   normalizarRuta,
   reiniciarColaServidor,
 } from './registroEventos.ts';
-import { limpiarBusqueda } from './rutas/eventos.ts';
+import { filtroBusqueda, limpiarBusqueda, terminosExtra } from './rutas/eventos.ts';
 
 const jwt = (carga: object) => `x.${Buffer.from(JSON.stringify(carga)).toString('base64url')}.y`;
 
@@ -83,6 +84,8 @@ describe('registro de eventos del servidor', () => {
     }
     // Misma acción y misma persona, pero de apps distintas: no se juntan.
     expect(colaServidorParaPruebas().map((f) => f.dispositivo)).toEqual(['pwa-movil', 'android-play', null]);
+    // Sin versión declarada queda la del servidor, marcada para no confundirla.
+    expect(colaServidorParaPruebas().map((f) => f.version_app)).toEqual(['api-9.9.9', '12.6.0', 'api-9.9.9']);
   });
 
   it('confía en la cabecera solo si trae un valor conocido', () => {
@@ -91,6 +94,14 @@ describe('registro de eventos del servidor', () => {
     expect(clienteDePeticion(peticion({ 'x-lukapp-cliente': '<script>', 'user-agent': 'okhttp/4.12.0' }))).toBe('android-play');
     expect(clienteDePeticion(peticion({ 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }))).toBe('movil');
     expect(clienteDePeticion(peticion({}))).toBeNull();
+  });
+
+  it('guarda la versión de la app, no la del servidor, cuando la app la dice', () => {
+    const peticion = (cabeceras: Record<string, string>) => ({ get: (nombre: string) => cabeceras[nombre.toLowerCase()] }) as never;
+    expect(versionDePeticion(peticion({ 'x-lukapp-version': '12.4.1' }), '12.6.1')).toBe('12.4.1');
+    expect(versionDePeticion(peticion({ 'user-agent': 'LukAppAndroid/12.6.1' }), '12.6.1')).toBe('12.6.1');
+    expect(versionDePeticion(peticion({ 'x-lukapp-version': 'x'.repeat(30) }), '12.6.1')).toBe('api-12.6.1');
+    expect(versionDePeticion(peticion({}), null)).toBeNull();
   });
 
   it('no junta dos fallos seguidos si el motivo es distinto', () => {
@@ -124,5 +135,14 @@ describe('registro de eventos del servidor', () => {
     expect(limpiarBusqueda('ana@correo.co,(x)')).toBe('ana@correo.co x');
     expect(limpiarBusqueda('a')).toBeNull();
     expect(limpiarBusqueda(5)).toBeNull();
+    // Los nombres técnicos que manda la pantalla pasan por la misma limpieza.
+    expect(terminosExtra(['transacciones', 'x),usuario_email.neq.(', 'transacciones'])).toEqual(['transacciones', 'x usuario_email.neq.']);
+    expect(terminosExtra('sincronizar_racha')).toEqual(['sincronizar_racha']);
+    expect(terminosExtra(Array.from({ length: 30 }, (_, i) => `t${i}`))).toHaveLength(15);
+    expect(filtroBusqueda('movimientos', ['transacciones'])).toBe(
+      'usuario_email.ilike.*movimientos*,accion.ilike.*movimientos*,ruta.ilike.*movimientos*,detalle.ilike.*movimientos*,'
+      + 'accion.ilike.*transacciones*,ruta.ilike.*transacciones*',
+    );
+    expect(filtroBusqueda(null, [])).toBeNull();
   });
 });

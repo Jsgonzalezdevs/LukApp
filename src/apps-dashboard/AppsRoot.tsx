@@ -10,7 +10,7 @@ import { PantallaCarga } from '../features/lukapp/components/PantallaCarga';
 import { registrarVisita } from '../lib/visita';
 import { activarProteccionCodigo } from '../lib/proteccionCodigo';
 import { apiUrl } from '../lib/api';
-import { clienteComoCabecera } from '../lib/clienteApp';
+import { cabecerasCliente } from '../lib/clienteApp';
 import { PWAInstall } from '../features/lukapp/components/landing/PWAInstall';
 import { EVENTO_MOSTRAR_INSTALACION_PWA } from '../features/lukapp/dev/consolaVistas';
 import { esDominioAppPrincipal } from '../features/lukapp/lib/dominios';
@@ -217,8 +217,8 @@ export const AppsRoot: React.FC = () => {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${session.access_token}`,
-          // Para que Auditoría diga si se abrió como PWA o en el navegador.
-          ...clienteComoCabecera(),
+          // Para que Auditoría diga si se abrió como PWA o en el navegador, y con qué versión.
+          ...cabecerasCliente(),
         },
       });
       if (respuesta.ok && !cancelado) ultimoAccesoRegistrado.current = userId;

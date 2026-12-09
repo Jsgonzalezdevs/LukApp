@@ -9,8 +9,10 @@
  *     se presenta como `LukAppAndroid/…` (y antes de v12.6.0 como `okhttp/…`),
  *     y la forma del equipo, pero no si la web corre instalada como PWA.
  *   * La web sí lo sabe y se lo manda al servidor en `X-LukApp-Cliente` cuando
- *     anota que se abrió la app.
+ *     anota que se abrió la app, junto con su versión en `X-LukApp-Version`
+ *     (una PWA en caché puede ir varias versiones atrás del servidor).
  */
+import { VERSION } from '../version';
 
 export type Forma = 'movil' | 'tablet' | 'escritorio';
 
@@ -24,6 +26,7 @@ export type ClienteApp =
   | Forma;
 
 export const CABECERA_CLIENTE = 'X-LukApp-Cliente';
+export const CABECERA_VERSION = 'X-LukApp-Version';
 
 const FORMAS: readonly Forma[] = ['movil', 'tablet', 'escritorio'];
 
@@ -60,6 +63,40 @@ export const clienteDeUserAgent = (ua: string | null | undefined): ClienteApp | 
   return null;
 };
 
+/** V0.0.0, con un sufijo opcional como el «-debug» de las compilaciones de prueba de Android. */
+const PATRON_VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}(-[a-z]{1,10})?$/;
+
+export const esVersionApp = (valor: unknown): valor is string =>
+  typeof valor === 'string' && PATRON_VERSION.test(valor);
+
+/** La versión de la app de Play, que va en su User-Agent desde v12.6.0. */
+export const versionDeUserAgent = (ua: string | null | undefined): string | null => {
+  const version = /LukAppAndroid\/(\S+)/i.exec(ua ?? '')?.[1];
+  return esVersionApp(version) ? version : null;
+};
+
+/** Cómo se agrupa en Auditoría: lo que le sirve saber a quien administra. */
+export type GrupoApp = 'play' | 'pwa' | 'navegador' | 'otra-app';
+
+export const GRUPOS_APP: readonly GrupoApp[] = ['play', 'pwa', 'navegador', 'otra-app'];
+
+export const esGrupoApp = (valor: unknown): valor is GrupoApp =>
+  typeof valor === 'string' && (GRUPOS_APP as readonly string[]).includes(valor);
+
+/**
+ * null si no se sabe: eventos anteriores a v12.6.0, avisos automáticos (pagos,
+ * correos) y llamadas de la web que solo dicen la forma del equipo.
+ */
+export const grupoDeCliente = (dispositivo: string | null | undefined): GrupoApp | null => {
+  if (!dispositivo) return null;
+  // La app de Expo también era la que se descargaba de Play.
+  if (dispositivo === 'android-play' || dispositivo === 'app-expo') return 'play';
+  if (dispositivo.startsWith('pwa-')) return 'pwa';
+  if (dispositivo.startsWith('web-')) return 'navegador';
+  if (dispositivo === 'webview') return 'otra-app';
+  return null;
+};
+
 /** Lo que se mira del navegador. Sin `window` porque este archivo también lo compila el servidor. */
 const entorno = globalThis as typeof globalThis & {
   __LUKAPP_NATIVE__?: boolean;
@@ -80,8 +117,8 @@ export const clienteDelNavegador = (): ClienteApp | null => {
   return `${esPwaInstalada() ? 'pwa' : 'web'}-${base as Forma}`;
 };
 
-/** La cabecera lista para un `fetch` a la API; vacía si no se sabe. */
-export const clienteComoCabecera = (): Record<string, string> => {
+/** Las cabeceras listas para un `fetch` a la API: qué app es y su versión. */
+export const cabecerasCliente = (): Record<string, string> => {
   const cliente = clienteDelNavegador();
-  return cliente ? { [CABECERA_CLIENTE]: cliente } : {};
+  return cliente ? { [CABECERA_CLIENTE]: cliente, [CABECERA_VERSION]: VERSION } : { [CABECERA_VERSION]: VERSION };
 };

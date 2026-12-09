@@ -10,13 +10,21 @@ import {
   Sparkles,
   Flame,
   Download,
+  Activity,
 } from 'lucide-react';
 import { type Perfil, type RolPersonalizado } from './tipos';
 import { formatearUltimoAcceso } from './formato';
 import { type UsuariosAdmin } from './usuarios';
 import { descargarUsuariosExcel } from '../exportarUsuarios';
 
-export const PestanaUsuarios: React.FC<{ u: UsuariosAdmin; roles: RolPersonalizado[]; puede: (permiso: string) => boolean; abrirRacha: (perfil: Perfil) => Promise<void> }> = ({ u, roles, puede, abrirRacha }) => {
+export const PestanaUsuarios: React.FC<{
+  u: UsuariosAdmin;
+  roles: RolPersonalizado[];
+  puede: (permiso: string) => boolean;
+  abrirRacha: (perfil: Perfil) => Promise<void>;
+  /** Abre Auditoría con lo que hizo esta persona. Solo llega si se puede ver la auditoría. */
+  verActividad?: (email: string) => void;
+}> = ({ u, roles, puede, abrirRacha, verActividad }) => {
   const { loadingUsuarios, searchTerm, setSearchTerm, setBorrando, setImpersonando, abrirCrear, abrirEditar, filteredUsuarios } = u;
 
   return (
@@ -131,6 +139,16 @@ export const PestanaUsuarios: React.FC<{ u: UsuariosAdmin; roles: RolPersonaliza
                           >
                             <Eye className="h-3.5 w-3.5" />
                             <span>Asesorar</span>
+                          </button>
+                        )}
+                        {verActividad && u.email && (
+                          <button
+                            onClick={() => verActividad(u.email)}
+                            title="Ver su actividad y sus fallos en Auditoría"
+                            aria-label={`Ver la actividad de ${u.usuario || u.email}`}
+                            className="rounded-lg p-1.5 text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)] transition-colors"
+                          >
+                            <Activity className="h-3.5 w-3.5" />
                           </button>
                         )}
                         {puede('editar_usuario') && (
