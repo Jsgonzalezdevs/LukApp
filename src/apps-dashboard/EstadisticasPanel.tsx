@@ -240,14 +240,26 @@ export const EstadisticasPanel: React.FC<EstadisticasPanelProps> = ({
 
     const desde = `${dias[0]}T00:00:00-05:00`;
 
-    const { data, error: fallo } = await cliente
-      .from('visitas')
-      .select('ruta,referente,pais,dispositivo,visitante,creado_en')
-      .gte('creado_en', desde)
-      .order('creado_en', { ascending: false });
+    // Supabase entrega como máximo 1.000 filas por respuesta: se pagina para
+    // que el total no se quede clavado en 1.000. El id desempata las horas.
+    const POR_PAGINA = 1000;
+    const filas: Visita[] = [];
+    let fallo: { message: string } | null = null;
+    for (let inicio = 0; ; inicio += POR_PAGINA) {
+      const { data, error: errorPagina } = await cliente
+        .from('visitas')
+        .select('ruta,referente,pais,dispositivo,visitante,creado_en')
+        .gte('creado_en', desde)
+        .order('creado_en', { ascending: false })
+        .order('id', { ascending: false })
+        .range(inicio, inicio + POR_PAGINA - 1);
+      if (errorPagina) { fallo = errorPagina; break; }
+      filas.push(...((data ?? []) as Visita[]));
+      if (!data || data.length < POR_PAGINA) break;
+    }
 
     if (fallo) setError(fallo.message);
-    else setVisitas((data ?? []) as Visita[]);
+    else setVisitas(filas);
 
     setCargando(false);
   }, [dias]);

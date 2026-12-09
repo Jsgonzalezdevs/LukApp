@@ -157,6 +157,33 @@ export interface VisitaAnaliticaServidor {
   [campo: string]: unknown;
 }
 
+// PostgREST corta cada respuesta en 1.000 filas (max-rows de Supabase). Sin
+// paginar, el panel se quedaba clavado en 1.000 páginas vistas por mucho
+// tráfico que hubiera. creado_en va truncado a la hora, así que hay miles de
+// empates: el id desempata para que ninguna página repita ni salte filas.
+export const TAMANO_PAGINA_VISITAS = 1000;
+
+export const leerVisitasDesde = async (
+  cliente: ClienteAdmin,
+  campos: string,
+  desde: string,
+): Promise<{ data: VisitaAnaliticaServidor[]; error: { code?: string; message: string } | null }> => {
+  const filas: VisitaAnaliticaServidor[] = [];
+  for (let inicio = 0; ; inicio += TAMANO_PAGINA_VISITAS) {
+    const { data, error } = await cliente
+      .from('visitas')
+      .select(campos)
+      .gte('creado_en', desde)
+      .order('creado_en', { ascending: false })
+      .order('id', { ascending: false })
+      .range(inicio, inicio + TAMANO_PAGINA_VISITAS - 1);
+    if (error) return { data: filas, error };
+    const pagina = (data ?? []) as unknown as VisitaAnaliticaServidor[];
+    filas.push(...pagina);
+    if (pagina.length < TAMANO_PAGINA_VISITAS) return { data: filas, error: null };
+  }
+};
+
 rutasSuperadmin.get('/api/superadmin/visitas', async (req, res) => {
   const token = req.headers.authorization?.replace('Bearer ', '');
   if (!token) return res.status(401).json({ error: 'No authorization header' });
@@ -179,25 +206,17 @@ rutasSuperadmin.get('/api/superadmin/visitas', async (req, res) => {
     const desde = `${inicioRango.toISOString().slice(0, 10)}T00:00:00-05:00`;
     const inicioHoy = Date.parse(`${hoy}T00:00:00-05:00`);
 
-    const consultaEnriquecida = await cliente
-      .from('visitas')
-      .select(CAMPOS_VISITA_ENRIQUECIDOS)
-      .gte('creado_en', desde)
-      .order('creado_en', { ascending: false });
+    const consultaEnriquecida = await leerVisitasDesde(cliente, CAMPOS_VISITA_ENRIQUECIDOS, desde);
     let error = consultaEnriquecida.error;
-    let visitas = (consultaEnriquecida.data ?? []) as VisitaAnaliticaServidor[];
+    let visitas = consultaEnriquecida.data;
 
     // Las columnas de contexto son opcionales. Si un despliegue de la app
     // llega antes que su migración, el tráfico base sigue siendo útil y no se
     // convierte en ceros silenciosos para quien administra el portafolio.
     if (error?.code === '42703' || error?.code === 'PGRST204') {
-      const consultaBase = await cliente
-        .from('visitas')
-        .select(CAMPOS_VISITA_BASE)
-        .gte('creado_en', desde)
-        .order('creado_en', { ascending: false });
+      const consultaBase = await leerVisitasDesde(cliente, CAMPOS_VISITA_BASE, desde);
       error = consultaBase.error;
-      visitas = (consultaBase.data ?? []) as VisitaAnaliticaServidor[];
+      visitas = consultaBase.data;
     }
     if (error) throw error;
 
