@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import {
   type FilaEventoServidor,
   anotarEventoServidor,
+  clienteDePeticion,
   colaServidorParaPruebas,
   completarCorreos,
   identidadDeToken,
@@ -69,10 +70,33 @@ describe('registro de eventos del servidor', () => {
     expect(cola[2]!.usuario_id).toBeNull();
   });
 
+  it('anota desde qué app llegó cada petición', async () => {
+    const { url, cerrar } = await levantar();
+    const auth = { Authorization: `Bearer ${jwt({ sub: 'u1', email: 'a@b.co', role: 'authenticated' })}` };
+    try {
+      await fetch(`${url}/api/asesor-ia`, { method: 'POST', headers: { ...auth, 'X-LukApp-Cliente': 'pwa-movil' } });
+      await fetch(`${url}/api/asesor-ia`, { method: 'POST', headers: { ...auth, 'User-Agent': 'LukAppAndroid/12.6.0' } });
+      await fetch(`${url}/api/asesor-ia`, { method: 'POST', headers: auth });
+      await esperar();
+    } finally {
+      cerrar();
+    }
+    // Misma acción y misma persona, pero de apps distintas: no se juntan.
+    expect(colaServidorParaPruebas().map((f) => f.dispositivo)).toEqual(['pwa-movil', 'android-play', null]);
+  });
+
+  it('confía en la cabecera solo si trae un valor conocido', () => {
+    const peticion = (cabeceras: Record<string, string>) => ({ get: (nombre: string) => cabeceras[nombre.toLowerCase()] }) as never;
+    expect(clienteDePeticion(peticion({ 'x-lukapp-cliente': 'web-escritorio' }))).toBe('web-escritorio');
+    expect(clienteDePeticion(peticion({ 'x-lukapp-cliente': '<script>', 'user-agent': 'okhttp/4.12.0' }))).toBe('android-play');
+    expect(clienteDePeticion(peticion({ 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }))).toBe('movil');
+    expect(clienteDePeticion(peticion({}))).toBeNull();
+  });
+
   it('no junta dos fallos seguidos si el motivo es distinto', () => {
     const base: FilaEventoServidor = {
       tipo: 'error', origen: 'servidor', usuario_id: null, usuario_email: null, accion: 'Falló: x', ruta: '/api/x',
-      estado: 401, duracion_ms: 1, veces: 1, detalle: 'Llave ···aaaa', version_app: null,
+      estado: 401, duracion_ms: 1, veces: 1, detalle: 'Llave ···aaaa', version_app: null, dispositivo: null,
     };
     anotarEventoServidor({ ...base });
     anotarEventoServidor({ ...base });
@@ -83,7 +107,7 @@ describe('registro de eventos del servidor', () => {
   it('pone el correo a las filas que solo traen usuario, buscando una vez por persona', async () => {
     const fila = (usuario_id: string | null, usuario_email: string | null): FilaEventoServidor => ({
       tipo: 'actividad', origen: 'servidor', usuario_id, usuario_email, accion: 'a', ruta: '/api/a',
-      estado: 200, duracion_ms: 1, veces: 1, detalle: null, version_app: null,
+      estado: 200, duracion_ms: 1, veces: 1, detalle: null, version_app: null, dispositivo: null,
     });
     const lote = [fila('u1', null), fila('u1', null), fila('u2', 'ya@tiene.co'), fila(null, null), fila('u3', null)];
     const pedidos: string[] = [];

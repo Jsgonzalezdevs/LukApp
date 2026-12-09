@@ -61,6 +61,15 @@ class ClienteCuenta(private val supabase: SupabaseClient, private val http: Http
         return RespuestaServidor(r.status.value, r.bodyAsText())
     }
 
+    /**
+     * `POST /api/registrar-ultimo-acceso`: «Abrió LukApp» en Auditoría y «Último acceso» en el superadmin, como
+     * hace la web al cargar. Devuelve si quedó anotada; un fallo aquí nunca le llega a la persona.
+     */
+    suspend fun registrarApertura(): Boolean = try {
+        val r = http.post("${BuildConfig.API_URL}/api/registrar-ultimo-acceso") { header("Authorization", "Bearer ${token()}") }
+        r.status.value in 200..299
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+
     /** `GET /api/mi-plan`. Lanza con el mensaje del servidor para poder enseñarlo y reintentar. */
     suspend fun plan(): EstadoPlan {
         val r = try { http.get("${BuildConfig.API_URL}/api/mi-plan") { header("Authorization", "Bearer ${token()}") } }

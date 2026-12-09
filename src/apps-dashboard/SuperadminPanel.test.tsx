@@ -300,7 +300,10 @@ describe('SuperadminPanel', () => {
     await screen.findByText('Editó usuario');
     volcar('auditoria', container);
     fireEvent.click(screen.getByRole('tab', { name: /Fallos/ }));
-    await screen.findByText('Falló: Preguntó al asesor IA');
+    // El título técnico se traduce y al tocarlo se abre la explicación.
+    fireEvent.click(await screen.findByText('No se pudo responder su pregunta a Luki'));
+    expect(screen.getByText('Qué significa')).toBeTruthy();
+    expect(screen.getByText('500 · Error interno del servidor')).toBeTruthy();
     expect(screen.getByText('×3')).toBeTruthy();
     expect(screen.getByText('41')).toBeTruthy();
     await waitFor(() => expect(llamadas.some((l) => l.ruta === '/api/registro-eventos?tipo=error')).toBe(true));

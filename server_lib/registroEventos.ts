@@ -14,6 +14,7 @@
  */
 import type express from 'express';
 import { clienteAdmin } from './nucleo.ts';
+import { CABECERA_CLIENTE, type ClienteApp, clienteDeUserAgent, esClienteApp } from '../src/lib/clienteApp.ts';
 
 export interface FilaEventoServidor {
   tipo: 'actividad' | 'error';
@@ -27,6 +28,8 @@ export interface FilaEventoServidor {
   veces: number;
   detalle: string | null;
   version_app: string | null;
+  /** Qué app hizo la petición: ver src/lib/clienteApp.ts. */
+  dispositivo: string | null;
 }
 
 const INTERVALO_MS = 5_000;
@@ -158,6 +161,7 @@ export const anotarEventoServidor = (fila: FilaEventoServidor): void => {
     && ultima.estado === fila.estado
     && ultima.usuario_id === fila.usuario_id
     && ultima.detalle === fila.detalle
+    && ultima.dispositivo === fila.dispositivo
   ) {
     ultima.veces = Math.min(ultima.veces + 1, 10_000);
     return;
@@ -169,6 +173,16 @@ export const anotarEventoServidor = (fila: FilaEventoServidor): void => {
     temporizador = setTimeout(() => void vaciar(), INTERVALO_MS);
     temporizador.unref?.();
   }
+};
+
+/**
+ * Qué app hizo la petición. La cabecera que manda la web dice además si está
+ * instalada como PWA; sin ella (o con un valor desconocido) queda lo que diga
+ * el User-Agent.
+ */
+export const clienteDePeticion = (req: Pick<express.Request, 'get'>): ClienteApp | null => {
+  const declarado = req.get(CABECERA_CLIENTE);
+  return esClienteApp(declarado) ? declarado : clienteDeUserAgent(req.get('user-agent'));
 };
 
 /** Para que una ruta deje el motivo de un 500 que no pasó por `res.json`. */
@@ -233,6 +247,7 @@ export const middlewareRegistroEventos = (version: string | null) =>
         veces: 1,
         detalle: partes.length > 0 ? partes.join('\n').slice(0, 1000) : null,
         version_app: version,
+        dispositivo: clienteDePeticion(req),
       });
     });
     return next();

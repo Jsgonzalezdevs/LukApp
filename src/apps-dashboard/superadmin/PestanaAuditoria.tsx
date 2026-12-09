@@ -16,6 +16,15 @@ import {
   type TipoEvento,
   useRegistroEventos,
 } from './registroEventos';
+import {
+  anotadoPor,
+  duracionLegible,
+  explicarEvento,
+  type ExplicacionEvento,
+  lugarCorto,
+  lugarLargo,
+  nombreEstado,
+} from './explicarEvento';
 
 type Seccion = 'seguridad' | 'actividad' | 'fallos';
 
@@ -26,6 +35,9 @@ const SECCIONES: { id: Seccion; etiqueta: string; icono: React.ElementType }[] =
 ];
 
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-CO');
+
+const fechaLarga = (iso: string) =>
+  new Date(iso).toLocaleString('es-CO', { dateStyle: 'full', timeStyle: 'medium' });
 
 const formatoNumero = (n: number | null | undefined) =>
   n === null || n === undefined ? '—' : n.toLocaleString('es-CO');
@@ -154,6 +166,7 @@ const ListaEventos: React.FC<{ tipo: TipoEvento }> = ({ tipo }) => {
           {esFallo
             ? 'Peticiones rechazadas, errores de JavaScript y pantallas caídas. Se guardan 90 días.'
             : 'Lo que guarda, edita o elimina cada persona, y cuándo entra o sale. Sin montos ni descripciones. Se guarda 30 días.'}
+          {' '}Toca cualquiera para ver la explicación.
         </p>
         <BotonActualizar cargando={r.cargando} onClick={() => void r.recargar()} />
       </div>
@@ -245,22 +258,27 @@ const Vacio: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 const FilaEvento: React.FC<{ e: EventoRegistro }> = ({ e }) => {
   const [abierta, setAbierta] = useState(false);
   const esFallo = e.tipo === 'error';
-  const tieneMas = Boolean(e.detalle || e.ruta);
+  const x = explicarEvento(e);
 
   return (
-    <li className="py-2.5 text-xs">
+    <li className="text-xs">
       <button
         type="button"
-        onClick={() => tieneMas && setAbierta((v) => !v)}
-        aria-expanded={tieneMas ? abierta : undefined}
-        className={`flex w-full items-start gap-3 text-left ${tieneMas ? 'cursor-pointer' : 'cursor-default'}`}
+        onClick={() => setAbierta((v) => !v)}
+        aria-expanded={abierta}
+        className="flex w-full items-start gap-3 rounded-xl px-1 py-2.5 text-left transition-colors hover:bg-[var(--fin-bg-soft)]"
       >
         <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${esFallo ? 'bg-red-500' : 'bg-emerald-500'}`} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="font-bold text-[var(--fin-ink)]">{e.accion}</span>
+            <span className="font-bold text-[var(--fin-ink)]">{x.titulo}</span>
             {e.veces > 1 && (
-              <span className="rounded-full bg-[var(--fin-soft)] px-1.5 text-[10px] font-bold text-[var(--fin-ink-soft)]">×{e.veces}</span>
+              <span
+                title={`Pasó ${e.veces} veces seguidas`}
+                className="rounded-full bg-[var(--fin-soft)] px-1.5 text-[10px] font-bold text-[var(--fin-ink-soft)]"
+              >
+                ×{e.veces}
+              </span>
             )}
             {e.estado !== null && esFallo && (
               <span className="rounded-full bg-red-500/10 px-1.5 text-[10px] font-bold tabular-nums text-red-600 dark:text-red-400">{e.estado}</span>
@@ -269,8 +287,7 @@ const FilaEvento: React.FC<{ e: EventoRegistro }> = ({ e }) => {
           <span className="mt-0.5 block truncate text-[11px] text-[var(--fin-ink-soft)]">
             {e.usuario_email ?? 'Sin sesión'}
             {' · '}
-            {e.origen === 'app' ? 'App' : 'Servidor'}
-            {e.dispositivo ? ` · ${e.dispositivo}` : ''}
+            {lugarCorto(e)}
             {e.version_app ? ` · v${e.version_app}` : ''}
             {e.duracion_ms !== null ? ` · ${e.duracion_ms} ms` : ''}
           </span>
@@ -278,14 +295,71 @@ const FilaEvento: React.FC<{ e: EventoRegistro }> = ({ e }) => {
             <span className="mt-0.5 block truncate text-[11px] text-red-600/80 dark:text-red-400/80">{e.detalle}</span>
           )}
         </span>
-        <span className="shrink-0 text-[10px] tabular-nums text-[var(--fin-ink-faint)]">{fecha(e.creado_en)}</span>
+        <span className="flex shrink-0 items-center gap-1.5 text-[10px] tabular-nums text-[var(--fin-ink-faint)]">
+          {fecha(e.creado_en)}
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${abierta ? 'rotate-180' : ''}`} />
+        </span>
       </button>
-      {abierta && (
-        <div className="ml-5 mt-2 space-y-1 rounded-xl bg-[var(--fin-bg-soft)] p-3 font-mono text-[11px] text-[var(--fin-ink-soft)]">
-          {e.ruta && <p className="break-all">Ruta: {e.ruta}</p>}
-          {e.detalle && <pre className="whitespace-pre-wrap break-words">{e.detalle}</pre>}
-        </div>
-      )}
+      {abierta && <DetalleEvento e={e} x={x} />}
     </li>
+  );
+};
+
+const DetalleEvento: React.FC<{ e: EventoRegistro; x: ExplicacionEvento }> = ({ e, x }) => {
+  const esFallo = e.tipo === 'error';
+  const datos: [string, React.ReactNode][] = [
+    ['Quién', e.usuario_email ?? 'Nadie con sesión iniciada'],
+    ['Cuándo', fechaLarga(e.creado_en)],
+    ['Desde', lugarLargo(e)],
+    ['Lo anotó', anotadoPor(e)],
+  ];
+  // En las filas del servidor es la versión del servidor, no la de la app de la persona.
+  if (e.version_app) datos.push([e.origen === 'servidor' ? 'Versión del servidor' : 'Versión de la app', `v${e.version_app}`]);
+  if (e.duracion_ms !== null) datos.push(['Tiempo de respuesta', duracionLegible(e.duracion_ms)]);
+  if (e.veces > 1) datos.push(['Repeticiones', `${e.veces} veces seguidas (se juntan en una fila para no llenar el registro)`]);
+  if (e.estado !== null) datos.push(['Resultado', `${e.estado} · ${nombreEstado(e.estado)}`]);
+
+  return (
+    <div className="mb-3 ml-6 mr-1 space-y-3 rounded-2xl border border-[var(--fin-line)] bg-[var(--fin-bg-soft)] p-4 text-[12px] leading-relaxed">
+      <section>
+        <h4 className="text-[10px] font-bold uppercase tracking-wide text-[var(--fin-ink-faint)]">Qué pasó</h4>
+        <p className="mt-0.5 text-[var(--fin-ink)]">{x.queHizo}</p>
+      </section>
+
+      {esFallo && x.queSignifica && (
+        <section>
+          <h4 className="text-[10px] font-bold uppercase tracking-wide text-[var(--fin-ink-faint)]">Qué significa</h4>
+          <p className="mt-0.5 text-[var(--fin-ink)]">{x.queSignifica}</p>
+        </section>
+      )}
+
+      {e.detalle && (
+        <section>
+          <h4 className="text-[10px] font-bold uppercase tracking-wide text-[var(--fin-ink-faint)]">
+            {esFallo ? 'Mensaje del error' : 'Detalle'}
+          </h4>
+          <pre className="mt-1 whitespace-pre-wrap break-words rounded-xl bg-[var(--fin-card)] p-2.5 font-mono text-[11px] text-[var(--fin-ink-soft)]">
+            {e.detalle}
+          </pre>
+        </section>
+      )}
+
+      <dl className="grid gap-x-4 gap-y-1.5 sm:grid-cols-[max-content_1fr]">
+        {datos.map(([etiqueta, valor]) => (
+          <React.Fragment key={etiqueta}>
+            <dt className="font-semibold text-[var(--fin-ink-faint)]">{etiqueta}</dt>
+            <dd className="text-[var(--fin-ink)]">{valor}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+
+      <section className="border-t border-[var(--fin-line)] pt-2.5">
+        <h4 className="text-[10px] font-bold uppercase tracking-wide text-[var(--fin-ink-faint)]">Para buscarlo en el código</h4>
+        <p className="mt-1 break-all font-mono text-[11px] text-[var(--fin-ink-soft)]">
+          {e.accion}
+          {e.ruta ? ` — ${e.ruta}` : ''}
+        </p>
+      </section>
+    </div>
   );
 };

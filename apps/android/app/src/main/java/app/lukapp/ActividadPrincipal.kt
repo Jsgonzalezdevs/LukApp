@@ -28,6 +28,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.lukapp.datos.Preferencias
@@ -73,6 +74,17 @@ class ActividadPrincipal : FragmentActivity() {
         }
     }
 
+    /** «Abrió LukApp desde la app de Play Store» en Auditoría. Nunca le muestra nada a la persona. */
+    private fun anotarApertura() {
+        val uid = contenedor.sesion.idUsuario ?: return
+        if (!contenedor.aperturas.tomar(uid, SystemClock.elapsedRealtime())) return
+        // En el alcance del proceso y no de la actividad: al girar el teléfono, el observador de una actividad ya
+        // destruida tomaría la marca y su petición se cancelaría sin soltarla.
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
+            if (!contenedor.cuenta.registrarApertura()) contenedor.aperturas.soltar(uid)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
@@ -83,6 +95,9 @@ class ActividadPrincipal : FragmentActivity() {
             override fun onStop(owner: LifecycleOwner) { salioEn = SystemClock.elapsedRealtime() }
             override fun onStart(owner: LifecycleOwner) {
                 if (salioEn != 0L && SystemClock.elapsedRealtime() - salioEn > 30_000) bloqueada = true
+                // Volver a la app también es abrirla. Si al arrancar la sesión aún no cargó, lo anota el
+                // LaunchedEffect de la sesión.
+                anotarApertura()
             }
         })
 
@@ -127,7 +142,10 @@ class ActividadPrincipal : FragmentActivity() {
                         val uid = (s as? SessionStatus.Authenticated)?.session?.user?.id ?: uidRenovando
                         LaunchedEffect(uid) {
                             if (uid != null) {
-                                if (s is SessionStatus.Authenticated) contenedor.ultimoUsuario.guardar("uid", uid)
+                                if (s is SessionStatus.Authenticated) {
+                                    contenedor.ultimoUsuario.guardar("uid", uid)
+                                    anotarApertura()
+                                }
                                 modeloApp.abrir(uid)
                                 modeloAsesor.abrirCuenta(uid)
                             }

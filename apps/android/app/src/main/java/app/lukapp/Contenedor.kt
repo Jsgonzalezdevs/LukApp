@@ -2,6 +2,7 @@ package app.lukapp
 
 import android.content.Context
 import app.lukapp.datos.Preferencias
+import app.lukapp.dominio.MarcaApertura
 import app.lukapp.datos.PreferenciasCuenta
 import app.lukapp.datos.ClienteAsesor
 import app.lukapp.datos.ClienteEspacios
@@ -54,8 +55,13 @@ class Contenedor(contexto: Context) {
     val ultimoUsuario = AlmacenCifrado(app, "usuario")
 
     val accesoGoogle = AccesoGoogle(supabase)
-    // HttpTimeout permite el límite de 18 s por petición de la transcripción.
-    val http = HttpClient(OkHttp) { install(io.ktor.client.plugins.HttpTimeout) }
+    // HttpTimeout permite el límite de 18 s por petición de la transcripción. Con el User-Agent, el servidor
+    // anota en Auditoría que la petición vino de la app de Play Store (ver src/lib/clienteApp.ts).
+    val http = HttpClient(OkHttp) {
+        install(io.ktor.client.plugins.HttpTimeout)
+        install(io.ktor.client.plugins.UserAgent) { agent = "LukAppAndroid/${BuildConfig.VERSION_NAME}" }
+    }
+    val aperturas = MarcaApertura()
     val sesion = ServicioSesion(supabase, http)
     val preferencias = Preferencias(app)
     val finanzas = RepositorioFinanzas(supabase, app)

@@ -18,6 +18,7 @@
  * silencio.
  */
 import { VERSION } from '../version';
+import { clienteDelNavegador } from './clienteApp';
 
 export type TipoEvento = 'actividad' | 'error';
 
@@ -55,15 +56,6 @@ let temporizador: ReturnType<typeof setTimeout> | null = null;
 
 const recortar = (texto: string | undefined, maximo: number): string | undefined =>
   texto === undefined ? undefined : texto.length > maximo ? `${texto.slice(0, maximo - 1)}…` : texto;
-
-const tipoDispositivo = (): string | undefined => {
-  if (typeof navigator === 'undefined') return undefined;
-  const ua = navigator.userAgent;
-  if (/LukAppAndroid|; wv\)/i.test(ua)) return 'android-app';
-  if (/iPad|Tablet/i.test(ua)) return 'tablet';
-  if (/Mobi|Android|iPhone/i.test(ua)) return 'movil';
-  return 'escritorio';
-};
 
 /** El `sub` de un JWT, sin verificarlo: la política de RLS es la que manda. */
 export const usuarioDeToken = (token: string): string | null => {
@@ -145,7 +137,7 @@ export const enviarRegistro = async (alSalir = false, tokenDeRespaldo?: string):
         veces: Math.min(f.veces, 10_000),
         detalle: f.detalle ?? null,
         version_app: VERSION,
-        dispositivo: tipoDispositivo() ?? null,
+        dispositivo: clienteDelNavegador(),
       }));
     if (filas.length === 0) return;
     await configuracion.fetchCrudo(`${configuracion.url}/rest/v1/registro_eventos`, {
