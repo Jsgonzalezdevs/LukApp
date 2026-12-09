@@ -17,6 +17,8 @@ import { rutasCuenta } from './server_lib/rutas/cuenta.ts';
 import { rutasExtractosVoz } from './server_lib/rutas/extractosVoz.ts';
 import { rutasAsesor } from './server_lib/rutas/asesor.ts';
 import { rutasRendimiento } from './server_lib/rutas/rendimiento.ts';
+import { rutasEventos } from './server_lib/rutas/eventos.ts';
+import { capturarExcepcionRuta, middlewareRegistroEventos } from './server_lib/registroEventos.ts';
 
 dotenv.config();
 
@@ -58,6 +60,10 @@ app.use('/api', cors({
   maxAge: 86_400,
   optionsSuccessStatus: 204,
 }));
+
+// Antes de los limitadores, para que un 429 también quede en el registro de
+// fallos. Solo mira la respuesta cuando ya salió: no frena ninguna petición.
+app.use(middlewareRegistroEventos(process.env.npm_package_version ?? null));
 
 app.use('/api', rateLimiter(120, 60000));
 // Las acciones que alteran cuentas no necesitan el límite amplio del resto de
@@ -107,6 +113,10 @@ app.use(rutasPagos);
 app.use(rutasPagosGoogle);
 app.use(rutasExtractosVoz);
 app.use(rutasRendimiento);
+app.use(rutasEventos);
+// Va al final: deja el mensaje de una excepción para el registro de fallos y
+// le pasa el error intacto al manejador de Express.
+app.use(capturarExcepcionRuta);
 
 /**
  * Señal de vida del servicio, y si hay un modelo detrás.

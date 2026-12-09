@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { crearFetchTolerante } from './fetchTolerante';
+import { configurarRegistroEventos, observarFetch } from '../../../lib/registroEventos';
 
 /**
  * Estas dos sí llevan el prefijo `VITE_`. La clave anon está diseñada para ser
@@ -52,8 +53,17 @@ export const obtenerSupabase = (): SupabaseClient | null => {
        * pierde su `this` y algunos navegadores lo rechazan con `Illegal invocation`.
        */
       global: {
-        fetch: crearFetchTolerante((entrada, init) => fetch(entrada, init)),
+        // Por fuera va el registro de eventos: ve la respuesta final, ya
+        // reintentada, y anota escrituras y fallos sin tocar la petición.
+        fetch: observarFetch(URL!, crearFetchTolerante((entrada, init) => fetch(entrada, init))),
       },
+    });
+    const creado = cliente;
+    configurarRegistroEventos({
+      url: URL!,
+      clave: ANON_KEY!,
+      obtenerToken: async () => (await creado.auth.getSession()).data.session?.access_token ?? null,
+      fetchCrudo: (entrada, init) => fetch(entrada, init),
     });
   }
   return cliente;

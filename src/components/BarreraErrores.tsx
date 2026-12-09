@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { reportarError } from '../lib/registroEventos';
 
 interface BarreraErroresProps {
   children: ReactNode;
@@ -27,9 +28,11 @@ export class BarreraErrores extends Component<BarreraErroresProps, BarreraErrore
     return { huboError: true };
   }
 
-  componentDidCatch(_error: Error, _info: ErrorInfo): void {
-    // El límite evita una pantalla en blanco. El monitoreo remoto, si se
-    // configura, debe vivir aquí sin exponer detalles técnicos a la persona.
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    // El límite evita una pantalla en blanco; el detalle técnico va al
+    // registro de fallos del superadmin, nunca a la pantalla de la persona.
+    const componente = info.componentStack?.trim().split('\n')[0]?.trim();
+    reportarError(error, componente ? `Pantalla caída (${componente})` : 'Pantalla caída');
   }
 
   private reintentar = () => {

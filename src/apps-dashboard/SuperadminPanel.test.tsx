@@ -62,6 +62,15 @@ const VISITAS = {
   hoy: { fecha: '2026-11-27', visitas_hoy: 14, unicos_hoy: 9 },
 };
 const LOGS = { logs: [{ id: 'l1', timestamp: '2026-11-26T18:00:00Z', adminEmail: 'admin@lukapp.co', action: 'Editó usuario', targetUser: 'ana@correo.co', details: 'Cambió el rol' }] };
+const FALLOS = {
+  eventos: [{
+    id: 'e1', creado_en: '2026-11-26T18:05:00Z', tipo: 'error', origen: 'servidor', usuario_email: 'ana@correo.co',
+    accion: 'Falló: Preguntó al asesor IA', ruta: '/api/asesor-ia', estado: 500, duracion_ms: 812, veces: 3,
+    detalle: 'Se cayó el modelo', version_app: '12.4.0', dispositivo: null,
+  }],
+  hayMas: false,
+  resumen: { errores24h: 3, actividad24h: 41 },
+};
 const RACHA = { rachaActual: 12, rachaMaxima: 30, diasRegalados: 3, anotadoHoy: false };
 
 type Llamada = { metodo: string; ruta: string; cuerpo: unknown };
@@ -84,6 +93,7 @@ const fetchFalso = vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
   if (r === '/api/superadmin/play-store') return responder(PLAY);
   if (r === '/rendimiento-build.json') return responder(BUILD);
   if (r === '/api/auditoria-logs') return responder(LOGS);
+  if (r === '/api/registro-eventos') return responder(url.searchParams.get('tipo') === 'error' ? FALLOS : { eventos: [], hayMas: false, resumen: FALLOS.resumen });
   if (r === '/api/superadmin/legal/terminos' && metodo === 'GET') return responder({ contenido: 'Términos vigentes de prueba.', actualizadoEn: '2026-10-01T15:00:00Z' });
   if (r === '/api/superadmin/legal/terminos') return responder({ contenido: cuerpo?.contenido, actualizadoEn: '2026-11-27T15:00:00Z' });
   if (r === '/api/superadmin/racha') return responder(metodo === 'GET' ? RACHA : { ...RACHA, rachaActual: 12 + Number(cuerpo?.dias ?? 0) });
@@ -289,6 +299,12 @@ describe('SuperadminPanel', () => {
     pestana(/Auditoría/);
     await screen.findByText('Editó usuario');
     volcar('auditoria', container);
+    fireEvent.click(screen.getByRole('tab', { name: /Fallos/ }));
+    await screen.findByText('Falló: Preguntó al asesor IA');
+    expect(screen.getByText('×3')).toBeTruthy();
+    expect(screen.getByText('41')).toBeTruthy();
+    await waitFor(() => expect(llamadas.some((l) => l.ruta === '/api/registro-eventos?tipo=error')).toBe(true));
+    volcar('auditoria-fallos', container);
 
     volcarLlamadas('admin');
   });

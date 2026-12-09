@@ -7,9 +7,11 @@ import { RaizAplicacion } from './RaizAplicacion'
 import { iniciarInstalacionPwa } from './features/lukapp/data/instalacionPwa'
 import { registrarServiceWorker } from './features/lukapp/data/registrarSW'
 import { debeRegistrar, rechazoAnalitica } from './lib/visita'
+import { instalarCapturaErroresGlobales } from './lib/registroEventos'
 
 // Se registra antes de que React decida qué ruta mostrar. Chromium puede
 // anunciar una PWA instalable antes de que alguien llegue al área privada.
+instalarCapturaErroresGlobales()
 iniciarInstalacionPwa()
 registrarServiceWorker()
 

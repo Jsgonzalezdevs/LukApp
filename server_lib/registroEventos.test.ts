@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import express from 'express';
+import type { AddressInfo } from 'node:net';
+import {
+  colaServidorParaPruebas,
+  identidadDeToken,
+  middlewareRegistroEventos,
+  nombreDeAccion,
+  normalizarRuta,
+  reiniciarColaServidor,
+} from './registroEventos.ts';
+import { limpiarBusqueda } from './rutas/eventos.ts';
+
+const jwt = (carga: object) => `x.${Buffer.from(JSON.stringify(carga)).toString('base64url')}.y`;
+
+const levantar = async () => {
+  const app = express();
+  app.use(middlewareRegistroEventos('9.9.9'));
+  app.use(express.json());
+  app.get('/api/datos', (_req, res) => res.json({ ok: true }));
+  app.post('/api/asesor-ia', (_req, res) => res.json({ ok: true }));
+  app.post('/api/roto', (_req, res) => res.status(500).json({ error: 'Se cayó el modelo', secreto: 'no' }));
+  app.post('/api/privado', (_req, res) => res.status(401).json({ error: 'Token inválido' }));
+  const servidor = app.listen(0);
+  const { port } = servidor.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${port}`, cerrar: () => servidor.close() };
+};
+
+const esperar = () => new Promise((r) => setTimeout(r, 20));
+
+describe('registro de eventos del servidor', () => {
+  beforeEach(() => reiniciarColaServidor());
+
+  it('agrupa rutas con ids y les pone nombre legible', () => {
+    expect(normalizarRuta('/api/asesor/memoria/0b8e0b8e-431b-4ddb-bd12-c3d48267aaaa?x=1')).toBe('/api/asesor/memoria/:id');
+    expect(nombreDeAccion('DELETE', '/api/asesor/memoria/:id')).toBe('Borró un recuerdo del asesor');
+    expect(nombreDeAccion('POST', '/api/otra-cosa')).toBe('POST /api/otra-cosa');
+  });
+
+  it('lee la identidad solo de tokens de sesión', () => {
+    expect(identidadDeToken(`Bearer ${jwt({ sub: 'u1', email: 'a@b.co', role: 'authenticated' })}`)).toEqual({ id: 'u1', email: 'a@b.co' });
+    expect(identidadDeToken(`Bearer ${jwt({ role: 'anon' })}`)).toBeNull();
+    expect(identidadDeToken(undefined)).toBeNull();
+  });
+
+  it('anota escrituras y fallos con su motivo, no lecturas, y no confía en tokens rechazados', async () => {
+    const { url, cerrar } = await levantar();
+    const auth = { Authorization: `Bearer ${jwt({ sub: 'u1', email: 'a@b.co', role: 'authenticated' })}` };
+    try {
+      await fetch(`${url}/api/datos`, { headers: auth });
+      await fetch(`${url}/api/asesor-ia`, { method: 'POST', headers: auth });
+      await fetch(`${url}/api/roto`, { method: 'POST', headers: auth });
+      await fetch(`${url}/api/privado`, { method: 'POST', headers: auth });
+      await esperar();
+    } finally {
+      cerrar();
+    }
+    const cola = colaServidorParaPruebas();
+    expect(cola.map((f) => [f.tipo, f.accion, f.estado])).toEqual([
+      ['actividad', 'Preguntó al asesor IA', 200],
+      ['error', 'Falló: POST /api/roto', 500],
+      ['error', 'Falló: POST /api/privado', 401],
+    ]);
+    expect(cola[0]!.usuario_id).toBe('u1');
+    expect(cola[1]!.detalle).toBe('Se cayó el modelo');
+    expect(cola[2]!.usuario_id).toBeNull();
+  });
+
+  it('limpia la búsqueda para que no rompa el filtro de PostgREST', () => {
+    expect(limpiarBusqueda('ana@correo.co,(x)')).toBe('ana@correo.co x');
+    expect(limpiarBusqueda('a')).toBeNull();
+    expect(limpiarBusqueda(5)).toBeNull();
+  });
+});
