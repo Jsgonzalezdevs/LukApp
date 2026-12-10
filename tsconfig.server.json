@@ -34,5 +34,6 @@
     "strict": false,
     "noImplicitAny": false
   },
-  "include": ["server.ts", "server_lib", "src/lib/alcanceAsesor.ts"]
+  "include": ["server.ts", "server_lib", "src/lib/alcanceAsesor.ts"],
+  "exclude": ["**/* ?.*"]
 }

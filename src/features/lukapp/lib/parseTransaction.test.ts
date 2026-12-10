@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import { parseTransaction } from './parseTransaction';
 
 describe('parseTransaction — expenses', () => {
@@ -669,5 +669,52 @@ describe('El Oráculo no inventa montos', () => {
     const corto = { ...almuerzo, description: 'Uber' };
     const r = parseTransaction('en', [], [], undefined, [corto]);
     expect(r.amount).toBeNull();
+  });
+});
+
+describe('parseTransaction — fechas dichas de noche en Bogotá', () => {
+  // El aparato de quien usa LukApp está en hora de Colombia. Se fija aquí para
+  // que la prueba falle igual en una máquina que corra en UTC.
+  const zonaOriginal = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = 'America/Bogota';
+  });
+  afterAll(() => {
+    if (zonaOriginal === undefined) delete process.env.TZ;
+    else process.env.TZ = zonaOriginal;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const aLas = (momento: string) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(momento));
+  };
+
+  it.each([
+    ['gasté 20 mil en almuerzo hoy', '2026-12-10'],
+    ['gasté 20 mil en almuerzo ayer', '2026-12-09'],
+    ['gasté 20 mil en almuerzo anteayer', '2026-12-08'],
+    ['gasté 20 mil en almuerzo hace 3 dias', '2026-12-07'],
+  ])('a las 8:30 p. m. «%s» cae el %s', (texto, fecha) => {
+    aLas('2026-12-10T20:30:00-05:00');
+    expect(parseTransaction(texto).dateOverride).toBe(fecha);
+  });
+
+  it('«el lunes pasado» cuenta desde el día de Bogotá aunque en UTC ya sea mañana', () => {
+    // Jueves 10 de diciembre de 2026 a las 11 p. m.
+    aLas('2026-12-10T23:00:00-05:00');
+    expect(parseTransaction('gasté 50 mil en luz el lunes pasado').dateOverride).toBe('2026-12-07');
+  });
+
+  it('la fecha de hoy dicha de noche no se manda al año pasado', () => {
+    aLas('2026-12-10T21:00:00-05:00');
+    expect(parseTransaction('gasté 30 mil en mercado el 10 de diciembre').dateOverride).toBe('2026-12-10');
+  });
+
+  it('pasada la medianoche «ayer» ya es el día que terminó', () => {
+    aLas('2026-12-11T00:05:00-05:00');
+    expect(parseTransaction('gasté 20 mil en almuerzo ayer').dateOverride).toBe('2026-12-10');
   });
 });

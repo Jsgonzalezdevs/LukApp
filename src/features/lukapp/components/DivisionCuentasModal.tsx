@@ -5,6 +5,7 @@ import { formatCop, parseSaldoInput, conPuntos } from '../lib/formatCop';
 import { useHapticFeedback } from '../hooks/useHapticFeedback';
 import { useAudioFeedback } from '../hooks/useAudioFeedback';
 import { RippleButton } from './RippleButton';
+import { repartirCuota } from '../lib/vaquitasColombia';
 
 interface DivisionCuentasModalProps {
   onCerrar: () => void;
@@ -36,7 +37,14 @@ export const DivisionCuentasModal: React.FC<DivisionCuentasModalProps> = ({
   const valorPropina = Math.round((totalBase * porcentajePropina) / 100);
   const totalConPropina = totalBase + valorPropina;
   const personas = participantes.length;
-  const cuotaPorPersona = personas > 0 ? Math.ceil(totalConPropina / personas) : 0;
+  // Pesos enteros que suman exactamente el total: redondear cada parte hacia
+  // arriba cobraba de más (110.000 entre 3 daban 110.001). Los pesos que
+  // sobran van a las primeras personas; la primera eres tú.
+  const cuotas = repartirCuota(totalConPropina, personas);
+  const cuotaPorPersona = cuotas[0] ?? 0;
+  const cuotaMenor = cuotas[cuotas.length - 1] ?? 0;
+  const conPesoDeMas = cuotas.filter((cuota) => cuota > cuotaMenor).length;
+  const conCuotaMenor = personas - conPesoDeMas;
 
   const cambiarPersonas = (delta: number) => {
     haptic.trigger('light');
@@ -70,8 +78,10 @@ export const DivisionCuentasModal: React.FC<DivisionCuentasModalProps> = ({
     const textoMensaje = `🧾 *División de cuenta${lugar}*\n` +
       `• Total cuenta: ${formatCop(totalBase)}\n` +
       (porcentajePropina > 0 ? `• Propina (${porcentajePropina}%): ${formatCop(valorPropina)}\n• Total con propina: ${formatCop(totalConPropina)}\n` : '') +
-      `Dividido entre ${personas} personas: *${formatCop(cuotaPorPersona)} cada uno*\n\n` +
-      `${participantes.map((participante) => `• ${participante.nombre || 'Sin nombre'}: ${participante.pagoConfirmado ? 'Pagó' : 'Pendiente'}`).join('\n')}\n\n` +
+      (conPesoDeMas === 0
+        ? `Dividido entre ${personas} personas: *${formatCop(cuotaPorPersona)} cada uno*\n\n`
+        : `Dividido entre ${personas} personas:\n\n`) +
+      `${participantes.map((participante, indice) => `• ${participante.nombre || 'Sin nombre'}: ${formatCop(cuotas[indice] ?? 0)} — ${participante.pagoConfirmado ? 'Pagó' : 'Pendiente'}`).join('\n')}\n\n` +
       `Creado con LukApp`;
 
     try {
@@ -210,6 +220,7 @@ export const DivisionCuentasModal: React.FC<DivisionCuentasModalProps> = ({
                 type="button"
                 onClick={() => cambiarPersonas(-1)}
                 disabled={personas <= 1}
+                aria-label="Quitar una persona"
                 className="division-stepper flex h-10 w-10 items-center justify-center rounded-[var(--fin-r-control)] disabled:opacity-40"
               >
                 <Minus className="h-4 w-4" />
@@ -223,6 +234,7 @@ export const DivisionCuentasModal: React.FC<DivisionCuentasModalProps> = ({
               <button
                 type="button"
                 onClick={() => cambiarPersonas(1)}
+                aria-label="Agregar una persona"
                 className="division-stepper flex h-10 w-10 items-center justify-center rounded-[var(--fin-r-control)]"
               >
                 <Plus className="h-4 w-4" />
@@ -274,6 +286,12 @@ export const DivisionCuentasModal: React.FC<DivisionCuentasModalProps> = ({
             <p className="mt-1 text-[13px] text-[var(--fin-ink-soft)]">
               Total cuenta {formatCop(totalConPropina)} entre {personas}
             </p>
+            {conPesoDeMas > 0 && (
+              <p className="mt-1 text-[13px] text-[var(--fin-ink-soft)]">
+                Para cuadrar el total, {conPesoDeMas} {conPesoDeMas === 1 ? 'paga' : 'pagan'} {formatCop(cuotaPorPersona)} y{' '}
+                {conCuotaMenor} {conCuotaMenor === 1 ? 'paga' : 'pagan'} {formatCop(cuotaMenor)}
+              </p>
+            )}
           </div>
         </div>
 

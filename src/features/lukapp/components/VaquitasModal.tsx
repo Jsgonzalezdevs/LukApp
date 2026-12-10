@@ -10,6 +10,7 @@ import {
   type ParticipanteVaquita,
 } from '../lib/vaquitasColombia';
 import { formatCop } from '../lib/formatCop';
+import { bogotaDate } from '../lib/localDate';
 
 interface VaquitasModalProps {
   isOpen: boolean;
@@ -79,7 +80,7 @@ export const VaquitasModal: React.FC<VaquitasModalProps> = ({ isOpen, onClose, u
       descripcion: descripcionGasto.trim(),
       montoCop,
       pagadoPor: pagadoGastoPor,
-      fecha: new Date().toISOString().slice(0, 10),
+      fecha: bogotaDate(),
     };
     setVaquitas((anteriores) => anteriores.map((vaquita) => vaquita.id === vaquitaActiva.id ? { ...vaquita, gastos: [...vaquita.gastos, gasto] } : vaquita));
     setDescripcionGasto('');
@@ -119,7 +120,7 @@ export const VaquitasModal: React.FC<VaquitasModalProps> = ({ isOpen, onClose, u
       metaCop: meta,
       participantes,
       gastos: [],
-      creadaEn: new Date().toISOString().slice(0, 10),
+      creadaEn: bogotaDate(),
     };
 
     setVaquitas([nuevaVaca, ...vaquitas]);

@@ -21,5 +21,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["api", "src/lib/analitica.ts"]
+  "include": ["api", "src/lib/analitica.ts"],
+  "exclude": ["**/* ?.*"]
 }

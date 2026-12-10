@@ -24,7 +24,7 @@ import { useDismissedInsights } from '../data/useDismissedInsights';
 import { HITOS_RACHA, type BonoRacha } from '../lib/racha';
 import { useRacha } from '../data/useRacha';
 import { CLAVE_HITOS_CELEBRADOS, hitoPorCelebrar, rachaEnRiesgo } from '../lib/rankingRacha';
-import { bogotaHora } from '../lib/localDate';
+import { bogotaDate, bogotaHora } from '../lib/localDate';
 import { RachaModalDiferido as RachaModal } from './RachaModalDiferido';
 import { CelebracionHito } from './CelebracionHito';
 import type { Novedad } from '../novedades';
@@ -151,7 +151,7 @@ export const InicioView: React.FC<InicioViewProps> = ({
 
   // Con todo el historial, no solo el período: una racha que empezó el mes
   // pasado se cortaría el día 1 y no coincidiría con la de Dinero ni el superadmin.
-  const hoyRacha = today || new Date().toISOString().slice(0, 10);
+  const hoyRacha = today || bogotaDate();
   const { info: infoRacha, estado: estadoDeRacha, servidor: servidorRacha } = useRacha(historial, hoyRacha, bonosRacha);
 
   // Celebración de hitos: se enseña una vez por hito y se recuerda en este

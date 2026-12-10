@@ -5,7 +5,7 @@
 // Debe avanzar junto con la versión de la app. Al hacerlo, activate elimina
 // recursos de lanzamientos anteriores en vez de dejar una PWA instalada con
 // cachés viejos acumulados.
-const VERSION = 'v12.7.0';
+const VERSION = 'v12.7.1';
 const SHELL = `lukapp-shell-${VERSION}`;
 const ASSETS = `lukapp-assets-${VERSION}`;
 
@@ -13,9 +13,14 @@ const ASSETS = `lukapp-assets-${VERSION}`;
 const SHELL_URL = '/';
 
 /**
- * The app's own routes.
+ * Las rutas de la app. Sin conexión, cualquiera de ellas abre la app guardada;
+ * si falta una, recargarla sin internet muestra un texto plano en vez de LukApp.
+ * pwa.test.ts las compara con las que vercel.json entrega a la app.
  */
-const RUTAS_APP = ['/', '/app', '/entrar', '/ajustes', '/superadmin', '/estadisticas', '/ecosistema'];
+const RUTAS_APP = [
+  '/', '/app', '/entrar', '/registro', '/dinero', '/mes', '/asesor', '/calendario',
+  '/premium', '/ajustes', '/superadmin', '/estadisticas', '/ecosistema',
+];
 
 const respuestaSinConexion = () =>
   new Response('Sin conexión. Vuelve a intentarlo cuando recuperes internet.', {

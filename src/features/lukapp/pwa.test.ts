@@ -116,4 +116,20 @@ describe('service worker', () => {
     expect(sw).toContain("'/ecosistema'");
     expect(sw).toContain('respuestaSinConexion');
   });
+
+  it('abre sin conexión toda ruta que vercel.json entrega a la app', () => {
+    // Las páginas públicas de contenido no son la app: sin internet basta el
+    // aviso del navegador.
+    const publicas = new Set(['blog', 'legal', 'terminos', 'eliminar-datos']);
+    const vercel = JSON.parse(leer('vercel.json')) as { rewrites: { source: string; destination: string }[] };
+    const grupo = vercel.rewrites
+      .map(({ source }) => /^\/\(([a-z|-]+)\)\(\/\.\*\)\?$/.exec(source)?.[1])
+      .find(Boolean);
+    expect(grupo).toBeTruthy();
+    const deLaApp = grupo!.split('|').filter((ruta) => !publicas.has(ruta)).map((ruta) => `/${ruta}`);
+
+    const lista = /const RUTAS_APP = \[([^\]]*)\]/.exec(sw)?.[1] ?? '';
+    const enElSw = new Set([...lista.matchAll(/'([^']+)'/g)].map(([, ruta]) => ruta));
+    expect(deLaApp.filter((ruta) => !enElSw.has(ruta))).toEqual([]);
+  });
 });

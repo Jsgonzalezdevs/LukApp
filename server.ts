@@ -31,6 +31,12 @@ const PORT = process.env.PORT || 3000;
 // Express no debe revelar la tecnología de la que parte la API.
 app.disable('x-powered-by');
 
+// Render entrega cada petición a través de su proxy. Sin esto, req.ip es la IP
+// del proxy y todos los usuarios comparten un solo contador de límites: seis
+// extractos por minuto para toda la app. Con un salto de confianza se toma la
+// IP que añade Render al final de X-Forwarded-For, que el cliente no controla.
+app.set('trust proxy', 1);
+
 // Las respuestas de API pueden contener información financiera. Aplicar estas
 // cabeceras antes de CORS también protege las preflight que CORS responde solo.
 app.use('/api', (req, res, next) => {

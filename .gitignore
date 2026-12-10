@@ -37,3 +37,8 @@ __pycache__/
 # Builds de Android: pesan decenas de MB y se regeneran con EAS.
 *.apk
 *.aab
+
+# Copias que crea iCloud/Finder cuando dos versiones chocan («archivo 2.ts»).
+# No son del proyecto y, si se cuelan, rompen tsc -b y Gradle (clase repetida).
+* [0-9].*
+* [0-9]

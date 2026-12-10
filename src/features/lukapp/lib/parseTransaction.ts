@@ -12,6 +12,7 @@ import {
   type ConfianzaGranular,
 } from './inteligenciaAvanzada';
 import { normalizeNumericToken, normalizeWord, readNumberAt } from './numerals';
+import { bogotaDate } from './localDate';
 import {
   AMOUNT_CUES,
   CATEGORY_KEYWORDS,
@@ -954,10 +955,13 @@ export const parseTransaction = (
 
   // MEGA UPGRADE 2: Time Machine (Date extraction)
   let dateOverride: string | undefined = undefined;
-  const today = new Date();
+  // El día de hoy en Bogotá como medianoche UTC, y todas las cuentas en UTC:
+  // así se resta sobre el calendario y toISOString devuelve ese mismo día. Con
+  // la hora del aparato, después de las 7 p. m. «hoy» salía como mañana y
+  // «ayer» como hoy.
+  const today = new Date(`${bogotaDate()}T00:00:00Z`);
 
-  // Format Date to YYYY-MM-DD
-  const formatDate = (d: Date) => d.toISOString().split('T')[0];
+  const formatDate = (d: Date) => d.toISOString().slice(0, 10);
 
   for (let i = 0; i < tokens.length; i++) {
     if (consumed[i]) continue;
@@ -968,11 +972,11 @@ export const parseTransaction = (
     // 1. Días relativos simples
     if (norm === 'ayer' || norm === 'anoche') {
       d = new Date(today);
-      d.setDate(d.getDate() - 1);
+      d.setUTCDate(d.getUTCDate() - 1);
       consumedIdx = [i];
     } else if (norm === 'anteayer' || norm === 'antier') {
       d = new Date(today);
-      d.setDate(d.getDate() - 2);
+      d.setUTCDate(d.getUTCDate() - 2);
       consumedIdx = [i];
     } else if (norm === 'hoy') {
       d = new Date(today);
@@ -994,7 +998,7 @@ export const parseTransaction = (
       );
       if (match && match.value > 0) {
         d = new Date(today);
-        d.setDate(d.getDate() - match.value);
+        d.setUTCDate(d.getUTCDate() - match.value);
         consumedIdx = [i, i + 1, match.next]; // match.next is the index of "dias"
       }
     }
@@ -1005,9 +1009,9 @@ export const parseTransaction = (
       if (diaStr in DIAS_SEMANA) {
         const targetDay = DIAS_SEMANA[diaStr as keyof typeof DIAS_SEMANA];
         d = new Date(today);
-        d.setDate(d.getDate() - 1); // Empezamos a buscar desde ayer
-        while (d.getDay() !== targetDay) {
-          d.setDate(d.getDate() - 1);
+        d.setUTCDate(d.getUTCDate() - 1); // Empezamos a buscar desde ayer
+        while (d.getUTCDay() !== targetDay) {
+          d.setUTCDate(d.getUTCDate() - 1);
         }
         consumedIdx = [i, i + 1, i + 2];
       }
@@ -1026,9 +1030,9 @@ export const parseTransaction = (
           const mesStr = tokens[mesIdx].norm;
           if (mesStr in MESES_ANO) {
             const mesNum = MESES_ANO[mesStr as keyof typeof MESES_ANO];
-            d = new Date(today.getFullYear(), mesNum, match.value);
+            d = new Date(Date.UTC(today.getUTCFullYear(), mesNum, match.value));
             // Si la fecha es en el futuro, probablemente fue del año pasado
-            if (d > today) d.setFullYear(d.getFullYear() - 1);
+            if (d > today) d.setUTCFullYear(d.getUTCFullYear() - 1);
             consumedIdx = [i, i + 1, match.next, mesIdx];
           }
         }

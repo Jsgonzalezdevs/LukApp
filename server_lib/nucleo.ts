@@ -16,9 +16,18 @@ export const rateLimiter = (maxPeticiones = 120, ventanaMs = 60000) => {
   // Cada middleware conserva su propio contador. Compartir el mapa hacía que
   // salud, memoria y el límite específico del asesor se sumaran entre sí.
   const peticionesPorIp = new Map<string, { count: number; resetTime: number }>();
+  // Con un contador por visitante el mapa crece con cada IP nueva; barrer las
+  // ventanas vencidas evita que el proceso acumule memoria sin límite.
+  let proximaLimpieza = Date.now() + ventanaMs;
   return (req: express.Request, res: express.Response, next: express.NextFunction) => {
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   const ahora = Date.now();
+  if (ahora > proximaLimpieza) {
+    for (const [clave, vencido] of peticionesPorIp) {
+      if (ahora > vencido.resetTime) peticionesPorIp.delete(clave);
+    }
+    proximaLimpieza = ahora + ventanaMs;
+  }
   const registro = peticionesPorIp.get(ip);
 
   if (!registro || ahora > registro.resetTime) {
