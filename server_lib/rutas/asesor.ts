@@ -217,6 +217,9 @@ export const comprobarDisponibilidadIA = async (): Promise<DisponibilidadIACompr
     maxTokens: 3,
     temperature: 0,
     timeoutMs: 4_000,
+    // La pantalla del chat espera esta respuesta para decir si el asesor está
+    // despierto: mejor un «no» rápido que recorrer los nueve proveedores.
+    limiteTotalMs: 10_000,
   });
   const ia = Boolean(respuesta.texto);
   const ahora = new Date().toISOString();
@@ -409,18 +412,22 @@ rutasAsesor.post('/api/asesor-ia', async (req, res) => {
     usuarioEmail = sesionVerificada.email || 'usuario';
     userId = sesionVerificada.userId;
     try {
-      // En una sesión autenticada el asesor no confía en un resumen enviado
-      // por el navegador: relee el historial financiero de su dueña desde el
-      // servidor. El filtro user_id es obligatorio incluso con service_role.
-      perfilFinancieroCompleto = await leerPerfilFinancieroParaIA(cliente, userId);
-
+      // El cupo va primero: leer todo el historial cuesta varias consultas y
+      // no tiene sentido hacerlo para alguien que ya no tiene preguntas.
       const cupo = await consumirCupo(cliente, userId, 'asesor_ia');
       if (!cupo.permitido) {
         return res.status(429).json({ error: mensajeCupoAgotado('asesor_ia', cupo), codigo: 'cupo-agotado' });
       }
       cupoConsumido = true;
+
+      // En una sesión autenticada el asesor no confía en un resumen enviado
+      // por el navegador: relee el historial financiero de su dueña desde el
+      // servidor. El filtro user_id es obligatorio incluso con service_role.
+      perfilFinancieroCompleto = await leerPerfilFinancieroParaIA(cliente, userId);
     } catch (error) {
-      console.error('No se pudo verificar el cupo del Asesor:', error);
+      console.error('No se pudo verificar el cupo o leer el perfil del Asesor:', error);
+      // Si se alcanzó a gastar la pregunta, se devuelve: no hubo respuesta.
+      if (cupoConsumido) await devolverCupo(cliente, userId, 'asesor_ia').catch(() => undefined);
       return res.status(503).json({ error: 'No se pudo preparar tu perfil financiero. Inténtalo de nuevo.' });
     }
   }
@@ -716,28 +723,58 @@ export const normalizarInsightsPersonalizados = (texto: string): InsightPersonal
   }
 };
 
+// PostgREST entrega como mucho mil filas por respuesta. Sin paginar, a quien
+// tiene más de mil movimientos el asesor le aconsejaba con un pedazo cualquiera
+// de su historial, sin que nadie lo notara. Se pide el total exacto para saber
+// cuándo parar aunque el servidor devuelva páginas más cortas que las pedidas.
+export const TAMANO_PAGINA_PERFIL_IA = 1_000;
+
+export const leerTodasLasFilas = async (
+  cliente: ClienteAdmin,
+  tabla: string,
+  userId: string,
+  orden = 'id',
+): Promise<FilaFinanciera[]> => {
+  const filas: FilaFinanciera[] = [];
+  while (true) {
+    const { data, error, count } = await cliente.from(tabla)
+      .select('*', { count: 'exact' })
+      .eq('user_id', userId)
+      .order(orden)
+      .range(filas.length, filas.length + TAMANO_PAGINA_PERFIL_IA - 1);
+    if (error) throw new Error(error.message);
+    const pagina = (data ?? []) as FilaFinanciera[];
+    filas.push(...pagina);
+    if (typeof count === 'number') {
+      if (filas.length >= count) break;
+      if (pagina.length === 0) throw new Error(`El historial de ${tabla} llegó incompleto.`);
+    } else if (pagina.length < TAMANO_PAGINA_PERFIL_IA) {
+      break;
+    }
+  }
+  return filas;
+};
+
 export const leerPerfilFinancieroParaIA = async (cliente: ClienteAdmin, userId: string): Promise<Record<string, unknown>> => {
   const [transacciones, cajitas, movimientosCajitas, metas, categorias, presupuestos, recurrentes] = await Promise.all([
-    cliente.from('transacciones').select('*').eq('user_id', userId),
-    cliente.from('cajitas').select('*').eq('user_id', userId),
-    cliente.from('cajita_movimientos').select('*').eq('user_id', userId),
-    cliente.from('metas').select('*').eq('user_id', userId),
-    cliente.from('categorias').select('*').eq('user_id', userId),
-    cliente.from('presupuestos').select('*').eq('user_id', userId),
-    cliente.from('recurrentes').select('*').eq('user_id', userId),
+    leerTodasLasFilas(cliente, 'transacciones', userId),
+    leerTodasLasFilas(cliente, 'cajitas', userId),
+    leerTodasLasFilas(cliente, 'cajita_movimientos', userId),
+    leerTodasLasFilas(cliente, 'metas', userId),
+    leerTodasLasFilas(cliente, 'categorias', userId),
+    // Presupuestos no tiene id: su llave es la categoría.
+    leerTodasLasFilas(cliente, 'presupuestos', userId, 'categoria'),
+    leerTodasLasFilas(cliente, 'recurrentes', userId),
   ]);
-  const respuestas = [transacciones, cajitas, movimientosCajitas, metas, categorias, presupuestos, recurrentes];
-  const error = respuestas.find((respuesta) => respuesta.error)?.error;
-  if (error) throw new Error(error.message);
 
   return construirPerfilFinancieroCompleto({
-    transacciones: (transacciones.data ?? []) as FilaFinanciera[],
-    cajitas: (cajitas.data ?? []) as FilaFinanciera[],
-    movimientosCajitas: (movimientosCajitas.data ?? []) as FilaFinanciera[],
-    metas: (metas.data ?? []) as FilaFinanciera[],
-    categorias: (categorias.data ?? []) as FilaFinanciera[],
-    presupuestos: (presupuestos.data ?? []) as FilaFinanciera[],
-    recurrentes: (recurrentes.data ?? []) as FilaFinanciera[],
+    transacciones,
+    cajitas,
+    movimientosCajitas,
+    metas,
+    categorias,
+    presupuestos,
+    recurrentes,
   });
 };
 

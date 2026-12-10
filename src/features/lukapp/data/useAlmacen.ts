@@ -28,6 +28,7 @@ import { ID_EFECTIVO, ID_EFECTIVO_VIEJO, claseDeCuenta, cuentaEfectivo } from '.
 import type { Instantanea, Repositorio } from './repositorio';
 import type { RevisionDudosa } from './revisiones';
 import { tieneSincronizacion } from './repositorioConCola';
+import type { CambioAtascado } from './repositorioConCola';
 import { instantaneaVacia } from './repositorio';
 import { crearRepositorio } from './crearRepositorio';
 import { mensajeDeErrorPersistencia } from '../lib/mensajeErrorPersistencia';
@@ -50,6 +51,14 @@ export interface Almacen {
    * esperar cuando no hay una cola de por medio.
    */
   cambiosPendientes: number;
+  /**
+   * El primer cambio pendiente, cuando el servidor ya lo rechazó varias veces
+   * por algo que no es falta de señal. Mientras exista, lo que viene detrás
+   * tampoco sube.
+   */
+  cambioAtascado: CambioAtascado | null;
+  /** Lo quita de la cola y vuelve a leer lo que tiene guardado el servidor. */
+  descartarCambioAtascado: () => Promise<void>;
 
   agregarTransaccion: (tx: Transaction) => Promise<boolean>;
   importarTransacciones: (txs: readonly Transaction[], revisiones?: readonly RevisionDudosa[]) => Promise<boolean>;
@@ -202,6 +211,7 @@ export const useAlmacen = (repositorioInyectado?: Repositorio, habilitado = true
   const [error, setError] = useState<string | null>(null);
   const [persistente, setPersistente] = useState(elegido.persistente);
   const [cambiosPendientes, setCambiosPendientes] = useState(0);
+  const [cambioAtascado, setCambioAtascado] = useState<CambioAtascado | null>(null);
 
   // Held in a ref so the recovery path can re-read storage without every action
   // callback depending on the latest snapshot.
@@ -246,7 +256,10 @@ export const useAlmacen = (repositorioInyectado?: Repositorio, habilitado = true
       const n = await repo.cambiosPendientes();
       if (montado.current) {
         setCambiosPendientes(n);
-        if (repo.errorSincronizacion) setError(repo.errorSincronizacion);
+        setCambioAtascado(repo.cambioAtascado ?? null);
+        // El aviso del cambio atascado ya dice qué falló y qué hacer; repetirlo
+        // como error suelto solo duplicaría el mensaje.
+        if (repo.errorSincronizacion && !repo.cambioAtascado) setError(repo.errorSincronizacion);
       }
     } catch {
       // No es grave: el número solo se queda desactualizado un momento.
@@ -295,6 +308,20 @@ export const useAlmacen = (repositorioInyectado?: Repositorio, habilitado = true
     // cambios quedaron pendientes después de ese intento.
     await actualizarPendientes();
   }, [repo, actualizarPendientes, setDatos, habilitado]);
+
+  const descartarCambioAtascado = useCallback(async () => {
+    if (!tieneSincronizacion(repo) || !repo.descartarCambioAtascado) return;
+    try {
+      await repo.descartarCambioAtascado();
+      setError(null);
+    } catch (e) {
+      setError(mensajeDeErrorPersistencia(e));
+      return;
+    }
+    // Con la cola libre, la lectura sube lo que venía detrás y trae la versión
+    // del servidor, que ya no incluye el cambio descartado.
+    await recargar();
+  }, [repo, recargar]);
 
   useEffect(() => {
     if (!habilitado) return;
@@ -1299,6 +1326,8 @@ export const useAlmacen = (repositorioInyectado?: Repositorio, habilitado = true
     descartarError: useCallback(() => setError(null), []),
     recargar,
     cambiosPendientes,
+    cambioAtascado,
+    descartarCambioAtascado,
     agregarTransaccion,
     importarTransacciones,
     guardarRevision,

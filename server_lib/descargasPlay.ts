@@ -15,6 +15,7 @@ import {
   ALCANCE_LECTURA_STORAGE,
   type CuentaServicioGoogle,
   ErrorGooglePlay,
+  LIMITE_GOOGLE_MS,
   configuracionGooglePlay,
   obtenerTokenAccesoGoogle,
   olvidarTokenGoogle,
@@ -179,7 +180,7 @@ const pedirStorage = async (
   fetchFn: Fetch,
 ): Promise<Response> => {
   const token = await obtenerTokenAccesoGoogle(config, fetchFn, Date.now(), ALCANCE_LECTURA_STORAGE);
-  const respuesta = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` } });
+  const respuesta = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(LIMITE_GOOGLE_MS) });
   if (respuesta.status === 401) olvidarTokenGoogle(config.cuenta, ALCANCE_LECTURA_STORAGE);
   if (respuesta.status === 403) {
     throw new ErrorGooglePlay('La cuenta de servicio no puede leer los reportes. En Play Console dale el permiso global «Ver información de la app y descargar informes masivos».', 403);

@@ -16,6 +16,11 @@ export const ALCANCE_LECTURA_STORAGE = 'https://www.googleapis.com/auth/devstora
 // firmado terminaría en un servidor ajeno.
 const URL_TOKEN_GOOGLE = 'https://oauth2.googleapis.com/token';
 const API_PUBLISHER = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications';
+/**
+ * Google suele contestar en menos de un segundo. Sin límite, una llamada
+ * colgada dejaba la confirmación de una compra esperando sin respuesta.
+ */
+export const LIMITE_GOOGLE_MS = 15_000;
 
 export type Ciclo = 'mensual' | 'anual';
 export type EstadoCompraGoogle = 'activa' | 'pendiente' | 'vencida' | 'revocada' | 'en_espera';
@@ -106,6 +111,7 @@ export const obtenerTokenAccesoGoogle = async (
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString(),
+    signal: AbortSignal.timeout(LIMITE_GOOGLE_MS),
   });
   const datos = await respuesta.json().catch(() => null) as { access_token?: unknown; expires_in?: unknown } | null;
   if (!respuesta.ok || typeof datos?.access_token !== 'string') {
@@ -130,6 +136,7 @@ const llamarPublisher = async (
     method: metodo,
     headers: { Authorization: `Bearer ${token}`, ...(metodo === 'POST' ? { 'Content-Type': 'application/json' } : {}) },
     ...(metodo === 'POST' ? { body: '{}' } : {}),
+    signal: AbortSignal.timeout(LIMITE_GOOGLE_MS),
   });
   if (respuesta.status === 401) olvidarTokenGoogle(config.cuenta, ALCANCE_ANDROID_PUBLISHER);
   if (!respuesta.ok) {

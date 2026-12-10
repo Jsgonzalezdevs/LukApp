@@ -11,7 +11,13 @@ export interface CambioPendiente {
   clave: IDBValidKey;
   metodo: MetodoDeEscritura;
   args: unknown[];
+  /** Cuántas veces el servidor lo rechazó por algo que no era falta de señal. */
+  intentos?: number;
+  /** Lo que dijo el servidor la última vez que lo rechazó. */
+  ultimoError?: string;
 }
+
+type RegistroPendiente = Omit<CambioPendiente, 'clave'>;
 
 const TIENDA = 'colaPendiente';
 
@@ -67,13 +73,38 @@ export class ColaCambios {
         r.onsuccess = () => res(r.result);
         r.onerror = () => rej(r.error);
       }),
-      new Promise<{ metodo: MetodoDeEscritura; args: unknown[] }[]>((res, rej) => {
+      new Promise<RegistroPendiente[]>((res, rej) => {
         const r = store.getAll();
         r.onsuccess = () => res(r.result);
         r.onerror = () => rej(r.error);
       }),
     ]);
     return claves.map((clave, i) => ({ clave, ...valores[i] }));
+  }
+
+  /**
+   * Anota que el servidor rechazó este cambio y devuelve cuántas veces van.
+   *
+   * La cuenta vive con el cambio y no en memoria: cerrar y abrir la app no
+   * debe reiniciarla, o un cambio imposible nunca llegaría a mostrarse.
+   */
+  async anotarFallo(clave: IDBValidKey, mensaje: string): Promise<number> {
+    const db = await this.conexion();
+    const tx = db.transaction(TIENDA, 'readwrite');
+    const store = tx.objectStore(TIENDA);
+    let intentos = 0;
+    const lectura = store.get(clave);
+    lectura.onsuccess = () => {
+      const registro = lectura.result as RegistroPendiente | undefined;
+      if (!registro) return;
+      intentos = (registro.intentos ?? 0) + 1;
+      store.put({ ...registro, intentos, ultimoError: mensaje }, clave);
+    };
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('No se pudo actualizar la cola.'));
+    });
+    return intentos;
   }
 
   /** Se llama cuando un cambio de la cola ya se subió con éxito. */

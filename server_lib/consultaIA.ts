@@ -26,6 +26,11 @@ export const fetchConTiempoLimite = async (url: string, init: RequestInit, ms = 
   }
 };
 
+/** Lo que espera el chat por defecto: menos que los 60 s del celular. */
+export const LIMITE_TOTAL_IA_MS = 40_000;
+/** Por debajo de esto ningún proveedor alcanza a contestar. */
+export const TIEMPO_MINIMO_POR_INTENTO_MS = 2_000;
+
 export interface ConsultaIAParams {
   systemPrompt: string;
   userPrompt: string;
@@ -35,6 +40,12 @@ export interface ConsultaIAParams {
   responseFormat?: { type: 'json_object' };
   /** Tiempo máximo por intento de proveedor; la comprobación de disponibilidad usa uno corto. */
   timeoutMs?: number;
+  /**
+   * Tope para toda la cadena de respaldos. Sin él, nueve proveedores de 12 s
+   * cada uno podían pasar de 100 s, cuando el chat del celular deja de esperar
+   * a los 60 s: el servidor seguía gastando llamadas que nadie iba a leer.
+   */
+  limiteTotalMs?: number;
   /** En chats e insights prioriza el modelo económico; los extractos conservan el modelo preciso. */
   preferirEconomico?: boolean;
 }
@@ -72,8 +83,20 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
     temperature = 0.6,
     responseFormat,
     timeoutMs = 12000,
+    limiteTotalMs = LIMITE_TOTAL_IA_MS,
     preferirEconomico = false,
   } = params;
+  const venceEn = Date.now() + limiteTotalMs;
+  // Cada intento recibe lo que quede del tope total, nunca más que su propio
+  // límite. Si ya no alcanza ni para un intento corto, se rechaza sin llamar:
+  // el catch de cada proveedor lo anota como fallo y la cadena termina.
+  const pedir = (url: string, init: RequestInit): Promise<Response> => {
+    const restante = venceEn - Date.now();
+    if (restante < TIEMPO_MINIMO_POR_INTENTO_MS) {
+      return Promise.reject(new Error('Se acabó el tiempo para consultar otro proveedor.'));
+    }
+    return fetchConTiempoLimite(url, init, Math.min(timeoutMs, restante));
+  };
   type RespuestaChat = { choices?: { message?: { content?: string } }[]; usage?: Record<string, unknown> };
   type RespuestaGemini = { candidates?: { content?: { parts?: { text?: string }[] } }[]; usageMetadata?: Record<string, unknown> };
   type RespuestaClaude = { content?: { text?: string }[]; usage?: Record<string, unknown> };
@@ -112,11 +135,11 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
           bodyPayload.response_format = responseFormat;
         }
 
-        const pedirAGroq = () => fetchConTiempoLimite('https://api.groq.com/openai/v1/chat/completions', {
+        const pedirAGroq = () => pedir('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${groqKey}` },
           body: JSON.stringify(bodyPayload),
-        }, timeoutMs);
+        });
         let res = await pedirAGroq();
         // En modo JSON Groq responde 400 (json_validate_failed) si el modelo
         // se corta o se sale del formato, y así se caían todos los modelos y
@@ -156,7 +179,7 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
     const grokModelos = ['grok-2', 'grok-beta'];
     for (const m of grokModelos) {
       try {
-        const res = await fetchConTiempoLimite('https://api.x.ai/v1/chat/completions', {
+        const res = await pedir('https://api.x.ai/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${grokKey}` },
           body: JSON.stringify({
@@ -169,7 +192,7 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
             temperature,
             max_tokens: maxTokens,
           }),
-        }, timeoutMs);
+        });
         if (res.ok) {
           const data = (await res.json()) as RespuestaChat;
           const raw = data.choices?.[0]?.message?.content || '';
@@ -193,7 +216,7 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
   // 3. DeepSeek
   if (!texto && deepseekKey) {
     try {
-      const res = await fetchConTiempoLimite('https://api.deepseek.com/chat/completions', {
+      const res = await pedir('https://api.deepseek.com/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${deepseekKey}` },
         body: JSON.stringify({
@@ -205,7 +228,7 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
           ],
           max_tokens: maxTokens,
         }),
-      }, timeoutMs);
+      });
       if (res.ok) {
         const data = (await res.json()) as RespuestaChat;
         const raw = data.choices?.[0]?.message?.content || '';
@@ -227,7 +250,7 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
   // 4. OpenAI
   if (!texto && openaiKey) {
     try {
-      const res = await fetchConTiempoLimite('https://api.openai.com/v1/chat/completions', {
+      const res = await pedir('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
         body: JSON.stringify({
@@ -241,7 +264,7 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
           max_tokens: maxTokens,
           ...(responseFormat ? { response_format: responseFormat } : {}),
         }),
-      }, timeoutMs);
+      });
       if (res.ok) {
         const data = (await res.json()) as RespuestaChat;
         const raw = data.choices?.[0]?.message?.content || '';
@@ -263,7 +286,7 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
   // 5. Google Gemini
   if (!texto && geminiKey) {
     try {
-      const res = await fetchConTiempoLimite(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
+      const res = await pedir(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -277,7 +300,7 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
           ],
           generationConfig: { maxOutputTokens: maxTokens, temperature },
         }),
-      }, timeoutMs);
+      });
       if (res.ok) {
         const data = (await res.json()) as RespuestaGemini;
         const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -299,7 +322,7 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
   // 6. Anthropic Claude
   if (!texto && anthropicKey) {
     try {
-      const clRes = await fetchConTiempoLimite('https://api.anthropic.com/v1/messages', {
+      const clRes = await pedir('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -315,7 +338,7 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
           ],
           max_tokens: maxTokens,
         }),
-      }, timeoutMs);
+      });
       if (clRes.ok) {
         const data = (await clRes.json()) as RespuestaClaude;
         const raw = data.content?.[0]?.text || '';

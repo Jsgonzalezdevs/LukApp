@@ -5,7 +5,7 @@ import type { Cajita } from './modelos';
 import type { Repositorio } from './repositorio';
 import { RepositorioMemoria } from './repositorio';
 import { ColaCambios } from './colaCambios';
-import { RepositorioConCola } from './repositorioConCola';
+import { INTENTOS_ANTES_DE_PREGUNTAR, RepositorioConCola } from './repositorioConCola';
 
 const enLinea = (valor: boolean) => {
   Object.defineProperty(navigator, 'onLine', { value: valor, configurable: true });
@@ -268,6 +268,91 @@ describe('RepositorioConCola — un fallo que no es de red', () => {
     // cuando algo se atasca.
     expect(await cola.contar()).toBe(2);
     expect(remoto.llamadas.map((l) => l.metodo)).toEqual(['guardarCajita']);
+  });
+});
+
+describe('RepositorioConCola — un cambio que el servidor nunca acepta', () => {
+  const RECHAZO = () => new Error('El monto debe ser mayor que cero.');
+
+  const dejarEnCola = async () => {
+    const montado = montar();
+    enLinea(false);
+    await montado.repo.guardarCajita(cajita('imposible'));
+    await montado.repo.guardarCajita(cajita('bien'));
+    enLinea(true);
+    return montado;
+  };
+
+  it('tras varios rechazos lo muestra como atascado, con qué es y por qué falla', async () => {
+    const { repo, remoto } = await dejarEnCola();
+
+    for (let intento = 1; intento < INTENTOS_ANTES_DE_PREGUNTAR; intento += 1) {
+      remoto.fallarProxima(RECHAZO());
+      await repo.sincronizar();
+      expect(repo.cambioAtascado).toBeNull();
+    }
+    remoto.fallarProxima(RECHAZO());
+    await repo.sincronizar();
+
+    expect(repo.cambioAtascado).toEqual({
+      descripcion: 'Guardar una cuenta',
+      error: 'El monto debe ser mayor que cero.',
+      intentos: INTENTOS_ANTES_DE_PREGUNTAR,
+    });
+  });
+
+  it('descartarlo libera la cola: sube lo de atrás y la copia local vuelve a la del servidor', async () => {
+    const { repo, remoto, cola, local } = await dejarEnCola();
+    for (let intento = 0; intento < INTENTOS_ANTES_DE_PREGUNTAR; intento += 1) {
+      remoto.fallarProxima(RECHAZO());
+      await repo.sincronizar();
+    }
+
+    await repo.descartarCambioAtascado();
+    expect(repo.cambioAtascado).toBeNull();
+    expect(await cola.contar()).toBe(1);
+
+    const datos = await repo.cargarTodo();
+    expect(await cola.contar()).toBe(0);
+    expect(datos.cajitas.map((c) => c.id)).toEqual(['bien']);
+    expect((await local.cargarTodo()).cajitas.map((c) => c.id)).toEqual(['bien']);
+  });
+
+  it('la falta de señal no cuenta como rechazo', async () => {
+    const { repo, remoto, cola } = await dejarEnCola();
+    for (let intento = 0; intento <= INTENTOS_ANTES_DE_PREGUNTAR; intento += 1) {
+      remoto.fallarProxima(ERROR_DE_RED());
+      await repo.sincronizar();
+    }
+    expect(repo.cambioAtascado).toBeNull();
+    expect((await cola.listar())[0].intentos).toBeUndefined();
+  });
+
+  it('la cuenta de rechazos sobrevive a cerrar y volver a abrir la app', async () => {
+    const { repo, remoto, local, cola } = await dejarEnCola();
+    for (let intento = 1; intento < INTENTOS_ANTES_DE_PREGUNTAR; intento += 1) {
+      remoto.fallarProxima(RECHAZO());
+      await repo.sincronizar();
+    }
+
+    const reabierto = new RepositorioConCola(local, remoto, cola);
+    remoto.fallarProxima(RECHAZO());
+    await reabierto.sincronizar();
+    expect(reabierto.cambioAtascado?.intentos).toBe(INTENTOS_ANTES_DE_PREGUNTAR);
+  });
+
+  it('si después sí sube, deja de mostrarse como atascado', async () => {
+    const { repo, remoto, cola } = await dejarEnCola();
+    for (let intento = 0; intento < INTENTOS_ANTES_DE_PREGUNTAR; intento += 1) {
+      remoto.fallarProxima(RECHAZO());
+      await repo.sincronizar();
+    }
+    expect(repo.cambioAtascado).not.toBeNull();
+
+    // Por ejemplo, la persona volvió a entrar y la sesión ya sirve.
+    await repo.sincronizar();
+    expect(repo.cambioAtascado).toBeNull();
+    expect(await cola.contar()).toBe(0);
   });
 });
 

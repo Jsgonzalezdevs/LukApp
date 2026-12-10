@@ -1,5 +1,8 @@
 export type ModoTranscripcion = 'parcial' | 'final';
 
+/** Un audio de 8 MB tarda unos segundos en Groq; esto deja margen sin colgar la app. */
+export const LIMITE_TRANSCRIPCION_MS = 30_000;
+
 interface ProveedorTranscripcion {
   nombre: 'Groq';
   llave: string;
@@ -332,6 +335,9 @@ export const transcribirAudio = async (
     const respuesta = await hacerFetch(proveedor.url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${proveedor.llave}` },
+      // Sin límite, un proveedor colgado dejaba la nota de voz cargando para
+      // siempre; así cae al aviso de «no se pudo transcribir».
+      signal: AbortSignal.timeout(LIMITE_TRANSCRIPCION_MS),
       body: construirFormulario(
         proveedor,
         audio,

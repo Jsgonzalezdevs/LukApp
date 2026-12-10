@@ -10,7 +10,8 @@ import type { CambiosFinancieros, Instantanea, Repositorio } from './repositorio
 import { RepositorioMemoria } from './repositorio';
 import { RepositorioIndexedDB } from './indexeddb';
 import { ColaCambios } from './colaCambios';
-import type { MetodoDeEscritura } from './colaCambios';
+import type { CambioPendiente, MetodoDeEscritura } from './colaCambios';
+import { describirCambio } from './describirCambio';
 
 /**
  * Si esto es lo que falló, es que no hay señal — no que el dato esté mal.
@@ -56,7 +57,26 @@ export interface RepositorioConSincronizacion {
   cambiosPendientes(): Promise<number>;
   sincronizar(): Promise<void>;
   readonly errorSincronizacion?: string | null;
+  readonly cambioAtascado?: CambioAtascado | null;
+  descartarCambioAtascado?(): Promise<void>;
 }
+
+/** El primer cambio de la cola, cuando el servidor ya lo rechazó varias veces. */
+export interface CambioAtascado {
+  /** Qué hizo la persona, en palabras que pueda reconocer. */
+  descripcion: string;
+  /** Lo que respondió el servidor la última vez. */
+  error: string;
+  intentos: number;
+}
+
+/**
+ * Rechazos seguidos, sin ser falta de señal, antes de preguntarle a la persona.
+ * La app reintenta cada 30 s mientras está a la vista, así que esto es cerca de
+ * un minuto y medio: suficiente para que una sesión que se estaba renovando se
+ * recupere sola, y poco para dejar la cola trabada sin avisar.
+ */
+export const INTENTOS_ANTES_DE_PREGUNTAR = 3;
 
 export const tieneSincronizacion = (
   repo: Repositorio,
@@ -80,6 +100,8 @@ export class RepositorioConCola implements Repositorio {
   private readonly cola: ColaCambios;
   private operaciones: Promise<unknown> = Promise.resolve();
   errorSincronizacion: string | null = null;
+  cambioAtascado: CambioAtascado | null = null;
+  private claveAtascada: IDBValidKey | null = null;
 
   private enOrden<T>(trabajo: () => Promise<T>): Promise<T> {
     const ejecutar = () => this.local instanceof RepositorioIndexedDB
@@ -113,7 +135,10 @@ export class RepositorioConCola implements Repositorio {
    * Un fallo que NO es de red (por ejemplo la sesión venció) también detiene
    * la cola en vez de descartar el cambio: en una app de plata, perder en
    * silencio algo que la persona sí guardó es peor que dejarlo pendiente un
-   * rato más largo de lo normal.
+   * rato más largo de lo normal. Pero detenerla para siempre tampoco sirve: un
+   * cambio que el servidor nunca va a aceptar dejaría todo lo demás sin subir y
+   * la app sin traer lo de otros aparatos. Por eso, tras varios rechazos, se
+   * expone en `cambioAtascado` para que la persona decida.
    */
   async sincronizar(): Promise<void> {
     return this.enOrden(() => this.sincronizarPendientes());
@@ -122,15 +147,49 @@ export class RepositorioConCola implements Repositorio {
   private async sincronizarPendientes(): Promise<void> {
     this.errorSincronizacion = null;
     if (!navigator.onLine) return;
+    this.cambioAtascado = null;
+    this.claveAtascada = null;
     for (const cambio of await this.cola.listar()) {
       try {
         await this.llamarRemoto(cambio.metodo, cambio.args);
         await this.cola.quitar(cambio.clave);
       } catch (error) {
-        this.errorSincronizacion = error instanceof Error ? error.message : 'No se pudo sincronizar. Inténtalo de nuevo.';
+        const mensaje = error instanceof Error ? error.message : 'No se pudo sincronizar. Inténtalo de nuevo.';
+        this.errorSincronizacion = mensaje;
+        if (!esErrorDeRed(error)) await this.anotarRechazo(cambio, mensaje);
         return;
       }
     }
+  }
+
+  private async anotarRechazo(cambio: CambioPendiente, mensaje: string): Promise<void> {
+    let intentos: number;
+    try {
+      intentos = await this.cola.anotarFallo(cambio.clave, mensaje);
+    } catch {
+      // Si ni siquiera se puede anotar, se reintenta igual la próxima vez.
+      return;
+    }
+    if (intentos < INTENTOS_ANTES_DE_PREGUNTAR) return;
+    this.claveAtascada = cambio.clave;
+    this.cambioAtascado = { descripcion: describirCambio(cambio.metodo, cambio.args), error: mensaje, intentos };
+  }
+
+  /**
+   * Quita de la cola el cambio que el servidor no acepta y sigue con el resto.
+   *
+   * La copia de este aparato todavía lo muestra; deja de hacerlo en la próxima
+   * lectura con la cola vacía, que trae lo que tiene guardado el servidor. Solo
+   * lo llama la persona, después de ver qué cambio es y por qué falla.
+   */
+  async descartarCambioAtascado(): Promise<void> {
+    return this.enOrden(async () => {
+      if (this.claveAtascada === null) return;
+      await this.cola.quitar(this.claveAtascada);
+      this.claveAtascada = null;
+      this.cambioAtascado = null;
+      this.errorSincronizacion = null;
+    });
   }
 
   async cargarTodo(): Promise<Instantanea> {
