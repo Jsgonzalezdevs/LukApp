@@ -1,0 +1,47 @@
+# Corre lint, pruebas y build de la web y la API en cada push y pull request.
+#
+# Antes nada lo hacía solo: un error de sintaxis del servidor sobrevivió tres
+# commits, y un tsc -b roto por copias de iCloud pasaba sin que nadie lo viera.
+# El servidor de GitHub corre en UTC, así que también atrapa lo que solo falla
+# fuera de la hora de Colombia.
+name: Pruebas web
+
+on:
+  push:
+    branches: [main, android-nativo]
+  pull_request:
+  workflow_dispatch:
+
+# Si llega otro push a la misma rama, el resultado del anterior ya no importa.
+concurrency:
+  group: pruebas-web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Pruebas
+        run: npm test
+
+      # tsc -b revisa los cuatro proyectos (app, api, servidor y vite) antes de
+      # empaquetar la web.
+      - name: Tipos y build
+        run: npm run build

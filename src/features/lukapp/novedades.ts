@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.7.2', fecha: '2026-12-10', texto: 'Por dentro: ahora cada cambio de LukApp pasa solo por todas sus pruebas antes de llegarte, en la web y en la app de Android. Por fuera todo sigue igual, pero es más difícil que se cuele un error. ✅' },
   { version: '12.7.1', fecha: '2026-12-10', texto: 'Si anotabas algo de noche, «hoy» quedaba en la fecha de mañana y «ayer» en la de hoy: ya se guarda en el día correcto de Colombia. Dividir una cuenta ya reparte el total exacto, sin pesos de más. Y Dinero, Mes, Asesor, Calendario y Premium abren aunque te quedes sin internet. 🗓️' },
   { version: '12.7.0', fecha: '2026-12-09', texto: 'Más pistas en la Auditoría del superadmin: cuántas personas usan la app de Play Store, la PWA o el navegador y con qué versión; lo que más está fallando en las últimas 24 horas; un botón en Usuarios para ver la actividad de una persona, y un buscador que entiende las palabras que ves en pantalla («movimientos», «racha»). 📊' },
   { version: '12.6.0', fecha: '2026-12-09', texto: 'En la Auditoría del superadmin cada evento ya se lee en palabras normales («Guardó movimientos», «Actualizó su racha», «No se pudo cargar su plan») y al tocarlo explica qué pasó, cuánto tardó y, si falló, qué significa. Además se distingue si abriste LukApp desde la app de Play Store, desde el ícono instalado en tu pantalla de inicio o desde el navegador: solo el tipo de app, nada de lo que haces en ella. 🔎' },

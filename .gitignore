@@ -42,3 +42,6 @@ __pycache__/
 # No son del proyecto y, si se cuelan, rompen tsc -b y Gradle (clase repetida).
 * [0-9].*
 * [0-9]
+
+# Datos de sesión del compilador de Kotlin 2.x; se regeneran en cada build.
+.kotlin/

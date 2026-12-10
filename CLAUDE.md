@@ -97,6 +97,12 @@ npm run lint     # oxlint
 npm run build    # tsc -b && vite build
 ```
 
+GitHub Actions corre lo mismo en cada push a `main` y `android-nativo`
+(`.github/workflows/pruebas-web.yml`), y las pruebas de Android con el APK de
+depuración cuando cambia `apps/android/` (`pruebas-android.yml`). Si un
+workflow sale en rojo, arréglalo antes de seguir: el servidor corre en UTC y
+atrapa lo que solo falla fuera de la hora de Colombia.
+
 ## Cómo está organizado
 
 | Carpeta | Qué hay |
