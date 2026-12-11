@@ -86,8 +86,8 @@ export const segmentosDe = (ruta: string): string[] =>
 /**
  * Wompi devuelve un `id` en la URL al terminar el checkout. No se usa como
  * prueba de pago: solo decide si mostramos la pantalla que consulta al
- * servidor. La confirmación real sigue siendo la suscripción activada por el
- * webhook firmado.
+ * servidor. La confirmación real la hace el servidor: el webhook firmado o la
+ * lectura de la transacción en la API de Wompi.
  */
 export const esRutaConfirmacionPago = (ruta: string, busqueda: string): boolean => {
   const segmentos = segmentosDe(ruta).join('/');

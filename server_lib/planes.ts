@@ -56,9 +56,12 @@ export interface TransaccionWompi {
   estado: 'APPROVED' | 'PENDING' | 'DECLINED' | 'VOIDED' | 'ERROR';
 }
 
-export const leerTransaccionWompi = (evento: EventoWompi): TransaccionWompi | null => {
-  if (!esRegistro(evento.data) || !esRegistro(evento.data.transaction)) return null;
-  const transaccion = evento.data.transaction;
+export const leerTransaccionWompi = (evento: EventoWompi): TransaccionWompi | null =>
+  esRegistro(evento.data) ? leerDatosTransaccionWompi(evento.data.transaction) : null;
+
+/** Lee la transacción tal como llega en el webhook o en `GET /v1/transactions/:id`. */
+export const leerDatosTransaccionWompi = (transaccion: unknown): TransaccionWompi | null => {
+  if (!esRegistro(transaccion)) return null;
   const id = textoNoVacio(transaccion.id);
   const referencia = textoNoVacio(transaccion.reference, 100);
   const montoCentavos = enteroPositivoSeguro(transaccion.amount_in_cents);

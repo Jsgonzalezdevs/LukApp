@@ -4,9 +4,9 @@
  */
 import { Router } from 'express';
 import { type CodigoPlan, fechaPremiumValida, validarConfiguracionPlan } from '../suscripciones.ts';
-import { type EventoWompi, centavosWompi, checksumEsperadoWompi, coincideChecksum, firmaIntegridadWompi } from '../wompi.ts';
-import { type FilaBeneficioPlan, type IntentoPagoWompi, beneficiosCompatiblesConVersionAnterior, beneficiosDePlan, configuracionWompiLista, esColumnaRegaloPendiente, esMigracionCatalogoPendiente, estadoIntentoDesdeWompi, estadoPlanDe, leerTransaccionWompi, limitesDePlan, vencimientoPremium } from '../planes.ts';
-import { clienteAdmin, esRegistro, exigirAdmin, exigirPermiso, exigirUsuario, registrarAuditoria } from '../nucleo.ts';
+import { type AmbienteWompi, type EventoWompi, centavosWompi, checksumEsperadoWompi, coincideChecksum, firmaIntegridadWompi, idTransaccionWompiValido, urlApiWompi } from '../wompi.ts';
+import { type FilaBeneficioPlan, type IntentoPagoWompi, type TransaccionWompi, beneficiosCompatiblesConVersionAnterior, beneficiosDePlan, configuracionWompiLista, esColumnaRegaloPendiente, esMigracionCatalogoPendiente, estadoIntentoDesdeWompi, estadoPlanDe, leerDatosTransaccionWompi, leerTransaccionWompi, limitesDePlan, vencimientoPremium } from '../planes.ts';
+import { type ClienteAdmin, clienteAdmin, esRegistro, exigirAdmin, exigirPermiso, exigirUsuario, registrarAuditoria } from '../nucleo.ts';
 import { responderFalloInterno } from '../registroEventos.ts';
 import { diasDeRegalo } from '../../src/features/lukapp/lib/regaloPremium.ts';
 import { randomBytes } from 'node:crypto';
@@ -202,9 +202,156 @@ rutasPagos.post('/api/pagos/wompi/checkout', async (req, res) => {
   }
 });
 
+type ResultadoRegistroWompi = 'registrada' | 'sin-intento' | 'no-coincide' | 'de-otra-cuenta';
+
+/**
+ * Cruza una transacción de Wompi con la intención que LukApp creó y, si fue
+ * aprobada, activa Premium. La usan el webhook firmado y la verificación que
+ * hace el servidor al volver del checkout. En ambos casos los datos vienen de
+ * Wompi (firmados o leídos de su API por HTTPS), nunca del navegador.
+ * `activar_premium_pasarela` es idempotente por id de transacción: si los dos
+ * caminos llegan a la vez, Premium se otorga una sola vez.
+ */
+const registrarTransaccionWompi = async (
+  cliente: ClienteAdmin,
+  ambiente: AmbienteWompi,
+  transaccion: TransaccionWompi,
+  usuarioEsperado?: string,
+): Promise<ResultadoRegistroWompi> => {
+  const { data: datoIntento, error: errorIntento } = await cliente
+    .from('intentos_pago_wompi')
+    .select('id,referencia,user_id,ciclo,monto_cop,moneda,ambiente,estado,checkout_vence_en,wompi_transaccion_id')
+    .eq('referencia', transaccion.referencia)
+    .maybeSingle();
+  if (errorIntento) throw errorIntento;
+  if (!datoIntento) {
+    console.warn('[wompi] Se recibió una referencia que LukApp no creó:', transaccion.referencia);
+    return 'sin-intento';
+  }
+
+  const intento = datoIntento as IntentoPagoWompi;
+  if (usuarioEsperado && intento.user_id !== usuarioEsperado) return 'de-otra-cuenta';
+  if (intento.ambiente !== ambiente
+    || intento.moneda !== transaccion.moneda
+    || centavosWompi(Number(intento.monto_cop)) !== transaccion.montoCentavos
+    || (intento.wompi_transaccion_id && intento.wompi_transaccion_id !== transaccion.id)) {
+    console.warn('[wompi] La transacción no coincide con su intención interna:', transaccion.referencia);
+    return 'no-coincide';
+  }
+
+  // Ya registrada en su estado final (por el webhook o una verificación previa).
+  const estado = estadoIntentoDesdeWompi(transaccion.estado);
+  if (intento.wompi_transaccion_id === transaccion.id && intento.estado === estado && estado !== 'pendiente') {
+    return 'registrada';
+  }
+
+  const ahora = new Date();
+  let suscripcionId: number | null = null;
+  if (transaccion.estado === 'APPROVED') {
+    const { data: resultadoSuscripcion, error: errorSuscripcion } = await cliente.rpc('activar_premium_pasarela', {
+      p_usuario: intento.user_id,
+      p_ciclo: intento.ciclo,
+      p_pasarela: 'wompi',
+      p_referencia_externa: transaccion.id,
+      p_valor_cobrado_cop: Number(intento.monto_cop),
+      p_inicia_en: ahora.toISOString(),
+      p_vence_en: vencimientoPremium(intento.ciclo, ahora),
+    });
+    if (errorSuscripcion || !resultadoSuscripcion) {
+      throw new Error(errorSuscripcion?.message || 'No se pudo activar Premium después del pago.');
+    }
+    const suscripcion = Array.isArray(resultadoSuscripcion) ? resultadoSuscripcion[0] : resultadoSuscripcion;
+    suscripcionId = Number((suscripcion as { id?: unknown }).id);
+    if (!Number.isSafeInteger(suscripcionId) || suscripcionId <= 0) {
+      throw new Error('La suscripción activada no devolvió un identificador válido.');
+    }
+  }
+
+  const esFinal = estado !== 'pendiente';
+  const { error: errorActualizar } = await cliente
+    .from('intentos_pago_wompi')
+    .update({
+      estado,
+      wompi_transaccion_id: transaccion.id,
+      suscripcion_id: suscripcionId,
+      actualizado_en: ahora.toISOString(),
+      finalizado_en: esFinal ? ahora.toISOString() : null,
+    })
+    .eq('id', intento.id);
+  if (errorActualizar) throw errorActualizar;
+  return 'registrada';
+};
+
+/** Lee la transacción en la API de Wompi. `null` si no existe o no responde a tiempo. */
+const consultarTransaccionWompi = async (ambiente: AmbienteWompi, id: string): Promise<TransaccionWompi | null> => {
+  const respuesta = await fetch(`${urlApiWompi(ambiente)}/transactions/${encodeURIComponent(id)}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (respuesta.status === 404) return null;
+  if (!respuesta.ok) throw new Error(`Wompi respondió ${respuesta.status} al consultar la transacción.`);
+  const cuerpo: unknown = await respuesta.json();
+  const transaccion = esRegistro(cuerpo) ? leerDatosTransaccionWompi(cuerpo.data) : null;
+  return transaccion && transaccion.id === id ? transaccion : null;
+};
+
+// Al volver del checkout, Wompi añade `?id=<transacción>` a la URL. Esperar
+// solo el webhook podía dejar a la persona minutos frente a un "estamos
+// confirmando" aunque el banco ya hubiera aprobado. Aquí el servidor le
+// pregunta a Wompi por ese id y, si la transacción es de una intención de esta
+// misma cuenta, la registra igual que el webhook. El navegador solo aporta el
+// id: el estado, el monto y la referencia se leen de Wompi.
+rutasPagos.post('/api/pagos/wompi/verificar', async (req, res) => {
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  const cliente = clienteAdmin();
+  if (!token) return res.status(401).json({ error: 'Debes iniciar sesión para consultar tu pago.' });
+  if (!cliente) return res.status(503).json({ error: 'La gestión de pagos todavía no está configurada.' });
+
+  try {
+    const acceso = await exigirUsuario(cliente, token);
+    if ('error' in acceso) return res.status(acceso.status).json({ error: acceso.error });
+
+    const actual = await estadoPlanDe(cliente, acceso.userId);
+    if (actual.codigo === 'premium' && actual.suscripcion) {
+      return res.status(200).json({ ...actual, transaccion: { estado: 'APPROVED' } });
+    }
+
+    const id = req.body?.transaccionId;
+    if (!idTransaccionWompiValido(id)) return res.status(200).json({ ...actual, transaccion: null });
+
+    let wompi;
+    try {
+      wompi = configuracionWompiLista();
+    } catch {
+      return res.status(200).json({ ...actual, transaccion: null });
+    }
+
+    let transaccion: TransaccionWompi | null = null;
+    try {
+      transaccion = await consultarTransaccionWompi(wompi.ambiente, id);
+    } catch (error: unknown) {
+      // Si Wompi no responde, la pantalla sigue esperando el webhook como antes.
+      console.warn('[wompi] No se pudo consultar la transacción al volver del checkout:', error instanceof Error ? error.message : error);
+      return res.status(200).json({ ...actual, transaccion: null });
+    }
+    if (!transaccion) return res.status(200).json({ ...actual, transaccion: null });
+
+    const resultado = await registrarTransaccionWompi(cliente, wompi.ambiente, transaccion, acceso.userId);
+    if (resultado !== 'registrada') return res.status(200).json({ ...actual, transaccion: null });
+
+    const plan = transaccion.estado === 'APPROVED' ? await estadoPlanDe(cliente, acceso.userId) : actual;
+    return res.status(200).json({ ...plan, transaccion: { estado: transaccion.estado } });
+  } catch (error: any) {
+    console.error('Error verificando el pago de Wompi:', error);
+    return responderFalloInterno(res, error, 'No se pudo consultar el estado del pago.');
+  }
+});
+
 // Wompi confirma aquí el estado final. La URL de regreso se limita a informar
-// al usuario: solo este webhook, validado con el secreto de eventos y contra
-// la intención interna, puede cambiar a una persona de Normal a Premium.
+// al usuario: sus parámetros nunca otorgan nada. Este webhook (validado con el
+// secreto de eventos) y la verificación de arriba (que lee la transacción en la
+// API de Wompi) son los únicos caminos que pasan a una persona a Premium, y
+// ambos se cruzan contra la intención interna.
 rutasPagos.post('/api/pagos/wompi/webhook', async (req, res) => {
   const cliente = clienteAdmin();
   if (!cliente) {
@@ -244,63 +391,8 @@ rutasPagos.post('/api/pagos/wompi/webhook', async (req, res) => {
   }
 
   try {
-    const { data: datoIntento, error: errorIntento } = await cliente
-      .from('intentos_pago_wompi')
-      .select('id,referencia,user_id,ciclo,monto_cop,moneda,ambiente,estado,checkout_vence_en,wompi_transaccion_id')
-      .eq('referencia', transaccion.referencia)
-      .maybeSingle();
-    if (errorIntento) throw errorIntento;
-    if (!datoIntento) {
-      console.warn('[wompi] Se recibió una referencia que LukApp no creó:', transaccion.referencia);
-      return res.status(200).json({ ok: true, ignorado: true });
-    }
-
-    const intento = datoIntento as IntentoPagoWompi;
-    if (intento.ambiente !== wompi.ambiente
-      || intento.moneda !== transaccion.moneda
-      || centavosWompi(Number(intento.monto_cop)) !== transaccion.montoCentavos
-      || (intento.wompi_transaccion_id && intento.wompi_transaccion_id !== transaccion.id)) {
-      console.warn('[wompi] El webhook no coincide con su intención interna:', transaccion.referencia);
-      return res.status(200).json({ ok: true, ignorado: true });
-    }
-
-    const ahora = new Date();
-    let suscripcionId: number | null = null;
-    if (transaccion.estado === 'APPROVED') {
-      const { data: resultadoSuscripcion, error: errorSuscripcion } = await cliente.rpc('activar_premium_pasarela', {
-        p_usuario: intento.user_id,
-        p_ciclo: intento.ciclo,
-        p_pasarela: 'wompi',
-        p_referencia_externa: transaccion.id,
-        p_valor_cobrado_cop: Number(intento.monto_cop),
-        p_inicia_en: ahora.toISOString(),
-        p_vence_en: vencimientoPremium(intento.ciclo, ahora),
-      });
-      if (errorSuscripcion || !resultadoSuscripcion) {
-        throw new Error(errorSuscripcion?.message || 'No se pudo activar Premium después del pago.');
-      }
-      const suscripcion = Array.isArray(resultadoSuscripcion) ? resultadoSuscripcion[0] : resultadoSuscripcion;
-      suscripcionId = Number((suscripcion as { id?: unknown }).id);
-      if (!Number.isSafeInteger(suscripcionId) || suscripcionId <= 0) {
-        throw new Error('La suscripción activada no devolvió un identificador válido.');
-      }
-    }
-
-    const estado = estadoIntentoDesdeWompi(transaccion.estado);
-    const esFinal = estado !== 'pendiente';
-    const { error: errorActualizar } = await cliente
-      .from('intentos_pago_wompi')
-      .update({
-        estado,
-        wompi_transaccion_id: transaccion.id,
-        suscripcion_id: suscripcionId,
-        actualizado_en: ahora.toISOString(),
-        finalizado_en: esFinal ? ahora.toISOString() : null,
-      })
-      .eq('id', intento.id);
-    if (errorActualizar) throw errorActualizar;
-
-    return res.status(200).json({ ok: true });
+    const resultado = await registrarTransaccionWompi(cliente, wompi.ambiente, transaccion);
+    return res.status(200).json(resultado === 'registrada' ? { ok: true } : { ok: true, ignorado: true });
   } catch (error: any) {
     // Un 500 hace que Wompi reintente. Es correcto para una caída de base o un
     // fallo transitorio: `activar_premium_pasarela` es idempotente por id de

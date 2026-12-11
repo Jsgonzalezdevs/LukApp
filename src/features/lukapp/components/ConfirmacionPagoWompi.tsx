@@ -16,17 +16,30 @@ import { apiUrl } from '../../../lib/api';
 import { obtenerSupabase } from '../data/supabase';
 import { beneficiosActivos, iconoDeBeneficio, valorDeBeneficio, type BeneficioPlan } from '../lib/beneficiosPlan';
 
+type EstadoTransaccionWompi = 'APPROVED' | 'PENDING' | 'DECLINED' | 'VOIDED' | 'ERROR';
+
 interface PlanConfirmado {
   codigo: 'normal' | 'premium';
   beneficios: BeneficioPlan[];
   suscripcion: { ciclo: 'mensual' | 'anual' | 'cortesia'; venceEn: string } | null;
+  /** Lo que Wompi dice de la transacción, cuando la URL trae su id. */
+  transaccion?: { estado: EstadoTransaccionWompi } | null;
 }
 
-type EstadoConfirmacion = 'consultando' | 'esperando' | 'confirmado' | 'pendiente' | 'error' | 'sin-sesion';
-type ResultadoConsulta = 'confirmado' | 'esperando' | 'error' | 'sin-sesion';
+type EstadoConfirmacion = 'consultando' | 'esperando' | 'confirmado' | 'pendiente' | 'rechazado' | 'error' | 'sin-sesion';
+type ResultadoConsulta = 'confirmado' | 'esperando' | 'rechazado' | 'error' | 'sin-sesion';
 
-const DURACION_VERIFICACION_MS = 60_000;
-const INTERVALO_VERIFICACION_MS = 5_000;
+const DURACION_VERIFICACION_MS = 90_000;
+const INTERVALO_VERIFICACION_MS = 3_000;
+/** Pasado este tiempo la espera ya no es "normal": se explica qué pasa. */
+const ESPERA_LARGA_MS = 12_000;
+
+/** Wompi añade `?id=<transacción>` al volver del checkout. */
+const transaccionDeLaUrl = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const id = new URLSearchParams(window.location.search).get('id');
+  return id && /^\d{1,20}(?:-\d{1,20}){1,4}$/.test(id) ? id : null;
+};
 
 const fechaCorta = (valor: string): string =>
   new Intl.DateTimeFormat('es-CO', { dateStyle: 'long', timeZone: 'America/Bogota' }).format(new Date(valor));
@@ -40,14 +53,18 @@ interface ConfirmacionPagoWompiProps {
 }
 
 /**
- * La vuelta de Wompi no otorga beneficios. Esta vista solo acompaña mientras
- * el webhook firmado crea la suscripción y muestra éxito cuando `/api/mi-plan`
- * ya puede leerla para la sesión que pagó.
+ * La vuelta de Wompi no otorga beneficios por sí sola. Con el id de la
+ * transacción, el servidor le pregunta a Wompi por ella y activa Premium en
+ * cuanto está aprobada, sin esperar el webhook; sin id, se espera al webhook
+ * leyendo `/api/mi-plan`. Así la persona ve el resultado en segundos.
  */
 export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ onIrACuenta, onIrAInicio }) => {
   const [estado, setEstado] = useState<EstadoConfirmacion>('consultando');
   const [plan, setPlan] = useState<PlanConfirmado | null>(null);
   const [ronda, setRonda] = useState(0);
+  const [estadoWompi, setEstadoWompi] = useState<EstadoTransaccionWompi | null>(null);
+  const [esperaLarga, setEsperaLarga] = useState(false);
+  const [transaccionId] = useState(transaccionDeLaUrl);
 
   const consultarPlan = useCallback(async (): Promise<ResultadoConsulta> => {
     const cliente = obtenerSupabase();
@@ -58,17 +75,29 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
     }
 
     try {
-      const respuesta = await fetch(apiUrl('/api/mi-plan'), {
-        headers: { Authorization: `Bearer ${sesion.access_token}` },
-      });
+      const respuesta = transaccionId
+        ? await fetch(apiUrl('/api/pagos/wompi/verificar'), {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${sesion.access_token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ transaccionId }),
+        })
+        : await fetch(apiUrl('/api/mi-plan'), {
+          headers: { Authorization: `Bearer ${sesion.access_token}` },
+        });
       const cuerpo = await respuesta.json().catch(() => ({}));
       if (!respuesta.ok) throw new Error(cuerpo.error || 'No se pudo consultar el estado del pago.');
 
       const siguientePlan = cuerpo as PlanConfirmado;
       setPlan(siguientePlan);
+      const deWompi = siguientePlan.transaccion?.estado ?? null;
+      if (deWompi) setEstadoWompi(deWompi);
       if (siguientePlan.codigo === 'premium' && siguientePlan.suscripcion) {
         setEstado('confirmado');
         return 'confirmado';
+      }
+      if (deWompi === 'DECLINED' || deWompi === 'VOIDED' || deWompi === 'ERROR') {
+        setEstado('rechazado');
+        return 'rechazado';
       }
       setEstado('esperando');
       return 'esperando';
@@ -76,10 +105,12 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
       setEstado('error');
       return 'error';
     }
-  }, []);
+  }, [transaccionId]);
 
   useEffect(() => {
     let finalizado = false;
+    setEsperaLarga(false);
+    const avisoEspera = window.setTimeout(() => setEsperaLarga(true), ESPERA_LARGA_MS);
     let intervalo: number | undefined;
 
     const terminar = () => {
@@ -90,7 +121,7 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
     const revisar = async () => {
       if (finalizado) return;
       const resultado = await consultarPlan();
-      if (resultado === 'confirmado' || resultado === 'error' || resultado === 'sin-sesion') terminar();
+      if (resultado !== 'esperando') terminar();
     };
 
     void revisar();
@@ -105,6 +136,7 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
     return () => {
       terminar();
       window.clearTimeout(limite);
+      window.clearTimeout(avisoEspera);
     };
   }, [consultarPlan, ronda]);
 
@@ -116,6 +148,8 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
 
   const confirmado = estado === 'confirmado';
   const revisando = estado === 'consultando' || estado === 'esperando';
+  const aprobadoEnWompi = estadoWompi === 'APPROVED';
+  const bancoPendiente = estadoWompi === 'PENDING';
   const suscripcion = confirmado ? plan?.suscripcion : null;
   const beneficiosPremium = plan ? beneficiosActivos(plan.beneficios) : [];
 
@@ -128,11 +162,26 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
     }
     : revisando
       ? {
-        etiqueta: 'Confirmación segura',
-        titulo: 'Estamos confirmando tu pago.',
-        descripcion: 'Wompi está enviando la confirmación segura. Este paso puede tardar unos segundos.',
+        etiqueta: aprobadoEnWompi ? 'Pago aprobado' : 'Confirmación segura',
+        titulo: aprobadoEnWompi
+          ? 'Pago aprobado. Activando tu Premium.'
+          : bancoPendiente ? 'Tu banco está aprobando el pago.' : 'Estamos confirmando tu pago.',
+        descripcion: aprobadoEnWompi
+          ? 'Wompi ya aprobó tu pago. Solo falta encender tus beneficios.'
+          : bancoPendiente
+            ? 'Algunos bancos tardan un poco más en responder. Si tu app del banco te pide aprobar, hazlo ahora.'
+            : esperaLarga
+              ? 'Está tardando un poco más de lo normal. Tu pago no se pierde: en cuanto Wompi nos confirme, Premium se activa solo.'
+              : 'Le estamos preguntando a Wompi por tu pago. Suele tardar unos segundos.',
         icono: <Loader2 className="h-8 w-8 animate-spin" strokeWidth={2.2} aria-hidden="true" />,
       }
+      : estado === 'rechazado'
+        ? {
+          etiqueta: 'Pago no aprobado',
+          titulo: 'Tu pago no fue aprobado.',
+          descripcion: 'Wompi o tu banco rechazaron la transacción, así que no se hizo ningún cobro. Puedes intentarlo de nuevo con otro medio de pago.',
+          icono: <CircleAlert className="h-8 w-8" strokeWidth={2.2} aria-hidden="true" />,
+        }
       : estado === 'sin-sesion'
         ? {
           etiqueta: 'Sesión requerida',
@@ -150,7 +199,7 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
           : {
             etiqueta: 'Confirmación pendiente',
             titulo: 'Aún no recibimos la confirmación.',
-            descripcion: 'Si Wompi aprobó el pago, puede tardar unos segundos más. No repitas el cobro: vuelve a verificar primero.',
+            descripcion: 'Tu pago no se pierde: si Wompi lo aprobó, Premium se activa solo apenas llegue la confirmación. No repitas el cobro; vuelve a verificar en un momento.',
             icono: <CircleAlert className="h-8 w-8" strokeWidth={2.2} aria-hidden="true" />,
           };
 
@@ -222,7 +271,7 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
           </div>
         </div>
 
-        <div className="relative mt-4 overflow-hidden rounded-[var(--fin-r-card)] border border-[#ded2ef] bg-[linear-gradient(135deg,#ffffff_0%,#faf7ff_56%,#f4ffe6_145%)] p-4 shadow-[0_18px_45px_-34px_rgba(28,25,23,0.45)] sm:p-5">
+        <div className="relative mt-4 overflow-hidden rounded-[var(--fin-r-card)] border border-[#ded2ef] bg-[linear-gradient(135deg,#ffffff_0%,#faf7ff_56%,#f4ffe6_145%)] dark:border-[var(--fin-line)] dark:bg-none dark:bg-[var(--fin-card)] p-4 shadow-[0_18px_45px_-34px_rgba(28,25,23,0.45)] sm:p-5">
           {confirmado && plan ? (
             <>
               <div className="pointer-events-none absolute -right-14 -top-16 h-40 w-40 rounded-full bg-purple-300/20 blur-3xl" aria-hidden="true" />
@@ -233,7 +282,7 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <h2 className="text-[17px] font-semibold tracking-[-0.025em] text-[var(--fin-ink)]">Todo tu Premium ya está habilitado</h2>
-                    <span className="rounded-full bg-[#e9ddff] px-2 py-1 text-[13px] font-bold tracking-[0.08em] text-[#5924a3] uppercase">{beneficiosPremium.length} prestaciones activas</span>
+                    <span className="rounded-full bg-[#e9ddff] px-2 py-1 text-[13px] font-bold tracking-[0.08em] text-[#5924a3] uppercase dark:bg-purple-500/20 dark:text-purple-200">{beneficiosPremium.length} prestaciones activas</span>
                   </div>
                   <p className="mt-1 text-[13px] leading-relaxed text-[var(--fin-ink-soft)]">Esta lista se compone con la configuración vigente de Premium.</p>
                 </div>
@@ -262,28 +311,68 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
                 {beneficiosPremium.slice(3).map((beneficio) => {
                   const Icono = iconoDeBeneficio(beneficio.clave);
                   return (
-                  <div key={beneficio.clave} className="flex items-center gap-3 rounded-[var(--fin-r-card)] border border-[#dfd4ef] bg-white/75 px-4 py-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--fin-r-control)] bg-[#f0e8ff] text-[#6328be]">
+                  <div key={beneficio.clave} className="flex items-center gap-3 rounded-[var(--fin-r-card)] border border-[#dfd4ef] bg-white/75 px-4 py-3 dark:border-[var(--fin-line)] dark:bg-white/5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--fin-r-control)] bg-[#f0e8ff] text-[#6328be] dark:bg-purple-500/15 dark:text-purple-200">
                       <Icono className="h-4.5 w-4.5" strokeWidth={2.25} aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] font-semibold text-[var(--fin-ink)]">{beneficio.titulo}</p>
                       <p className="mt-1 text-[13px] leading-snug text-[var(--fin-ink-soft)]">{beneficio.detalle}</p>
                     </div>
-                    <strong className="shrink-0 text-[20px] font-semibold leading-none tracking-[-0.05em] text-[#58219d]">{valorDeBeneficio(beneficio)}</strong>
+                    <strong className="shrink-0 text-[20px] font-semibold leading-none tracking-[-0.05em] text-[#58219d] dark:text-purple-200">{valorDeBeneficio(beneficio)}</strong>
                   </div>
                   );
                 })}
               </div>
             </>
+          ) : revisando ? (
+            <ol className="grid gap-3" aria-label="Avance de la confirmación">
+              {[
+                { texto: 'Pago enviado a Wompi', estado: 'listo' as const },
+                {
+                  texto: bancoPendiente ? 'Tu banco está respondiendo' : 'Wompi aprueba el pago',
+                  estado: aprobadoEnWompi ? 'listo' as const : 'activo' as const,
+                },
+                { texto: 'Premium se activa en tu cuenta', estado: aprobadoEnWompi ? 'activo' as const : 'pendiente' as const },
+              ].map((paso) => (
+                <li key={paso.texto} className="flex items-center gap-3">
+                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${paso.estado === 'listo' ? 'bg-[var(--fin-in)] text-[var(--fin-on-in)]' : paso.estado === 'activo' ? 'bg-[var(--fin-soft)] text-[var(--fin-accent)]' : 'border border-[var(--fin-line)] text-[var(--fin-ink-soft)]'}`}>
+                    {paso.estado === 'listo'
+                      ? <Check className="h-4 w-4" strokeWidth={2.75} aria-hidden="true" />
+                      : paso.estado === 'activo'
+                        ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.4} aria-hidden="true" />
+                        : <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
+                  </span>
+                  <span className={`text-[15px] ${paso.estado === 'pendiente' ? 'text-[var(--fin-ink-soft)]' : 'font-semibold text-[var(--fin-ink)]'}`}>
+                    {paso.texto}
+                    <span className="sr-only">{paso.estado === 'listo' ? ' (listo)' : paso.estado === 'activo' ? ' (en curso)' : ' (pendiente)'}</span>
+                  </span>
+                </li>
+              ))}
+              <li className="mt-1 border-t border-[var(--fin-line)] pt-3 text-[13px] leading-relaxed text-[var(--fin-ink-soft)]">
+                No necesitas enviar comprobantes ni repetir el pago.
+                {transaccionId ? <> Referencia Wompi: <span className="font-semibold text-[var(--fin-ink)] tabular-nums">{transaccionId}</span></> : null}
+              </li>
+            </ol>
           ) : (
             <div className="flex items-start gap-3">
               <span className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--fin-r-control)] bg-[var(--fin-soft)] text-[var(--fin-accent)]">
-                {revisando ? <Loader2 className="h-4.5 w-4.5 animate-spin" strokeWidth={2.25} aria-hidden="true" /> : <CalendarDays className="h-4.5 w-4.5" strokeWidth={2.25} aria-hidden="true" />}
+                <CalendarDays className="h-4.5 w-4.5" strokeWidth={2.25} aria-hidden="true" />
               </span>
               <div>
-                <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--fin-ink)]">Tu acceso se actualiza automáticamente</h2>
-                <p className="mt-1 text-[13px] leading-relaxed text-[var(--fin-ink-soft)]">No necesitas enviar comprobantes ni repetir el pago. LukApp espera la confirmación firmada antes de activar Premium.</p>
+                <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--fin-ink)]">
+                  {estado === 'rechazado' ? '¿Ves un cobro en tu banco?' : 'Tu acceso se actualiza automáticamente'}
+                </h2>
+                <p className="mt-1 text-[13px] leading-relaxed text-[var(--fin-ink-soft)]">
+                  {estado === 'rechazado'
+                    ? 'Escríbenos a hola@lukapp.app con la referencia de abajo y lo revisamos contigo.'
+                    : 'No necesitas enviar comprobantes ni repetir el pago. Si algo no cuadra, escríbenos a hola@lukapp.app.'}
+                </p>
+                {transaccionId ? (
+                  <p className="mt-2 text-[13px] text-[var(--fin-ink-soft)]">
+                    Referencia Wompi: <span className="font-semibold text-[var(--fin-ink)] tabular-nums">{transaccionId}</span>
+                  </p>
+                ) : null}
               </div>
             </div>
           )}
@@ -293,14 +382,19 @@ export const ConfirmacionPagoWompi: React.FC<ConfirmacionPagoWompiProps> = ({ on
           <button type="button" onClick={onIrAInicio} className="min-h-11 rounded-[var(--fin-r-control)] px-4 text-[15px] font-semibold text-[var(--fin-ink-soft)] transition-colors hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]">
             Ir al inicio
           </button>
-          {confirmado ? (
+          {estado === 'rechazado' ? (
+            <button type="button" onClick={onIrACuenta} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--fin-r-control)] bg-[var(--fin-accent)] px-5 text-[15px] font-semibold text-[var(--fin-on-accent)] shadow-lg shadow-purple-500/20 transition-colors hover:bg-[var(--fin-accent-hover)]">
+              Intentar de nuevo
+              <ArrowRight className="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          ) : confirmado ? (
             <button type="button" onClick={onIrACuenta} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--fin-r-control)] bg-[var(--fin-accent)] px-5 text-[15px] font-semibold text-[var(--fin-on-accent)] shadow-lg shadow-purple-500/20 transition-colors hover:bg-[var(--fin-accent-hover)]">
               Ver mi plan
               <ArrowRight className="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
             </button>
-          ) : (
-            <button type="button" onClick={() => { setEstado('consultando'); setRonda((valor) => valor + 1); }} disabled={revisando} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--fin-r-control)] bg-[var(--fin-accent)] px-5 text-[15px] font-semibold text-[var(--fin-on-accent)] shadow-lg shadow-purple-500/20 transition-colors hover:bg-[var(--fin-accent-hover)] disabled:cursor-wait disabled:opacity-60">
-              {revisando ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.3} aria-hidden="true" /> : <RefreshCw className="h-4 w-4" strokeWidth={2.3} aria-hidden="true" />}
+          ) : revisando ? null : (
+            <button type="button" onClick={() => { setEstado('consultando'); setRonda((valor) => valor + 1); }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--fin-r-control)] bg-[var(--fin-accent)] px-5 text-[15px] font-semibold text-[var(--fin-on-accent)] shadow-lg shadow-purple-500/20 transition-colors hover:bg-[var(--fin-accent-hover)] disabled:cursor-wait disabled:opacity-60">
+              <RefreshCw className="h-4 w-4" strokeWidth={2.3} aria-hidden="true" />
               Verificar de nuevo
             </button>
           )}

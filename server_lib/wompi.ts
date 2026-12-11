@@ -72,6 +72,17 @@ export const configuracionWompi = (entorno: NodeJS.ProcessEnv): ConfiguracionWom
   return { ambiente, llavePublica, secretoIntegridad, secretoEventos, urlRedireccion: redireccion.toString() };
 };
 
+/** API pública de Wompi para leer una transacción por su id, según el ambiente. */
+export const urlApiWompi = (ambiente: AmbienteWompi): string =>
+  ambiente === 'prod' ? 'https://production.wompi.co/v1' : 'https://sandbox.wompi.co/v1';
+
+/**
+ * Wompi devuelve en la URL de regreso un id como `1442978-1797019376-74993`.
+ * Solo se aceptan dígitos y guiones: ese texto termina en una ruta de su API.
+ */
+export const idTransaccionWompiValido = (valor: unknown): valor is string =>
+  typeof valor === 'string' && /^\d{1,20}(?:-\d{1,20}){1,4}$/.test(valor);
+
 /** Wompi recibe el monto en centavos aunque COP no use fracciones visibles. */
 export const centavosWompi = (montoCop: number): number => {
   if (!Number.isSafeInteger(montoCop) || montoCop <= 0 || montoCop > Number.MAX_SAFE_INTEGER / 100) {

@@ -307,6 +307,13 @@ const RUTAS: RutaServidor[] = [
     que: 'Abrió el pago de Premium con Wompi (tarjeta, PSE o Nequi). Abrirlo no quiere decir que haya pagado: eso llega después en «Wompi avisó un pago».',
   },
   {
+    claves: ['POST /api/pagos/wompi/verificar'],
+    nombre: 'Volvió del pago con Wompi',
+    titulo: 'Volvió de Wompi y se consultó su pago',
+    infinitivo: 'consultar el pago en Wompi',
+    que: 'Al volver del pago, LukApp le preguntó a Wompi por su transacción para activar Premium sin esperar el aviso automático.',
+  },
+  {
     claves: ['POST /api/pagos/wompi/webhook'],
     nombre: 'Wompi notificó un pago',
     titulo: 'Wompi avisó el resultado de un pago',
