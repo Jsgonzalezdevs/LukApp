@@ -213,14 +213,14 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
   const periodoAjustes = useAjustesPeriodo();
   const presupuestoAjustes = useAjustesPresupuesto();
   const novedades = useNovedades();
-  // El historial completo solo se descarga cuando hay algo que contar: casi
-  // siempre la tarjeta está cerrada y bajarlo al abrir la app era peso muerto.
+  // La novedad solo se descarga cuando hay algo que contar, y viene sola: el
+  // plugin de vite.config.ts la saca de novedades.ts sin el historial completo.
   const [novedadActual, setNovedadActual] = useState<Novedad | null>(null);
   useEffect(() => {
     if (!novedades.hayNovedad) return;
     let vigente = true;
-    void import('./novedades').then(({ NOVEDADES }) => {
-      if (vigente) setNovedadActual(NOVEDADES[0] ?? null);
+    void import('virtual:novedad-actual').then(({ NOVEDAD_ACTUAL }) => {
+      if (vigente) setNovedadActual(NOVEDAD_ACTUAL);
     });
     return () => { vigente = false; };
   }, [novedades.hayNovedad]);

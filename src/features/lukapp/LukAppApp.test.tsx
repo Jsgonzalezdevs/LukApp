@@ -28,6 +28,7 @@ import { PANELES_AJUSTES } from './sections';
 import { rutaDePanel } from './lib/navegacionFunciones';
 import { irA } from './data/useRuta';
 import { VERSION } from '../../version';
+import { NOVEDADES } from './novedades';
 import type { Cajita } from './data/modelos';
 import type { Transaction } from './types';
 
@@ -117,6 +118,19 @@ afterEach(() => {
 });
 
 describe('LukApp de punta a punta', () => {
+  it('le muestra la novedad de la versión actual a quien venía de otra', async () => {
+    // La tarjeta lee virtual:novedad-actual (vite.config.ts), no el historial.
+    localStorage.setItem('finanzas:novedades:version-vista', '0.0.1');
+    render(<LukAppMain />);
+    const banner = await waitFor(() => {
+      const encontrado = document.querySelector('.novedad-banner');
+      if (!encontrado) throw new Error('Inicio no mostró la novedad');
+      return encontrado;
+    }, { timeout: 4000 });
+    expect(banner.textContent).toContain(`v${VERSION}`);
+    expect(banner.textContent).toContain(NOVEDADES[0]!.texto);
+  });
+
   it('recorre secciones, hojas, herramientas y capas', async () => {
     render(<LukAppMain />);
     await screen.findByText('Mercado Éxito', {}, { timeout: 4000 });

@@ -1,7 +1,9 @@
+import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { pluginPesoInicial } from './scripts/rendimiento/pesoInicial.ts'
+import { pluginNovedadActual } from './scripts/novedades/novedadActual.ts'
 import { VERSION } from './src/version.ts'
 
 // https://vite.dev/config/
@@ -12,6 +14,9 @@ export default defineConfig({
     // Deja en dist/rendimiento-build.json cuánto pesa el JS inicial de esta
     // versión, para que el superadmin lo muestre sin tener que adivinarlo.
     pluginPesoInicial(VERSION),
+    // La app solo muestra la novedad de arriba: este plugin se la entrega sola,
+    // sin el historial completo de versiones.
+    pluginNovedadActual(fileURLToPath(new URL('./src/features/lukapp/novedades.ts', import.meta.url))),
   ],
   build: {
     sourcemap: false,
