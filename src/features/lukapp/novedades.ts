@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.10.1', fecha: '2026-12-11', texto: 'El asesor ya sabe lo que debes. Cuando le preguntas si te conviene pagar tus deudas, te muestra las tarjetas y deudas que tienes registradas con su saldo. Basta con decir «mis tarjetas», «todas mis deudas», el nombre de una o responder «sí» para que las sume, en vez de pedirte un número que LukApp ya tenía. También entiende la prima como dinero disponible para pagar. 🦦' },
   { version: '12.10.0', fecha: '2026-12-11', texto: 'Ahora puedes darle órdenes a LukApp mientras dictas: «me gasté 50 mil en comida para el perro, anótalo en mascotas y sácalo de Nequi». Lo que pidas manda sobre lo que la app adivinaría: la categoría, la cuenta, si es gasto o ingreso y hasta la descripción («descripción concentrado para Luna»). También entiende «no en salud», «en vez de comida» y «anótalos todos en mercado». Al confirmar ves «Lo que me pediste» con lo que se hizo, y si pides una categoría o una cuenta que no tienes, te lo decimos en vez de guardarlo en otro lado. 🗣️' },
   { version: '12.9.4', fecha: '2026-12-11', texto: 'Por dentro: terminamos de mudar el proyecto a su carpeta nueva y la renovación de los atajos del iPhone ya no busca la copia vieja. Por fuera todo sigue igual. 📦' },
   { version: '12.9.3', fecha: '2026-12-11', texto: 'Por dentro: ahora sabemos de un vistazo si a la base de datos de LukApp le falta algún cambio, y el proyecto vive en una carpeta que ya no se duplica sola. Por fuera todo sigue igual. 🗂️' },

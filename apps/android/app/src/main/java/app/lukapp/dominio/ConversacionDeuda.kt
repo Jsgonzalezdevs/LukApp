@@ -45,7 +45,7 @@ private fun conValor(estado: ConversacionDeuda, campo: CampoDeuda, valor: Long):
 
 private val PREGUNTAS: Map<CampoDeuda, String> = mapOf(
     CampoDeuda.DEUDA to "¿Cuál es el saldo total pendiente de esa deuda? Dime el saldo, no la cuota mensual.",
-    CampoDeuda.AHORROS to "¿Cuánto tienes ahorrado en total para esta decisión?",
+    CampoDeuda.AHORROS to "¿Cuánto dinero tienes disponible para esta decisión? Suma tus ahorros y, si quieres usarla, la prima o el pago que te llega.",
     CampoDeuda.RESERVA to "¿Cuánto de esos ahorros necesitas conservar para tus gastos básicos y próximos compromisos? Ese será el dinero que excluyamos del pago.",
 )
 
@@ -83,8 +83,8 @@ private val RE_REGISTRO_EXPLICITO = js("""^(?:(?:hoy|ayer|ya)\s+)?(?:registre|re
 /** Origen: `conversacionDeuda.ts` (`esRegistroExplicito`). */
 fun esRegistroExplicito(texto: String): Boolean = RE_REGISTRO_EXPLICITO.containsMatchIn(normalizarNombre(texto))
 
-private val RE_TEMA_DEUDA = js("""\b(deuda|tarjeta|credito|prestamo)\b""")
-private val RE_PIDE_AYUDA_DEUDA = js("""\b(recomiend\w*|consejo|conviene|pagar|pago|debo|deuda|ayud\w*)\b""")
+private val RE_TEMA_DEUDA = js("""\b(deudas?|tarjetas?|creditos?|prestamos?)\b""")
+private val RE_PIDE_AYUDA_DEUDA = js("""\b(recomiend\w*|consejo|conviene|pagar|pago|debo|deudas?|ayud\w*)\b""")
 private val RE_NO_ES_DEUDA = js("""\b(cuanto gaste|cuanto he gastado|resumen|saldo de mis cuentas)\b""")
 
 /** Origen: `conversacionDeuda.ts` (`esConsultaDeuda`). */
@@ -105,7 +105,7 @@ private val RE_ENVOLTURA_RESPUESTA = js("""^(?:son|es|serian|seria|en total son|
 // Las etiquetas con las que la persona nombra cada dato. Las tres comparten la misma forma de captura.
 private val ETIQUETAS_CAMPO: List<Pair<CampoDeuda, String>> = listOf(
     CampoDeuda.DEUDA to """(?:(?:el |mi |la )?(?:deuda|saldo(?: total)?(?: pendiente)?)|debo)""",
-    CampoDeuda.AHORROS to """(?:(?:mis |los )?ahorros|tengo ahorrados?|he ahorrado)""",
+    CampoDeuda.AHORROS to """(?:(?:mis |los )?ahorros|tengo ahorrados?|he ahorrado|(?:mi |la )?prima|tengo disponibles?)""",
     CampoDeuda.RESERVA to """(?:(?:mi |la )?reserva|necesito conservar|quiero conservar|necesito guardar)""",
 )
 private val RE_DATO_ETIQUETADO: List<Pair<CampoDeuda, Regex>> = ETIQUETAS_CAMPO.map { (campo, etiqueta) ->
@@ -113,6 +113,64 @@ private val RE_DATO_ETIQUETADO: List<Pair<CampoDeuda, Regex>> = ETIQUETAS_CAMPO.
 }
 
 private fun cop(valor: Long): String = "\$" + milesEsCo(valor)
+
+/** Origen: `conversacionDeuda.ts` (`DeudaRegistrada`). */
+data class DeudaRegistrada(val cajita: Cajita, val saldo: Long)
+
+/** Origen: `conversacionDeuda.ts` (`deudasRegistradas`). Tarjetas y deudas activas con saldo pendiente. */
+fun deudasRegistradas(cajitas: List<Cajita>, balances: Map<String, Long>): List<DeudaRegistrada> =
+    cajitas
+        .filter { it.archivedAt == null && (it.tipo == TipoCajita.TARJETA || it.tipo == TipoCajita.DEUDA) }
+        .mapNotNull { c -> balances[c.id]?.takeIf { it > 0 }?.let { DeudaRegistrada(c, it) } }
+
+private fun listarDeudas(deudas: List<DeudaRegistrada>): String =
+    deudas.joinToString(", ") { "«${it.cajita.nombre}» ${cop(it.saldo)}" }
+
+private fun preguntaDeuda(registradas: List<DeudaRegistrada>): String {
+    if (registradas.isEmpty()) return PREGUNTAS.getValue(CampoDeuda.DEUDA)
+    val total = registradas.sumOf { it.saldo }
+    val variasConTarjeta = registradas.size > 1 && registradas.any { it.cajita.tipo == TipoCajita.TARJETA }
+    return "En LukApp tienes registrado: ${listarDeudas(registradas)}${if (registradas.size > 1) "; en total **${cop(total)}**" else ""}. " +
+        "Responde «sí» para usar ${if (registradas.size > 1) "ese total" else "ese saldo"}${if (variasConTarjeta) ", «mis tarjetas» para solo las tarjetas" else ""} o dime el saldo de la deuda que quieres analizar."
+}
+
+private sealed class EleccionDeuda {
+    data class Elegidas(val deudas: List<DeudaRegistrada>, val descripcion: String) : EleccionDeuda()
+    data class Ambiguas(val tarjetas: List<DeudaRegistrada>) : EleccionDeuda()
+    data class SinRegistro(val deTarjeta: Boolean) : EleccionDeuda()
+}
+
+private val RE_TIENE_DIGITO = js("""\d""")
+private val RE_TODAS_LAS_DEUDAS = js("""\b(todas mis deudas|todas las deudas|mis deudas|todo lo que debo)\b""")
+private val RE_ACEPTA_LISTA = js("""^(si|dale|ok|listo|de una|claro|todas|todas ellas|usa ese total|usa ese|ese total|ese|esas)$""")
+private val RE_TARJETAS = js("""\btarjetas\b""")
+private val RE_TARJETA = js("""\btarjeta\b""")
+
+/**
+ * Origen: `conversacionDeuda.ts` (`elegirDeudasRegistradas`). Solo se usan las deudas que la
+ * persona señala, y nunca si escribió una cifra: esa cifra manda.
+ */
+private fun elegirDeudasRegistradas(norm: String, registradas: List<DeudaRegistrada>, esperandoDeuda: Boolean): EleccionDeuda? {
+    if (RE_TIENE_DIGITO.containsMatchIn(norm)) return null
+    val porNombre = registradas.filter { d ->
+        val nombre = normalizarNombre(d.cajita.nombre)
+        nombre.isNotEmpty() && " $norm ".contains(" $nombre ")
+    }
+    if (porNombre.isNotEmpty()) {
+        return EleccionDeuda.Elegidas(porNombre, if (porNombre.size == 1) "«${porNombre[0].cajita.nombre}»" else "las deudas que nombraste")
+    }
+    val tarjetas = registradas.filter { it.cajita.tipo == TipoCajita.TARJETA }
+    val todas = RE_TODAS_LAS_DEUDAS.containsMatchIn(norm) || (esperandoDeuda && RE_ACEPTA_LISTA.containsMatchIn(norm))
+    if (todas) {
+        return if (registradas.isNotEmpty()) EleccionDeuda.Elegidas(registradas, "tus deudas y tarjetas registradas") else EleccionDeuda.SinRegistro(false)
+    }
+    if (RE_TARJETAS.containsMatchIn(norm) || (RE_TARJETA.containsMatchIn(norm) && tarjetas.size == 1)) {
+        if (tarjetas.isEmpty()) return EleccionDeuda.SinRegistro(true)
+        return EleccionDeuda.Elegidas(tarjetas, if (tarjetas.size == 1) "tu tarjeta «${tarjetas[0].cajita.nombre}»" else "tus tarjetas de crédito")
+    }
+    if (RE_TARJETA.containsMatchIn(norm)) return if (tarjetas.size > 1) EleccionDeuda.Ambiguas(tarjetas) else EleccionDeuda.SinRegistro(true)
+    return null
+}
 
 /**
  * Origen: `conversacionDeuda.ts` (`continuarDeuda`). Conversación guiada: pregunta de a un
@@ -152,6 +210,28 @@ fun continuarDeuda(
             estado = estado.copy(ahorros = saldo, ultimoCampo = CampoDeuda.AHORROS)
             recibidos++
             fuente = "Tomé **${cop(saldo)}** del saldo registrado en «${cajita.nombre}». Solo lo uso para comparar; no moví dinero.\n\n"
+        }
+    }
+    val registradas = deudasRegistradas(cajitas, balances)
+    if (estado.deuda == null && (anterior == null || anterior.pendiente == CampoDeuda.DEUDA)) {
+        when (val eleccion = elegirDeudasRegistradas(norm, registradas, anterior?.pendiente == CampoDeuda.DEUDA)) {
+            is EleccionDeuda.Ambiguas -> return ResultadoDeuda(
+                estado.copy(pendiente = CampoDeuda.DEUDA),
+                "Tienes varias tarjetas registradas: ${listarDeudas(eleccion.tarjetas)}. ¿Cuál quieres considerar? También puedes decir «todas» o escribir otro saldo.",
+            )
+            // Al empezar no hace falta avisar: la pregunta normal ya pide el saldo.
+            is EleccionDeuda.SinRegistro -> if (anterior != null) {
+                val queFalta = if (eleccion.deTarjeta) "tarjetas de crédito" else "deudas"
+                return ResultadoDeuda(estado, "No tengo $queFalta con saldo registradas en LukApp. Dime el saldo total, por ejemplo «2 millones», o regístralas en Deudas para que las tenga en cuenta.\n\n${PREGUNTAS.getValue(CampoDeuda.DEUDA)}")
+            }
+            is EleccionDeuda.Elegidas -> {
+                val total = eleccion.deudas.sumOf { it.saldo }
+                val detalle = if (eleccion.deudas.size > 1) " (${listarDeudas(eleccion.deudas)})" else ""
+                estado = estado.copy(deuda = total, ultimoCampo = CampoDeuda.DEUDA)
+                recibidos++
+                fuente += "Tomé **${cop(total)}** del saldo registrado de ${eleccion.descripcion}$detalle. Solo lo uso para comparar; no moví dinero.\n\n"
+            }
+            null -> Unit
         }
     }
     val textoImportes = normalizarImportes(texto)
@@ -197,7 +277,7 @@ fun continuarDeuda(
         else "No pude identificar con seguridad ese monto. Puedes responder, por ejemplo, «900 mil» o «el saldo total es 900000»."
         return ResultadoDeuda(
             estado,
-            "$inicio$contexto\n\n$fuente${if (resumen.isNotEmpty()) "$resumen\n\n" else ""}${PREGUNTAS.getValue(pendiente)}${if (anterior != null) "" else "\n\nPuedes escribir «cancelar» para salir de esta consulta."}",
+            "$inicio$contexto\n\n$fuente${if (resumen.isNotEmpty()) "$resumen\n\n" else ""}${if (pendiente == CampoDeuda.DEUDA) preguntaDeuda(registradas) else PREGUNTAS.getValue(pendiente)}${if (anterior != null) "" else "\n\nPuedes escribir «cancelar» para salir de esta consulta."}",
         )
     }
     val deuda = estado.deuda!!
@@ -209,6 +289,6 @@ fun continuarDeuda(
     else "Tus ahorros no cubren toda la deuda: faltarían **${cop(deuda - ahorros)}**."
     return ResultadoDeuda(
         estado,
-        "$resumen\n\n$pagoTotal\n\nSi conservas tu reserva, podrías destinar como máximo **${cop(abono)}** a esta deuda; quedarían **${cop(deuda - abono)}** pendientes y **${cop(ahorros - abono)}** de ahorros.${if (reserva > ahorros) " La reserva que necesitas supera tus ahorros actuales." else ""}\n\nEsta comparación usa los montos que me diste; no incluye intereses ni comisiones. Para comparar cuotas y recomendar un plan también hacen falta la tasa de interés, el pago mínimo y tus ingresos y gastos básicos. La IA en línea puede ayudarte con ese análisis. Puedes corregir un dato con «deuda: 500 mil», «ahorros: 1 millón» o «reserva: 300 mil».",
+        "$resumen\n\n$pagoTotal\n\nSi conservas tu reserva, podrías destinar como máximo **${cop(abono)}** a esta deuda; quedarían **${cop(deuda - abono)}** pendientes y **${cop(ahorros - abono)}** de ahorros.${if (reserva > ahorros) " La reserva que necesitas supera tus ahorros actuales." else ""}\n\nEsta comparación usa los montos que me diste o que tienes registrados; no incluye intereses ni comisiones. Para comparar cuotas y recomendar un plan también hacen falta la tasa de interés, el pago mínimo y tus ingresos y gastos básicos. La IA en línea puede ayudarte con ese análisis. Puedes corregir un dato con «deuda: 500 mil», «ahorros: 1 millón» o «reserva: 300 mil».",
     )
 }

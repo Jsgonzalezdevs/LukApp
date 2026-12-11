@@ -102,6 +102,62 @@ describe('conversación guiada de deuda', () => {
     expect(siguiente.estado).toBeUndefined();
     expect(siguiente.respuesta).toBeNull();
   });
+  describe('usa las tarjetas y deudas que la persona ya registró', () => {
+    const base = { icon: 'CreditCard', metaCop: null, tasaEaPct: null, archivedAt: null, createdAt: '' };
+    const visa: Cajita = { ...base, id: 'visa', nombre: 'Visa Davivienda', tipo: 'tarjeta' };
+    const master: Cajita = { ...base, id: 'master', nombre: 'Mastercard Bancolombia', tipo: 'tarjeta' };
+    const prestamo: Cajita = { ...base, id: 'prestamo', nombre: 'Préstamo mamá', tipo: 'deuda' };
+    const pagada: Cajita = { ...base, id: 'pagada', nombre: 'Falabella', tipo: 'tarjeta' };
+    const cajitas = [visa, master, prestamo, pagada];
+    const balances = { visa: 1200000, master: 800000, prestamo: 500000, pagada: 0 };
+    const inicio = 'Mira siento que tengo una deuda muy grande, ya viene diciembre y quiero ver como me puedo cuadrar, hoy me llega mi pago con prima pero no se si pagarlo todo';
+
+    it('muestra lo registrado al pedir el saldo y suma las tarjetas cuando se las nombra', () => {
+      const primera = continuarDeuda(inicio, undefined, cajitas, balances);
+      expect(primera.estado?.pendiente).toBe('deuda');
+      expect(primera.respuesta).toContain('«Visa Davivienda» $1.200.000');
+      expect(primera.respuesta).toContain('en total **$2.500.000**');
+      expect(primera.respuesta).not.toContain('Falabella');
+      const r = continuarDeuda('Pues el saldo son las de mis tarjetas de credito', primera.estado, cajitas, balances);
+      expect(r.estado).toMatchObject({ deuda: 2000000, pendiente: 'ahorros' });
+      expect(r.respuesta).toContain('Tomé **$2.000.000** del saldo registrado de tus tarjetas de crédito');
+      expect(r.respuesta).not.toContain('No pude identificar');
+    });
+    it('un «sí» a la lista usa el total de todas las deudas', () => {
+      const primera = continuarDeuda(inicio, undefined, cajitas, balances);
+      expect(continuarDeuda('Sí', primera.estado, cajitas, balances).estado?.deuda).toBe(2500000);
+    });
+    it('«todas mis deudas» en la primera frase ya toma el total', () => {
+      const r = continuarDeuda('Ayúdame a pagar todas mis deudas', undefined, cajitas, balances);
+      expect(r.estado).toMatchObject({ deuda: 2500000, pendiente: 'ahorros' });
+      expect(r.respuesta).toContain('prima');
+    });
+    it('una deuda nombrada se usa sola y una cifra escrita manda sobre lo registrado', () => {
+      expect(continuarDeuda('Me conviene pagar el préstamo mamá?', undefined, cajitas, balances).estado?.deuda).toBe(500000);
+      expect(continuarDeuda('El saldo de mis tarjetas es 3 millones', { pendiente: 'deuda' }, cajitas, balances).estado?.deuda).toBeUndefined();
+      expect(continuarDeuda('3 millones', { pendiente: 'deuda' }, cajitas, balances).estado?.deuda).toBe(3000000);
+    });
+    it('pregunta cuál si dice «la tarjeta» y hay varias', () => {
+      const r = continuarDeuda('Me recomiendas pagar la tarjeta', undefined, cajitas, balances);
+      expect(r.estado?.deuda).toBeUndefined();
+      expect(r.respuesta).toContain('varias tarjetas');
+      expect(continuarDeuda('La Visa Davivienda', r.estado, cajitas, balances).estado?.deuda).toBe(1200000);
+    });
+    it('avisa si no hay tarjetas registradas en vez de decir que no entendió', () => {
+      const r = continuarDeuda('Son las de mis tarjetas', { pendiente: 'deuda' }, [prestamo], balances);
+      expect(r.estado?.deuda).toBeUndefined();
+      expect(r.respuesta).toContain('No tengo tarjetas de crédito con saldo registradas');
+    });
+    it('la prima cuenta como dinero disponible', () => {
+      expect(continuarDeuda('La prima es 2 millones', { deuda: 900000, pendiente: 'ahorros' }).estado?.ahorros).toBe(2000000);
+    });
+    it('responderAsesor le pasa las deudas registradas a la consulta', () => {
+      const contexto: AsesorContext = { ultimoAsunto: null, ultimaFecha: null, conversacionDeuda: { pendiente: 'deuda' } };
+      const r = responderAsesor('Pues el saldo son las de mis tarjetas de credito', [], cajitas, balances, [], LEXICO_VACIO, contexto);
+      expect(r.newContext.conversacionDeuda?.deuda).toBe(2000000);
+      expect(r.action).toBeUndefined();
+    });
+  });
   it.each(['No pagué 70000', 'Mi sueldo es 1500000', 'Tengo ahorrado 200000', 'No registres 70000 en comida'])('no propone registrar %s', texto => {
     expect(detectarMovimiento(texto, [], [], [], LEXICO_VACIO, { ultimoAsunto: null, ultimaFecha: null }).propuesta).toBeNull();
   });

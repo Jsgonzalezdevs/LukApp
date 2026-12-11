@@ -146,6 +146,58 @@ class ConversacionDeudaTest {
         }
     }
 
+    private val visa = Cajita(id = "visa", nombre = "Visa Davivienda", icon = "CreditCard", tipo = "tarjeta", createdAt = "")
+    private val master = Cajita(id = "master", nombre = "Mastercard Bancolombia", icon = "CreditCard", tipo = "tarjeta", createdAt = "")
+    private val prestamo = Cajita(id = "prestamo", nombre = "Préstamo mamá", icon = "CreditCard", tipo = "deuda", createdAt = "")
+    private val pagada = Cajita(id = "pagada", nombre = "Falabella", icon = "CreditCard", tipo = "tarjeta", createdAt = "")
+    private val registradas = listOf(visa, master, prestamo, pagada)
+    private val saldos = mapOf("visa" to 1_200_000L, "master" to 800_000L, "prestamo" to 500_000L, "pagada" to 0L)
+    private val inicio = "Mira siento que tengo una deuda muy grande, ya viene diciembre y quiero ver como me puedo cuadrar, hoy me llega mi pago con prima pero no se si pagarlo todo"
+
+    @Test fun muestraLoRegistradoYSumaLasTarjetasCuandoSeLasNombra() {
+        val primera = continuarDeuda(inicio, null, registradas, saldos)
+        assertEquals(CampoDeuda.DEUDA, primera.estado?.pendiente)
+        assertTrue(primera.respuesta!!.contains("«Visa Davivienda» \$1.200.000"))
+        assertTrue(primera.respuesta!!.contains("en total **\$2.500.000**"))
+        assertFalse(primera.respuesta!!.contains("Falabella"))
+        val r = continuarDeuda("Pues el saldo son las de mis tarjetas de credito", primera.estado, registradas, saldos)
+        assertEquals(2_000_000L, r.estado?.deuda)
+        assertEquals(CampoDeuda.AHORROS, r.estado?.pendiente)
+        assertTrue(r.respuesta!!.contains("Tomé **\$2.000.000** del saldo registrado de tus tarjetas de crédito"))
+        assertFalse(r.respuesta!!.contains("No pude identificar"))
+    }
+
+    @Test fun unSiALaListaYTodasMisDeudasUsanElTotal() {
+        val primera = continuarDeuda(inicio, null, registradas, saldos)
+        assertEquals(2_500_000L, continuarDeuda("Sí", primera.estado, registradas, saldos).estado?.deuda)
+        val r = continuarDeuda("Ayúdame a pagar todas mis deudas", null, registradas, saldos)
+        assertEquals(2_500_000L, r.estado?.deuda)
+        assertTrue(r.respuesta!!.contains("prima"))
+    }
+
+    @Test fun deudaNombradaSolaYCifraEscritaManda() {
+        assertEquals(500_000L, continuarDeuda("Me conviene pagar el préstamo mamá?", null, registradas, saldos).estado?.deuda)
+        assertNull(continuarDeuda("El saldo de mis tarjetas es 3 millones", ConversacionDeuda(pendiente = CampoDeuda.DEUDA), registradas, saldos).estado?.deuda)
+        assertEquals(3_000_000L, continuarDeuda("3 millones", ConversacionDeuda(pendiente = CampoDeuda.DEUDA), registradas, saldos).estado?.deuda)
+    }
+
+    @Test fun preguntaCualSiHayVariasTarjetasYAvisaSiNoHay() {
+        val r = continuarDeuda("Me recomiendas pagar la tarjeta", null, registradas, saldos)
+        assertNull(r.estado?.deuda)
+        assertTrue(r.respuesta!!.contains("varias tarjetas"))
+        assertEquals(1_200_000L, continuarDeuda("La Visa Davivienda", r.estado, registradas, saldos).estado?.deuda)
+        val sin = continuarDeuda("Son las de mis tarjetas", ConversacionDeuda(pendiente = CampoDeuda.DEUDA), listOf(prestamo), saldos)
+        assertNull(sin.estado?.deuda)
+        assertTrue(sin.respuesta!!.contains("No tengo tarjetas de crédito con saldo registradas"))
+        assertEquals(2_000_000L, continuarDeuda("La prima es 2 millones", ConversacionDeuda(deuda = 900_000, pendiente = CampoDeuda.AHORROS)).estado?.ahorros)
+    }
+
+    @Test fun responderAsesorLePasaLasDeudasRegistradas() {
+        val r = responder("Pues el saldo son las de mis tarjetas de credito", saldos, registradas, AsesorContext(conversacionDeuda = ConversacionDeuda(pendiente = CampoDeuda.DEUDA)))
+        assertEquals(2_000_000L, r.newContext.conversacionDeuda?.deuda)
+        assertNull(r.action)
+    }
+
     @Test fun esConsultaDeudaYRegistroExplicito() {
         assertTrue(esConsultaDeuda("Me recomiendas pagar la tarjeta"))
         assertFalse(esConsultaDeuda("Pagué la tarjeta de crédito"))

@@ -13,9 +13,65 @@ export interface ConversacionDeuda {
 
 const PREGUNTAS: Record<CampoDeuda, string> = {
   deuda: '¿Cuál es el saldo total pendiente de esa deuda? Dime el saldo, no la cuota mensual.',
-  ahorros: '¿Cuánto tienes ahorrado en total para esta decisión?',
+  ahorros: '¿Cuánto dinero tienes disponible para esta decisión? Suma tus ahorros y, si quieres usarla, la prima o el pago que te llega.',
   reserva: '¿Cuánto de esos ahorros necesitas conservar para tus gastos básicos y próximos compromisos? Ese será el dinero que excluyamos del pago.',
 };
+
+const cop = (valor: number) => `$${valor.toLocaleString('es-CO')}`;
+
+type DeudaRegistrada = { cajita: Cajita; saldo: number };
+
+/** Tarjetas y deudas activas con saldo pendiente: lo que la persona ya le contó a LukApp que debe. */
+export function deudasRegistradas(cajitas: readonly Cajita[], balances: Record<string, number>): DeudaRegistrada[] {
+  return cajitas
+    .filter((c) => c.archivedAt === null && (c.tipo === 'tarjeta' || c.tipo === 'deuda'))
+    .map((cajita) => ({ cajita, saldo: balances[cajita.id] }))
+    .filter((d) => Number.isFinite(d.saldo) && d.saldo > 0);
+}
+
+const listarDeudas = (deudas: readonly DeudaRegistrada[]) =>
+  deudas.map((d) => `«${d.cajita.nombre}» ${cop(d.saldo)}`).join(', ');
+
+function preguntaDeuda(registradas: readonly DeudaRegistrada[]): string {
+  if (registradas.length === 0) return PREGUNTAS.deuda;
+  const total = registradas.reduce((suma, d) => suma + d.saldo, 0);
+  const variasConTarjeta = registradas.length > 1 && registradas.some((d) => d.cajita.tipo === 'tarjeta');
+  return `En LukApp tienes registrado: ${listarDeudas(registradas)}${registradas.length > 1 ? `; en total **${cop(total)}**` : ''}. ` +
+    `Responde «sí» para usar ${registradas.length > 1 ? 'ese total' : 'ese saldo'}${variasConTarjeta ? ', «mis tarjetas» para solo las tarjetas' : ''} o dime el saldo de la deuda que quieres analizar.`;
+}
+
+type EleccionDeuda =
+  | { elegidas: DeudaRegistrada[]; descripcion: string }
+  | { ambiguas: DeudaRegistrada[] }
+  | { sinRegistro: 'tarjeta' | 'deuda' }
+  | null;
+
+// Volver a pedir un número que la app ya tiene es lo que hace sentir que el
+// asesor «no sabe de mí». Solo se usa cuando la persona señala esas deudas
+// (por nombre, «mis tarjetas», «todas mis deudas» o un «sí» a la lista que se
+// le mostró) y nunca si escribió una cifra: esa cifra manda.
+function elegirDeudasRegistradas(norm: string, registradas: readonly DeudaRegistrada[], esperandoDeuda: boolean): EleccionDeuda {
+  if (/\d/.test(norm)) return null;
+  const porNombre = registradas.filter((d) => {
+    const nombre = normalizarNombre(d.cajita.nombre);
+    return nombre.length > 0 && (` ${norm} `).includes(` ${nombre} `);
+  });
+  if (porNombre.length > 0) {
+    return { elegidas: porNombre, descripcion: porNombre.length === 1 ? `«${porNombre[0].cajita.nombre}»` : 'las deudas que nombraste' };
+  }
+  const tarjetas = registradas.filter((d) => d.cajita.tipo === 'tarjeta');
+  const todas = /\b(todas mis deudas|todas las deudas|mis deudas|todo lo que debo)\b/.test(norm) ||
+    (esperandoDeuda && /^(si|dale|ok|listo|de una|claro|todas|todas ellas|usa ese total|usa ese|ese total|ese|esas)$/.test(norm));
+  if (todas) {
+    return registradas.length > 0 ? { elegidas: [...registradas], descripcion: 'tus deudas y tarjetas registradas' } : { sinRegistro: 'deuda' };
+  }
+  if (/\btarjetas\b/.test(norm) || (/\btarjeta\b/.test(norm) && tarjetas.length === 1)) {
+    if (tarjetas.length === 0) return { sinRegistro: 'tarjeta' };
+    return { elegidas: tarjetas, descripcion: tarjetas.length === 1 ? `tu tarjeta «${tarjetas[0].cajita.nombre}»` : 'tus tarjetas de crédito' };
+  }
+  if (/\btarjeta\b/.test(norm)) return tarjetas.length > 1 ? { ambiguas: tarjetas } : { sinRegistro: 'tarjeta' };
+  return null;
+}
 
 const normalizarImportes = (texto: string) => texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 
@@ -38,8 +94,8 @@ export function esRegistroExplicito(texto: string): boolean {
 
 export function esConsultaDeuda(texto: string): boolean {
   const norm = normalizarNombre(texto);
-  return /\b(deuda|tarjeta|credito|prestamo)\b/.test(norm) &&
-    /\b(recomiend\w*|consejo|conviene|pagar|pago|debo|deuda|ayud\w*)\b/.test(norm) &&
+  return /\b(deudas?|tarjetas?|creditos?|prestamos?)\b/.test(norm) &&
+    /\b(recomiend\w*|consejo|conviene|pagar|pago|debo|deudas?|ayud\w*)\b/.test(norm) &&
     !esRegistroExplicito(texto) && !/\b(cuanto gaste|cuanto he gastado|resumen|saldo de mis cuentas)\b/.test(norm);
 }
 
@@ -76,6 +132,27 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
       fuente = `Tomé **$${saldo.toLocaleString('es-CO')}** del saldo registrado en «${cajita.nombre}». Solo lo uso para comparar; no moví dinero.\n\n`;
     }
   }
+  const registradas = deudasRegistradas(cajitas, balances);
+  if (estado.deuda === undefined && (!anterior || anterior.pendiente === 'deuda')) {
+    const eleccion = elegirDeudasRegistradas(norm, registradas, anterior?.pendiente === 'deuda');
+    if (eleccion && 'ambiguas' in eleccion) {
+      estado.pendiente = 'deuda';
+      return { estado, respuesta: `Tienes varias tarjetas registradas: ${listarDeudas(eleccion.ambiguas)}. ¿Cuál quieres considerar? También puedes decir «todas» o escribir otro saldo.` };
+    }
+    // Al empezar no hace falta avisar: la pregunta normal ya pide el saldo.
+    if (eleccion && 'sinRegistro' in eleccion && anterior) {
+      const queFalta = eleccion.sinRegistro === 'tarjeta' ? 'tarjetas de crédito' : 'deudas';
+      return { estado, respuesta: `No tengo ${queFalta} con saldo registradas en LukApp. Dime el saldo total, por ejemplo «2 millones», o regístralas en Deudas para que las tenga en cuenta.\n\n${PREGUNTAS.deuda}` };
+    }
+    if (eleccion && 'elegidas' in eleccion) {
+      const total = eleccion.elegidas.reduce((suma, d) => suma + d.saldo, 0);
+      const detalle = eleccion.elegidas.length > 1 ? ` (${listarDeudas(eleccion.elegidas)})` : '';
+      estado.deuda = total;
+      estado.ultimoCampo = 'deuda';
+      recibidos++;
+      fuente += `Tomé **${cop(total)}** del saldo registrado de ${eleccion.descripcion}${detalle}. Solo lo uso para comparar; no moví dinero.\n\n`;
+    }
+  }
   const correccion = normalizarImportes(texto).match(/^(?:no\s*[,;]?\s*)?(?:perdon\s*[,;]?\s*(?:eran?|son)?|eran?|corrijo|me equivoque\s*[,;]?\s*(?:eran?|son)?)\s*:?\s*(.+)$/);
   if (correccion) {
     const montoCorregido = leerMontoConversacion(correccion[1].replace(/[.!]$/, '').trim());
@@ -87,7 +164,7 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
   for (const campo of ['deuda', 'ahorros', 'reserva'] as const) {
     const etiqueta = {
       deuda: '(?:(?:el |mi |la )?(?:deuda|saldo(?: total)?(?: pendiente)?)|debo)',
-      ahorros: '(?:(?:mis |los )?ahorros|tengo ahorrados?|he ahorrado)',
+      ahorros: '(?:(?:mis |los )?ahorros|tengo ahorrados?|he ahorrado|(?:mi |la )?prima|tengo disponibles?)',
       reserva: '(?:(?:mi |la )?reserva|necesito conservar|quiero conservar|necesito guardar)',
     }[campo];
     const valor = normalizarImportes(texto).match(new RegExp(`(?:^|[,;\\n]\\s*)${etiqueta}\\s*(?:es|son|de|:)?\\s*(.+?)(?=[,;]\\s*[a-z]|$)`))?.[1];
@@ -111,7 +188,6 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
   }
   const pendiente = (['deuda', 'ahorros', 'reserva'] as const).find((campo) => estado[campo] === undefined);
   estado.pendiente = pendiente;
-  const cop = (valor: number) => `$${valor.toLocaleString('es-CO')}`;
   const resumen = [estado.deuda === undefined ? '' : `Deuda: **${cop(estado.deuda)}**.`, estado.ahorros === undefined ? '' : `Ahorros: **${cop(estado.ahorros)}**.`, estado.reserva === undefined ? '' : `Reserva: **${cop(estado.reserva)}**.`].filter(Boolean).join(' ');
   const contexto = estado.ingresosInciertos && !anterior ? ' Como mencionaste tu contrato o una situación laboral que puede afectar tus ingresos, incluiremos el dinero que necesitas conservar.' : '';
   if (pendiente) {
@@ -119,7 +195,7 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
       ? 'Podemos comparar pagar la deuda con tus ahorros y conservar dinero para tus compromisos.'
       : recibidos > 0 ? (correccion ? 'Listo, corregí el dato anterior.' : 'Gracias, ya tengo ese dato.')
         : 'No pude identificar con seguridad ese monto. Puedes responder, por ejemplo, «900 mil» o «el saldo total es 900000».';
-    return { estado, respuesta: `${inicio}${contexto}\n\n${fuente}${resumen ? resumen + '\n\n' : ''}${PREGUNTAS[pendiente]}${anterior ? '' : '\n\nPuedes escribir «cancelar» para salir de esta consulta.'}` };
+    return { estado, respuesta: `${inicio}${contexto}\n\n${fuente}${resumen ? resumen + '\n\n' : ''}${pendiente === 'deuda' ? preguntaDeuda(registradas) : PREGUNTAS[pendiente]}${anterior ? '' : '\n\nPuedes escribir «cancelar» para salir de esta consulta.'}` };
   }
   const deuda = estado.deuda!;
   const ahorros = estado.ahorros!;
@@ -128,5 +204,5 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
   const pagoTotal = ahorros >= deuda
     ? `Pagar toda la deuda dejaría **${cop(ahorros - deuda)}** de ahorros${ahorros - deuda < reserva ? ', por debajo de la reserva que indicaste' : ''}.`
     : `Tus ahorros no cubren toda la deuda: faltarían **${cop(deuda - ahorros)}**.`;
-  return { estado, respuesta: `${resumen}\n\n${pagoTotal}\n\nSi conservas tu reserva, podrías destinar como máximo **${cop(abono)}** a esta deuda; quedarían **${cop(deuda - abono)}** pendientes y **${cop(ahorros - abono)}** de ahorros.${reserva > ahorros ? ' La reserva que necesitas supera tus ahorros actuales.' : ''}\n\nEsta comparación usa los montos que me diste; no incluye intereses ni comisiones. Para comparar cuotas y recomendar un plan también hacen falta la tasa de interés, el pago mínimo y tus ingresos y gastos básicos. La IA en línea puede ayudarte con ese análisis. Puedes corregir un dato con «deuda: 500 mil», «ahorros: 1 millón» o «reserva: 300 mil».` };
+  return { estado, respuesta: `${resumen}\n\n${pagoTotal}\n\nSi conservas tu reserva, podrías destinar como máximo **${cop(abono)}** a esta deuda; quedarían **${cop(deuda - abono)}** pendientes y **${cop(ahorros - abono)}** de ahorros.${reserva > ahorros ? ' La reserva que necesitas supera tus ahorros actuales.' : ''}\n\nEsta comparación usa los montos que me diste o que tienes registrados; no incluye intereses ni comisiones. Para comparar cuotas y recomendar un plan también hacen falta la tasa de interés, el pago mínimo y tus ingresos y gastos básicos. La IA en línea puede ayudarte con ese análisis. Puedes corregir un dato con «deuda: 500 mil», «ahorros: 1 millón» o «reserva: 300 mil».` };
 }
