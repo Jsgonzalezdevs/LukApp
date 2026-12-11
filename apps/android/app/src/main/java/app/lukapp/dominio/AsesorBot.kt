@@ -164,13 +164,26 @@ fun reconstruirConsultaDeuda(
     textosUsuario: List<String>,
     cajitas: List<Cajita>,
     cajitasBalances: Map<String, Long>,
+    transacciones: List<Transaccion> = emptyList(),
+    ahora: Instant = Instant.now(),
 ): ConversacionDeuda? {
+    val opciones = opcionesDeuda(transacciones, ahora)
     var estado: ConversacionDeuda? = null
     for (texto in textosUsuario) {
         if (responderAyudaLukApp(texto) != null || clasificarAlcanceAsesor(texto) == AlcanceAsesor.TECNICA_SIN_FINANZAS) continue
-        estado = continuarDeuda(texto, estado, cajitas, cajitasBalances).estado
+        estado = continuarDeuda(texto, estado, cajitas, cajitasBalances, opciones).estado
     }
     return estado?.takeIf { it.pendiente != null }
+}
+
+/**
+ * Origen: `asesorBot.ts` (`opcionesDeuda`). Lo que la consulta de deudas sabe de la persona: el
+ * gasto promedio de los tres meses completos anteriores (el actual va a medias y lo subestimaría).
+ */
+fun opcionesDeuda(transacciones: List<Transaccion>, ahora: Instant = Instant.now()): OpcionesDeuda {
+    val mesAnterior = shiftMonth(bogotaDate(ahora).substring(0, 7), -1)
+    val promedio = promedioMensual(serieMensual(transacciones, ultimosMeses(mesAnterior, 3)))
+    return if (promedio.meses > 0 && promedio.gastos > 0) OpcionesDeuda(gastoMensualCop = promedio.gastos) else OpcionesDeuda()
 }
 
 /** Las claves que `Object.entries` de JS pone primero: enteros canónicos, en orden ascendente. */
@@ -336,7 +349,7 @@ fun detectarMovimiento(
     return DeteccionMovimiento(intent, newContext, null)
 }
 
-private val RE_CANCELAR = js("""^(cancelar|salir|otro tema)[.!?]*$""")
+private val RE_CANCELAR = js("""^(cancelar|salir|otro tema|terminar|terminar consulta)[.!?]*$""")
 private val RE_SIN_MOVIMIENTO = js("""\b(no gaste|no pague|no compre|tengo ahorrados?|mi sueldo|gano)\b""")
 private val RE_SALUDO = js("""^(hola|buenas|buenos dias|buenas tardes|buenas noches|saludos|que tal|q tal)""")
 private val RE_QUIEN_ERES = js("""quien (eres|sos)|que eres|como te llamas""")
@@ -551,10 +564,10 @@ fun responderAsesor(
     }
     val norm = normalizarNombre(texto)
     var newContext = context.copy()
-    val consulta = continuarDeuda(texto, context.conversacionDeuda, cajitas, cajitasBalances)
+    val consulta = continuarDeuda(texto, context.conversacionDeuda, cajitas, cajitasBalances, opcionesDeuda(transacciones, ahora))
     newContext = newContext.copy(conversacionDeuda = consulta.estado)
     if (consulta.respuesta != null) {
-        return AsesorResponse(consulta.respuesta, newContext, suggestions = listOf("Cancelar"))
+        return AsesorResponse(consulta.respuesta, newContext, suggestions = consulta.sugerencias ?: listOf("Cancelar"))
     }
     if (RE_CANCELAR.containsMatchIn(norm)) {
         return AsesorResponse("Cerramos la consulta. Puedes preguntarme por tus cuentas o registrar un movimiento.", newContext, suggestions = SUGERENCIAS_FALLBACK)

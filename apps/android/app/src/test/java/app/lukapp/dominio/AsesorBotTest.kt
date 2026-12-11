@@ -68,7 +68,7 @@ class AsesorBotTest {
 
     @Test fun pideLosDatosDeLaDeudaYConsideraElFinDelContrato() {
         val respuesta = preguntar(consultaLarga)
-        assertTrue(respuesta.text.contains("saldo total"))
+        assertTrue(respuesta.text.contains("Cuánto debes en total"))
         assertTrue(respuesta.text.contains("contrato"))
         assertEquals(CampoDeuda.DEUDA, respuesta.newContext.conversacionDeuda?.pendiente)
     }

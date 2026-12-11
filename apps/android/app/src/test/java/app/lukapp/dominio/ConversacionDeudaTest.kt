@@ -68,7 +68,7 @@ class ConversacionDeudaTest {
             val r = continuarDeuda(texto, ConversacionDeuda(pendiente = CampoDeuda.DEUDA, ingresosInciertos = true))
             assertEquals(texto, 900_000L, r.estado?.deuda)
             assertEquals(texto, CampoDeuda.AHORROS, r.estado?.pendiente)
-            assertFalse(texto, r.respuesta!!.contains("Cuál es el saldo total"))
+            assertFalse(texto, r.respuesta!!.contains("Cuánto debes en total"))
             assertFalse(texto, r.respuesta!!.contains("situación laboral"))
         }
     }
@@ -85,7 +85,7 @@ class ConversacionDeudaTest {
         for (texto in listOf("La cuota es 70000", "No sé, entre 500000 y 900000", "La tasa es 2%", "No debo 900000")) {
             val r = continuarDeuda(texto, ConversacionDeuda(pendiente = CampoDeuda.DEUDA))
             assertNull(texto, r.estado?.deuda)
-            assertTrue(texto, r.respuesta!!.contains("No pude identificar"))
+            assertTrue(texto, r.respuesta!!.contains("no alcancé a entender"))
         }
     }
 
@@ -115,7 +115,7 @@ class ConversacionDeudaTest {
         assertEquals(CampoDeuda.RESERVA, enviar("1 millón").newContext.conversacionDeuda?.pendiente)
         val comparacion = enviar("500 mil")
         assertTrue(comparacion.text.contains("\$200.000"))
-        assertTrue(comparacion.text.contains("por debajo de la reserva"))
+        assertTrue(comparacion.text.contains("menos de lo que quieres guardar"))
         assertEquals(true, contexto.conversacionDeuda?.ingresosInciertos)
         assertTrue(enviar("reserva: 800 mil").text.contains("\$800.000"))
         enviar("Cancelar")
@@ -128,8 +128,8 @@ class ConversacionDeudaTest {
         assertEquals(700_000L, r.estado?.deuda)
         assertEquals(200_000L, r.estado?.ahorros)
         assertEquals(500_000L, r.estado?.reserva)
-        assertTrue(r.respuesta!!.contains("máximo **\$0**"))
-        assertTrue(r.respuesta!!.contains("supera tus ahorros"))
+        assertTrue(r.respuesta!!.contains("no te alcanza para abonar"))
+        assertTrue(r.respuesta!!.contains("necesitas guardar **\$500.000** y cuentas con **\$200.000**"))
     }
 
     @Test fun noTrataCuotasAmbiguasComoSaldoTotalYPermiteCambiarAUnGasto() {
@@ -164,7 +164,7 @@ class ConversacionDeudaTest {
         assertEquals(2_000_000L, r.estado?.deuda)
         assertEquals(CampoDeuda.AHORROS, r.estado?.pendiente)
         assertTrue(r.respuesta!!.contains("Tomé **\$2.000.000** del saldo registrado de tus tarjetas de crédito"))
-        assertFalse(r.respuesta!!.contains("No pude identificar"))
+        assertFalse(r.respuesta!!.contains("no alcancé a entender"))
     }
 
     @Test fun unSiALaListaYTodasMisDeudasUsanElTotal() {
@@ -196,9 +196,9 @@ class ConversacionDeudaTest {
         val r = continuarDeuda("Tengo 600.000 en ahorros y espero que me llegue 1.400.000 en prima", ConversacionDeuda(deuda = 1_972_382, pendiente = CampoDeuda.AHORROS), registradas, saldos)
         assertEquals(2_000_000L, r.estado?.ahorros)
         assertEquals(CampoDeuda.RESERVA, r.estado?.pendiente)
-        assertTrue(r.respuesta!!.contains("Sumé **\$600.000** de ahorros y **\$1.400.000** de prima: **\$2.000.000**"))
+        assertTrue(r.respuesta!!.contains("Sumé **\$600.000** de ahorros y **\$1.400.000** de prima: cuentas con **\$2.000.000**"))
         assertTrue(r.respuesta!!.contains("todavía no te llega"))
-        assertFalse(r.respuesta!!.contains("No pude identificar"))
+        assertFalse(r.respuesta!!.contains("no alcancé a entender"))
     }
 
     @Test fun leeElDineroDisponibleEnFrasesNaturales() {
@@ -263,11 +263,11 @@ class ConversacionDeudaTest {
         val r = responder(frase, saldosSit, deudasSit, AsesorContext(conversacionDeuda = estado))
         assertEquals(2_000_000L, r.newContext.conversacionDeuda?.ahorros)
         assertEquals(CampoDeuda.RESERVA, r.newContext.conversacionDeuda?.pendiente)
-        assertTrue(r.text.contains("Sumé **\$600.000** de ahorros y **\$1.400.000** de prima: **\$2.000.000**"))
-        assertTrue(r.text.contains("necesitas conservar"))
+        assertTrue(r.text.contains("Sumé **\$600.000** de ahorros y **\$1.400.000** de prima: cuentas con **\$2.000.000**"))
+        assertTrue(r.text.contains("cuánto quieres guardar"))
         assertNull(r.action)
         assertNull(r.actions)
-        assertTrue(responder("500 mil", saldosSit, deudasSit, r.newContext).text.contains("máximo **\$1.500.000**"))
+        assertTrue(responder("500 mil", saldosSit, deudasSit, r.newContext).text.contains("Puedes abonar hasta **\$1.500.000**"))
     }
 
     @Test fun noReconstruyeConsultasCerradasNiOtrosTemas() {
@@ -315,5 +315,96 @@ class ConversacionDeudaTest {
         assertFalse(esConsultaDeuda("Pagué la tarjeta de crédito"))
         assertTrue(esRegistroExplicito("Ayer gasté 20 mil"))
         assertNotNull(continuarDeuda("Me recomiendas pagar la tarjeta").estado)
+    }
+
+    // ── Una conversación que suena a persona ──────────────────────────────────────────
+    private val visaTasa = Cajita(id = "visa", nombre = "Visa Davivienda", icon = "CreditCard", tipo = "tarjeta", tasaEaPct = 28.5, createdAt = "")
+    private val masterTasa = Cajita(id = "master", nombre = "Mastercard Bancolombia", icon = "CreditCard", tipo = "tarjeta", tasaEaPct = 24.0, createdAt = "")
+    private val deudasHum = listOf(visaTasa, masterTasa)
+    private val saldosHum = mapOf("visa" to 1_172_382L, "master" to 800_000L)
+    private fun gasto(mes: String, monto: Long) = Transaccion(
+        id = "g$mes", kind = "gasto", amountCop = monto, category = "comida", description = "mercado",
+        occurredOn = "$mes-10", cuentaId = null, createdAt = "",
+    )
+    // AHORA es agosto de 2026: julio, junio y mayo promedian un millón; agosto va a medias y no cuenta.
+    private val historialHum = listOf(gasto("2026-07", 1_200_000), gasto("2026-06", 1_000_000), gasto("2026-05", 800_000), gasto("2026-08", 9_000_000))
+    private val enReserva = AsesorContext(
+        conversacionDeuda = ConversacionDeuda(deuda = 1_972_382, ahorros = 2_000_000, pendiente = CampoDeuda.RESERVA, deudaIds = listOf("visa", "master"), dineroPorLlegar = true),
+    )
+    private val airFryer = "Eso no lo se me encantaria comprar una air fryer para regalo de mis papas que puede estar costando como 300000 entonces no se que hacer"
+    private fun hablar(texto: String, contexto: AsesorContext, transacciones: List<Transaccion> = historialHum, cajitas: List<Cajita> = deudasHum) =
+        responderAsesor(texto, transacciones, cajitas, saldosHum, emptyList(), LEXICO_VACIO, contexto, ahora = AHORA)
+
+    @Test fun entiendeNoSeYLaAirFryerYProponeCuantoGuardar() {
+        val r = hablar(airFryer, enReserva)
+        assertFalse(r.text.contains("no alcancé a entender"))
+        assertTrue(r.text, r.text.contains("Aparto **\$300.000** para la air fryer para tus papás"))
+        assertTrue(r.text.contains("Tranqui, lo calculamos juntos"))
+        assertTrue(r.text, r.text.contains("en un mes gastas unos **\$1.000.000**"))
+        assertTrue(r.text.contains("serían **\$1.300.000**"))
+        assertFalse(r.text.contains("Deuda: **"))
+        assertEquals(listOf("Sí", "Cancelar"), r.suggestions)
+        assertNull(r.action)
+        val estado = r.newContext.conversacionDeuda!!
+        assertEquals(CampoDeuda.RESERVA, estado.pendiente)
+        assertEquals(1_300_000L, estado.reservaSugerida)
+        assertEquals(listOf(CompromisoDeuda("la air fryer para tus papás", 300_000)), estado.compromisos)
+
+        val final = hablar("Sí", r.newContext)
+        assertEquals(1_300_000L, final.newContext.conversacionDeuda?.reserva)
+        assertNull(final.newContext.conversacionDeuda?.pendiente)
+        assertTrue(final.text, final.text.contains("Guardas **\$1.300.000**: **\$1.000.000** para tus gastos y **\$300.000** de la air fryer para tus papás"))
+        assertTrue(final.text.contains("Puedes abonar hasta **\$700.000**"))
+        assertTrue(final.text.contains("Te quedarían **\$1.272.382** por pagar"))
+        assertTrue(final.text, final.text.contains("Empieza por «Visa Davivienda», que es la que más interés cobra (28,5% E.A.)"))
+        assertTrue(final.text.contains("Espera a que ese pago esté en tu cuenta"))
+        assertEquals(listOf("Terminar consulta"), final.suggestions)
+    }
+
+    @Test fun sinGastosGuiaElCalculoYSumaLaCompra() {
+        val r = hablar(airFryer, enReserva, transacciones = emptyList())
+        assertTrue(r.text.contains("Piensa en lo que gastas en un mes normal"))
+        assertTrue(r.text.contains("Después le sumo **\$300.000** de la air fryer para tus papás"))
+        assertEquals(listOf("No sé", "Cancelar"), r.suggestions)
+        assertEquals(1_300_000L, hablar("1 millón", r.newContext, transacciones = emptyList()).newContext.conversacionDeuda?.reserva)
+    }
+
+    @Test fun corrigeElPrecioDeLaCompraSinApartarlaDosVeces() {
+        val r = hablar(airFryer, enReserva)
+        for (correccion in listOf("La air fryer cuesta 250 mil", "mejor cuesta 250000")) {
+            val c = hablar(correccion, r.newContext)
+            assertEquals(correccion, listOf(CompromisoDeuda("la air fryer para tus papás", 250_000)), c.newContext.conversacionDeuda?.compromisos)
+            assertEquals(correccion, 1_250_000L, c.newContext.conversacionDeuda?.reservaSugerida)
+            assertTrue(correccion, c.text.contains("Corregí el precio de la air fryer para tus papás"))
+        }
+    }
+
+    @Test fun confirmaSoloElDatoNuevo() {
+        val r = continuarDeuda("1 millón", ConversacionDeuda(deuda = 900_000, pendiente = CampoDeuda.AHORROS))
+        assertTrue(r.respuesta!!.contains("Perfecto, cuentas con **\$1.000.000**."))
+        assertFalse(r.respuesta!!.contains("Deuda: **"))
+        assertTrue(r.respuesta!!.contains("Última pregunta"))
+    }
+
+    @Test fun alTerminarOtraPreguntaSaleDeLaConsulta() {
+        val final = hablar("500 mil", enReserva, transacciones = emptyList())
+        assertNull(final.newContext.conversacionDeuda?.pendiente)
+        val otra = hablar("cuanto gaste en comida este mes", final.newContext)
+        assertNull(otra.newContext.conversacionDeuda)
+        assertFalse(otra.text.contains("Listo, con tus números"))
+        assertTrue(hablar("quiero guardar 600 mil", final.newContext, transacciones = emptyList()).text.contains("Guardas **\$600.000**"))
+        val termina = hablar("Terminar consulta", final.newContext, transacciones = emptyList())
+        assertNull(termina.newContext.conversacionDeuda)
+        assertTrue(termina.text.contains("Cerramos la consulta"))
+    }
+
+    @Test fun sinTasasAconsejaIgual() {
+        val sinTasa = listOf(visaTasa.copy(tasaEaPct = null), masterTasa.copy(tasaEaPct = null))
+        val final = hablar("500 mil", enReserva, transacciones = emptyList(), cajitas = sinTasa)
+        assertTrue(final.text.contains("Si registras la tasa de cada tarjeta en Deudas, te digo cuál es"))
+    }
+
+    @Test fun valeNoEsUnaCompra() {
+        assertNull(continuarDeuda("vale, 500 mil", ConversacionDeuda(deuda = 900_000, ahorros = 2_000_000, pendiente = CampoDeuda.RESERVA)).estado?.compromisos)
     }
 }

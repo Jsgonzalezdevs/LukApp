@@ -8,7 +8,9 @@ import type { LexicoAprendido } from './aprendizaje';
 import type { CategoriaPersonal } from '../categorias';
 import { analizarTopesRenta } from './tributarioColombia';
 import { UVT_POR_DEFECTO } from './gmf';
-import { continuarDeuda, esFraseDeSituacion, type ConversacionDeuda } from './conversacionDeuda';
+import { continuarDeuda, esFraseDeSituacion, type ConversacionDeuda, type OpcionesDeuda } from './conversacionDeuda';
+import { promedioMensual, serieMensual, ultimosMeses } from './tendencias';
+import { bogotaDate, shiftMonth } from './localDate';
 
 export interface AsesorContext {
   ultimoAsunto: string | null;
@@ -104,13 +106,26 @@ export function reconstruirConsultaDeuda(
   textosUsuario: readonly string[],
   cajitas: readonly Cajita[],
   cajitasBalances: Record<string, number>,
+  transacciones: readonly Transaction[] = [],
+  hoy: Date = new Date(),
 ): ConversacionDeuda | undefined {
+  const opciones = opcionesDeuda(transacciones, hoy);
   let estado: ConversacionDeuda | undefined;
   for (const texto of textosUsuario) {
     if (responderAyudaLukApp(texto) || clasificarAlcanceAsesor(texto) === 'tecnica-sin-finanzas') continue;
-    estado = continuarDeuda(texto, estado, cajitas, cajitasBalances).estado;
+    estado = continuarDeuda(texto, estado, cajitas, cajitasBalances, opciones).estado;
   }
   return estado?.pendiente ? estado : undefined;
+}
+
+/**
+ * Lo que la consulta de deudas sabe de la persona: el gasto promedio de los
+ * tres meses completos anteriores (el actual va a medias y lo subestimaría).
+ */
+export function opcionesDeuda(transacciones: readonly Transaction[], hoy: Date = new Date()): OpcionesDeuda {
+  const mesAnterior = shiftMonth(bogotaDate(hoy).slice(0, 7), -1);
+  const promedio = promedioMensual(serieMensual(transacciones, ultimosMeses(mesAnterior, 3)));
+  return promedio.meses > 0 && promedio.gastos > 0 ? { gastoMensualCop: promedio.gastos } : {};
 }
 
 function esConsultaOPlan(norm: string): boolean {
@@ -317,12 +332,12 @@ export function responderAsesor(
   }
   const norm = normalizarNombre(texto);
   let newContext = { ...context };
-  const consulta = continuarDeuda(texto, context.conversacionDeuda, cajitas, cajitasBalances);
+  const consulta = continuarDeuda(texto, context.conversacionDeuda, cajitas, cajitasBalances, opcionesDeuda(transacciones));
   newContext.conversacionDeuda = consulta.estado;
   if (consulta.respuesta) {
-    return { text: consulta.respuesta, newContext, suggestions: ['Cancelar'] };
+    return { text: consulta.respuesta, newContext, suggestions: consulta.sugerencias ?? ['Cancelar'] };
   }
-  if (/^(cancelar|salir|otro tema)[.!?]*$/.test(norm)) {
+  if (/^(cancelar|salir|otro tema|terminar|terminar consulta)[.!?]*$/.test(norm)) {
     return { text: 'Cerramos la consulta. Puedes preguntarme por tus cuentas o registrar un movimiento.', newContext, suggestions: SUGERENCIAS_FALLBACK };
   }
   // Mantener la decisión completa: dividirla puede convertir una alternativa

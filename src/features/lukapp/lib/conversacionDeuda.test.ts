@@ -3,6 +3,8 @@ import { continuarDeuda, leerMontoConversacion } from './conversacionDeuda';
 import { responderAsesor, detectarMovimiento, reconstruirConsultaDeuda, partirEnMovimientos, type AsesorContext } from './asesorBot';
 import { LEXICO_VACIO } from './aprendizaje';
 import type { Cajita } from '../data/modelos';
+import type { Transaction } from '../types';
+import { bogotaDate, shiftMonth } from './localDate';
 
 describe('conversación guiada de deuda', () => {
   const cajita: Cajita = { id: 'mac', nombre: 'MacBook Air M5', tipo: 'cajita', icon: 'Wallet', metaCop: 5000000, tasaEaPct: null, archivedAt: null, createdAt: '' };
@@ -46,7 +48,7 @@ describe('conversación guiada de deuda', () => {
     const r = continuarDeuda(texto, { pendiente: 'deuda', ingresosInciertos: true });
     expect(r.estado?.deuda).toBe(900000);
     expect(r.estado?.pendiente).toBe('ahorros');
-    expect(r.respuesta).not.toContain('Cuál es el saldo total');
+    expect(r.respuesta).not.toContain('Cuánto debes en total');
     expect(r.respuesta).not.toContain('situación laboral');
   });
   it('avanza con ahorros y reserva expresados en frases', () => {
@@ -59,7 +61,7 @@ describe('conversación guiada de deuda', () => {
   it.each(['La cuota es 70000', 'No sé, entre 500000 y 900000', 'La tasa es 2%', 'No debo 900000'])('no sustituye el saldo con datos ambiguos: %s', texto => {
     const r = continuarDeuda(texto, { pendiente: 'deuda' });
     expect(r.estado?.deuda).toBeUndefined();
-    expect(r.respuesta).toContain('No pude identificar');
+    expect(r.respuesta).toContain('no alcancé a entender');
   });
   it.each([['70000', 70000], ['$700.000', 700000], ['1,5 millones', 1500000], ['70 mil', 70000], ['0', 0]])('interpreta %s', (texto, esperado) => {
     expect(leerMontoConversacion(String(texto))).toBe(esperado);
@@ -82,7 +84,7 @@ describe('conversación guiada de deuda', () => {
     expect(enviar('1 millón').newContext.conversacionDeuda?.pendiente).toBe('reserva');
     const comparacion = enviar('500 mil');
     expect(comparacion.text).toContain('$200.000');
-    expect(comparacion.text).toContain('por debajo de la reserva');
+    expect(comparacion.text).toContain('menos de lo que quieres guardar');
     expect(contexto.conversacionDeuda?.ingresosInciertos).toBe(true);
     expect(enviar('reserva: 800 mil').text).toContain('$800.000');
     enviar('Cancelar');
@@ -92,8 +94,8 @@ describe('conversación guiada de deuda', () => {
   it('acepta datos etiquetados juntos y no ofrece usar una reserva inexistente', () => {
     const r = continuarDeuda('deuda: 700 mil; ahorros: 200 mil; reserva: 500 mil');
     expect(r.estado).toMatchObject({ deuda: 700000, ahorros: 200000, reserva: 500000 });
-    expect(r.respuesta).toContain('máximo **$0**');
-    expect(r.respuesta).toContain('supera tus ahorros');
+    expect(r.respuesta).toContain('no te alcanza para abonar');
+    expect(r.respuesta).toContain('necesitas guardar **$500.000** y cuentas con **$200.000**');
   });
   it('no trata cuotas ambiguas como saldo total y permite cambiar a un gasto', () => {
     const r = continuarDeuda('Mi deuda tiene una cuota de 70000');
@@ -121,7 +123,7 @@ describe('conversación guiada de deuda', () => {
       const r = continuarDeuda('Pues el saldo son las de mis tarjetas de credito', primera.estado, cajitas, balances);
       expect(r.estado).toMatchObject({ deuda: 2000000, pendiente: 'ahorros' });
       expect(r.respuesta).toContain('Tomé **$2.000.000** del saldo registrado de tus tarjetas de crédito');
-      expect(r.respuesta).not.toContain('No pude identificar');
+      expect(r.respuesta).not.toContain('no alcancé a entender');
     });
     it('un «sí» a la lista usa el total de todas las deudas', () => {
       const primera = continuarDeuda(inicio, undefined, cajitas, balances);
@@ -154,9 +156,9 @@ describe('conversación guiada de deuda', () => {
     it('suma ahorros y prima dichos en la misma frase', () => {
       const r = continuarDeuda('Tengo 600.000 en ahorros y espero que me llegue 1.400.000 en prima', { deuda: 1972382, pendiente: 'ahorros' }, cajitas, balances);
       expect(r.estado).toMatchObject({ deuda: 1972382, ahorros: 2000000, pendiente: 'reserva' });
-      expect(r.respuesta).toContain('Sumé **$600.000** de ahorros y **$1.400.000** de prima: **$2.000.000**');
+      expect(r.respuesta).toContain('Sumé **$600.000** de ahorros y **$1.400.000** de prima: cuentas con **$2.000.000**');
       expect(r.respuesta).toContain('todavía no te llega');
-      expect(r.respuesta).not.toContain('No pude identificar');
+      expect(r.respuesta).not.toContain('no alcancé a entender');
     });
     it.each([
       ['Tengo 600 mil ahorrados y una prima de 1,4 millones', 2000000],
@@ -221,12 +223,12 @@ describe('frases de situación, montos con puntos y conversaciones reabiertas', 
     expect(estado).toMatchObject({ deuda: 1972382, pendiente: 'ahorros' });
     const r = responderAsesor(frase, [], deudas, saldos, [], LEXICO_VACIO, { ...limpio, conversacionDeuda: estado });
     expect(r.newContext.conversacionDeuda).toMatchObject({ deuda: 1972382, ahorros: 2000000, pendiente: 'reserva' });
-    expect(r.text).toContain('Sumé **$600.000** de ahorros y **$1.400.000** de prima: **$2.000.000**');
-    expect(r.text).toContain('necesitas conservar');
+    expect(r.text).toContain('Sumé **$600.000** de ahorros y **$1.400.000** de prima: cuentas con **$2.000.000**');
+    expect(r.text).toContain('cuánto quieres guardar');
     expect(r.action).toBeUndefined();
     expect(r.actions).toBeUndefined();
     const final = responderAsesor('500 mil', [], deudas, saldos, [], LEXICO_VACIO, r.newContext);
-    expect(final.text).toContain('máximo **$1.500.000**');
+    expect(final.text).toContain('Puedes abonar hasta **$1.500.000**');
   });
   it('no reconstruye consultas cerradas ni conversaciones de otros temas', () => {
     expect(reconstruirConsultaDeuda([...historial, 'cancelar'], deudas, saldos)).toBeUndefined();
@@ -262,5 +264,91 @@ describe('frases de situación, montos con puntos y conversaciones reabiertas', 
     const r = responderAsesor(texto, [], [], {}, [], LEXICO_VACIO, limpio);
     expect(r.action).toBeUndefined();
     expect(r.actions).toBeUndefined();
+  });
+});
+
+describe('una conversación que suena a persona', () => {
+  const base = { icon: 'CreditCard', metaCop: null, tasaEaPct: null, archivedAt: null, createdAt: '' };
+  const visa: Cajita = { ...base, id: 'visa', nombre: 'Visa Davivienda', tipo: 'tarjeta', tasaEaPct: 28.5 };
+  const master: Cajita = { ...base, id: 'master', nombre: 'Mastercard Bancolombia', tipo: 'tarjeta', tasaEaPct: 24 };
+  const deudas = [visa, master];
+  const saldos = { visa: 1172382, master: 800000 };
+  const mes = bogotaDate().slice(0, 7);
+  const gasto = (meses: number, monto: number): Transaction => ({
+    id: `g${meses}`, kind: 'gasto', amountCop: monto, category: 'comida', description: 'mercado',
+    occurredOn: `${shiftMonth(mes, -meses)}-10`, cuentaId: null, rawTranscript: '', createdAt: '',
+  });
+  // 1,2 millones, 1 millón y 800 mil: promedio de un millón al mes.
+  const historial = [gasto(1, 1200000), gasto(2, 1000000), gasto(3, 800000), gasto(0, 9000000)];
+  const enReserva: AsesorContext = {
+    ultimoAsunto: null, ultimaFecha: null,
+    conversacionDeuda: { deuda: 1972382, ahorros: 2000000, pendiente: 'reserva', deudaIds: ['visa', 'master'], dineroPorLlegar: true },
+  };
+  const airFryer = 'Eso no lo se me encantaria comprar una air fryer para regalo de mis papas que puede estar costando como 300000 entonces no se que hacer';
+
+  it('entiende «no sé» y la air fryer, y propone cuánto guardar con sus gastos reales', () => {
+    const r = responderAsesor(airFryer, historial, deudas, saldos, [], LEXICO_VACIO, enReserva);
+    expect(r.text).not.toContain('no alcancé a entender');
+    expect(r.text).toContain('Aparto **$300.000** para la air fryer para tus papás');
+    expect(r.text).toContain('Tranqui, lo calculamos juntos');
+    expect(r.text).toContain('en un mes gastas unos **$1.000.000**');
+    expect(r.text).toContain('serían **$1.300.000**');
+    expect(r.text).not.toContain('Deuda: **');
+    expect(r.suggestions).toEqual(['Sí', 'Cancelar']);
+    expect(r.action).toBeUndefined();
+    expect(r.newContext.conversacionDeuda).toMatchObject({ pendiente: 'reserva', reservaSugerida: 1300000, compromisos: [{ descripcion: 'la air fryer para tus papás', monto: 300000 }] });
+
+    const final = responderAsesor('Sí', historial, deudas, saldos, [], LEXICO_VACIO, r.newContext);
+    expect(final.newContext.conversacionDeuda).toMatchObject({ reserva: 1300000, pendiente: undefined });
+    expect(final.text).toContain('Guardas **$1.300.000**: **$1.000.000** para tus gastos y **$300.000** de la air fryer para tus papás');
+    expect(final.text).toContain('Puedes abonar hasta **$700.000**');
+    expect(final.text).toContain('Te quedarían **$1.272.382** por pagar');
+    expect(final.text).toContain('Empieza por «Visa Davivienda», que es la que más interés cobra (28,5% E.A.)');
+    expect(final.text).toContain('Espera a que ese pago esté en tu cuenta');
+    expect(final.suggestions).toEqual(['Terminar consulta']);
+  });
+  it('sin gastos registrados, guía el cálculo y suma la compra a lo que diga', () => {
+    const r = responderAsesor(airFryer, [], deudas, saldos, [], LEXICO_VACIO, enReserva);
+    expect(r.text).toContain('Piensa en lo que gastas en un mes normal');
+    expect(r.text).toContain('Después le sumo **$300.000** de la air fryer para tus papás');
+    expect(r.suggestions).toEqual(['No sé', 'Cancelar']);
+    const final = responderAsesor('1 millón', [], deudas, saldos, [], LEXICO_VACIO, r.newContext);
+    expect(final.newContext.conversacionDeuda?.reserva).toBe(1300000);
+  });
+  it('corrige el precio de la compra en vez de apartarla dos veces', () => {
+    const r = responderAsesor(airFryer, historial, deudas, saldos, [], LEXICO_VACIO, enReserva);
+    for (const correccion of ['La air fryer cuesta 250 mil', 'mejor cuesta 250000']) {
+      const c = responderAsesor(correccion, historial, deudas, saldos, [], LEXICO_VACIO, r.newContext);
+      expect(c.newContext.conversacionDeuda?.compromisos).toEqual([{ descripcion: 'la air fryer para tus papás', monto: 250000 }]);
+      expect(c.newContext.conversacionDeuda?.reservaSugerida).toBe(1250000);
+      expect(c.text).toContain('Corregí el precio de la air fryer para tus papás');
+    }
+  });
+  it('confirma solo el dato nuevo, sin repetir el resumen', () => {
+    const r = continuarDeuda('1 millón', { deuda: 900000, pendiente: 'ahorros' });
+    expect(r.respuesta).toContain('Perfecto, cuentas con **$1.000.000**.');
+    expect(r.respuesta).not.toContain('Deuda: **');
+    expect(r.respuesta).toContain('Última pregunta');
+  });
+  it('al terminar, una pregunta de otro tema sale de la consulta en vez de repetir el resultado', () => {
+    const final = responderAsesor('500 mil', [], deudas, saldos, [], LEXICO_VACIO, enReserva);
+    expect(final.newContext.conversacionDeuda?.pendiente).toBeUndefined();
+    const otra = responderAsesor('cuanto gaste en comida este mes', historial, deudas, saldos, [], LEXICO_VACIO, final.newContext);
+    expect(otra.newContext.conversacionDeuda).toBeUndefined();
+    expect(otra.text).not.toContain('Listo, con tus números');
+    const corrige = responderAsesor('quiero guardar 600 mil', [], deudas, saldos, [], LEXICO_VACIO, final.newContext);
+    expect(corrige.text).toContain('Guardas **$600.000**');
+    const termina = responderAsesor('Terminar consulta', [], deudas, saldos, [], LEXICO_VACIO, final.newContext);
+    expect(termina.newContext.conversacionDeuda).toBeUndefined();
+    expect(termina.text).toContain('Cerramos la consulta');
+  });
+  it('sin tasas registradas aconseja igual y explica cómo afinarlo', () => {
+    const sinTasa = [{ ...visa, tasaEaPct: null }, { ...master, tasaEaPct: null }];
+    const final = responderAsesor('500 mil', [], sinTasa, saldos, [], LEXICO_VACIO, enReserva);
+    expect(final.text).toContain('Si registras la tasa de cada tarjeta en Deudas, te digo cuál es');
+  });
+  it('un precio con «vale» u «ok» no se confunde con una compra', () => {
+    const r = continuarDeuda('vale, 500 mil', { deuda: 900000, ahorros: 2000000, pendiente: 'reserva' });
+    expect(r.estado?.compromisos).toBeUndefined();
   });
 });

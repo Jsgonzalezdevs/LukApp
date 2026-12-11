@@ -280,7 +280,7 @@ class ModeloAsesor(
                 val lexico = aprenderDe(libro.transacciones)
                 if (reconstruirConsulta && !esReintento) {
                     reconstruirConsulta = false
-                    val reconstruida = withContext(Dispatchers.Default) { reconstruirConsultaDeuda(textosPrevios, libro.cajitas, saldos) }
+                    val reconstruida = withContext(Dispatchers.Default) { reconstruirConsultaDeuda(textosPrevios, libro.cajitas, saldos, libro.transacciones) }
                     contexto = contexto.copy(conversacionDeuda = reconstruida)
                 }
                 // Mientras la consulta guiada espera un dato, la respuesta es para ella: ni la

@@ -394,6 +394,7 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
           recuperados.filter((mensaje) => mensaje.role === 'user').map((mensaje) => mensaje.text),
           cajitas,
           cajitasBalances,
+          transacciones,
         ),
       });
       if (cerrarHistorial) setHistorialAbierto(false);

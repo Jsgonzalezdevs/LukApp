@@ -2,26 +2,64 @@ import { normalizarNombre } from './contactos';
 import type { Cajita } from '../data/modelos';
 
 type CampoDeuda = 'deuda' | 'ahorros' | 'reserva';
+export interface CompromisoDeuda {
+  /** «la air fryer para tus papás»: ya en segunda persona, lista para la respuesta. */
+  descripcion: string;
+  monto: number;
+}
 export interface ConversacionDeuda {
   deuda?: number;
   ahorros?: number;
+  /** Lo que se guarda en total: lo de los gastos más los compromisos. */
   reserva?: number;
   pendiente?: CampoDeuda;
   ultimoCampo?: CampoDeuda;
   ingresosInciertos?: boolean;
+  /** Compras que la persona quiere hacer con ese dinero; se suman a lo que guarda. */
+  compromisos?: CompromisoDeuda[];
+  /** Lo que el asesor propuso guardar a partir de los gastos registrados; un «sí» lo acepta. */
+  reservaSugerida?: number;
+  /** Las tarjetas y deudas registradas que forman la deuda, para aconsejar por cuál empezar. */
+  deudaIds?: string[];
+  /** Parte del dinero aún no ha llegado (la prima): el consejo final lo recuerda. */
+  dineroPorLlegar?: boolean;
 }
 
-const PREGUNTAS: Record<CampoDeuda, string> = {
-  deuda: '¿Cuál es el saldo total pendiente de esa deuda? Dime el saldo, no la cuota mensual.',
-  ahorros: '¿Cuánto dinero tienes disponible para esta decisión? Suma tus ahorros y, si quieres usarla, la prima o el pago que te llega.',
-  reserva: '¿Cuánto de esos ahorros necesitas conservar para tus gastos básicos y próximos compromisos? Ese será el dinero que excluyamos del pago.',
+export interface OpcionesDeuda {
+  /** Gasto promedio de los últimos meses registrados: la base para proponer cuánto guardar. */
+  gastoMensualCop?: number;
+}
+
+export interface RespuestaDeuda {
+  estado?: ConversacionDeuda;
+  respuesta: string | null;
+  /** Atajos que tienen sentido en este paso de la conversación. */
+  sugerencias?: string[];
+}
+
+const PREGUNTAS: Record<'deuda' | 'ahorros', string> = {
+  deuda: '¿Cuánto debes en total? Dime el saldo pendiente, no la cuota del mes.',
+  ahorros: '¿Con cuánto dinero cuentas para esto? Suma tus ahorros y, si quieres usarla, la prima o el pago que te llega.',
 };
 
-const EJEMPLOS: Record<CampoDeuda, string> = {
-  deuda: '«900 mil» o «el saldo total es 900000»',
-  ahorros: '«2 millones» o «600 mil en ahorros y 1,4 millones de prima»',
-  reserva: '«500 mil» o «necesito conservar 500 mil»',
+const NO_ENTENDI: Record<CampoDeuda, string> = {
+  deuda: 'Perdona, no alcancé a entender cuánto debes. Puedes decirme algo como «900 mil».',
+  ahorros: 'Perdona, no alcancé a entender con cuánto dinero cuentas. Puedes decirme algo como «2 millones» o «600 mil en ahorros y 1,4 millones de prima».',
+  reserva: 'Perdona, no alcancé a entender cuánto quieres guardar. Puedes decirme algo como «500 mil», o «no sé» y lo calculamos juntos.',
 };
+
+const RE_SALIDA = /^(cancelar|salir|otro tema|terminar|terminar consulta|gracias|muchas gracias|listo gracias|dime mi resumen|resumen|dime mi saldo|cuanto he gastado)[?.!]*$/;
+const RE_PIDE_AYUDA = /\b(no se|ni idea|no tengo idea|no estoy segur[oa]|no sabria|ayudame|tu dime|dime tu|que me recomiendas|cuanto deberia|cuanto me recomiendas|calculalo|calcula tu)\b/;
+const RE_ACEPTA = /^(si|dale|ok|okay|listo|de una|claro|me parece|perfecto|esta bien|bueno|va|hagale|si gracias|si porfa|si por favor|si dale)$/;
+const RE_COMPRA = /\b(comprar\w*|compra|regal\w*|cuesta|cuestan|costando|cuestando|sale en|precio)\b/;
+const RE_OBJETO_COMPRA = /\b(?:comprar\w*|regalar\w*)\s+(?:(?:a|para) (?:mis?|tus?|sus?) \w+\s+)?(un|una|unos|unas|el|la|los|las)\s+([a-z0-9]+(?:\s+(?!(?:para|que|de|del|por|en|y|como|a|al)\b)[a-z0-9]+)?)/;
+const ARTICULO: Record<string, string> = { un: 'el', una: 'la', unos: 'los', unas: 'las', el: 'el', la: 'la', los: 'los', las: 'las' };
+const PARA_QUIEN: readonly [RegExp, string][] = [
+  [/\bmis (papas|padres)\b/, 'tus papás'], [/\bmi mama\b/, 'tu mamá'], [/\bmi papa\b/, 'tu papá'],
+  [/\bmi novia\b/, 'tu novia'], [/\bmi novio\b/, 'tu novio'], [/\bmis hijos\b/, 'tus hijos'],
+  [/\bmi hija\b/, 'tu hija'], [/\bmi hijo\b/, 'tu hijo'], [/\bmi (esposa|esposo|pareja)\b/, 'tu pareja'],
+  [/\bmis abuel[oa]s\b/, 'tus abuelos'], [/\bmi familia\b/, 'tu familia'],
+];
 
 // «millones» va antes que «mil»: si no, «2 millones» se leería como «2 mil».
 const MONTO_SUELTO = String.raw`\$?\s*\d+(?:[.,]\d+)*(?:\s*(?:millones|millon|mil)\b)?`;
@@ -123,6 +161,25 @@ export function leerMontoConversacion(texto: string): number | null {
   return Number.isSafeInteger(monto) && monto >= 0 ? monto : null;
 }
 
+/**
+ * «Me encantaría comprar una air fryer para mis papás, cuesta como 300000»:
+ * una compra que la persona quiere hacer con ese dinero. Solo cuenta si la
+ * frase habla de comprar o de un precio y trae un único monto; con dos montos
+ * no se sabe cuál es el precio y es mejor no adivinar.
+ */
+export function leerCompromiso(texto: string): CompromisoDeuda | null {
+  const norm = normalizarNombre(texto);
+  if (!RE_COMPRA.test(norm)) return null;
+  const montos = [...normalizarImportes(texto).matchAll(new RegExp(MONTO_SUELTO, 'g'))]
+    .map((m) => leerMontoConversacion(m[0].trim()))
+    .filter((m): m is number => m !== null && m >= 1000);
+  if (montos.length !== 1) return null;
+  const objeto = norm.match(RE_OBJETO_COMPRA);
+  const quien = PARA_QUIEN.find(([re]) => re.test(norm))?.[1];
+  const descripcion = `${objeto ? `${ARTICULO[objeto[1]]} ${objeto[2]}` : 'esa compra'}${quien ? ` para ${quien}` : ''}`;
+  return { descripcion, monto: montos[0] };
+}
+
 export function esRegistroExplicito(texto: string): boolean {
   return /^(?:(?:hoy|ayer|ya)\s+)?(?:registre|registra|registrar|anota|anotar|gaste|pague|compre|recibi|me pagaron)\b/.test(normalizarNombre(texto));
 }
@@ -149,12 +206,97 @@ export function esFraseDeSituacion(norm: string): boolean {
   return (RE_SITUACION_FUTURA.test(norm) || RE_TENENCIA.test(norm) || RE_TENENCIA_EN_LUGAR.test(norm)) && !RE_MOVIMIENTO_HECHO.test(norm);
 }
 
-export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, cajitas: readonly Cajita[] = [], balances: Record<string, number> = {}): {
-  estado?: ConversacionDeuda;
-  respuesta: string | null;
-} {
+const sumaCompromisos = (estado: ConversacionDeuda) => (estado.compromisos ?? []).reduce((suma, c) => suma + c.monto, 0);
+const listarCompromisos = (compromisos: readonly CompromisoDeuda[]) =>
+  compromisos.map((c) => `**${cop(c.monto)}** de ${c.descripcion}`).join(' y ');
+
+/**
+ * La última pregunta. Con gastos registrados el asesor propone una cifra en
+ * vez de dejar a la persona adivinando; sin ellos, le da una forma de pensarla.
+ * Deja la propuesta en `estado.reservaSugerida` para que un «sí» la acepte.
+ */
+function preguntaReserva(estado: ConversacionDeuda, opciones: OpcionesDeuda, pidioAyuda: boolean): string {
+  const compromisos = sumaCompromisos(estado);
+  const gasto = opciones.gastoMensualCop;
+  const inicio = pidioAyuda ? 'Tranqui, lo calculamos juntos.' : 'Última pregunta: ¿cuánto quieres guardar para tus gastos y compromisos? Ese dinero no lo tocamos para pagar.';
+  if (gasto !== undefined && gasto > 0) {
+    estado.reservaSugerida = gasto + compromisos;
+    const conCompromisos = compromisos > 0 ? ` Sumándole ${listarCompromisos(estado.compromisos!)}, serían **${cop(estado.reservaSugerida)}**.` : '';
+    return `${inicio}\n\nSegún lo que has registrado, en un mes gastas unos **${cop(gasto)}**.${conCompromisos} ¿Guardamos eso? Responde «sí», o dime cuánto necesitas para tus gastos del mes${compromisos > 0 ? ' y le sumo lo que vas a comprar' : ''}.`;
+  }
+  const guia = pidioAyuda
+    ? 'Piensa en lo que gastas en un mes normal: arriendo, comida, transporte y servicios. ¿Cuánto suma, más o menos?'
+    : 'Si no lo sabes, dime «no sé» y lo calculamos juntos.';
+  return `${inicio}\n\n${guia}${compromisos > 0 ? ` Después le sumo ${listarCompromisos(estado.compromisos!)}.` : ''}`;
+}
+
+function sugerenciasDelPaso(pendiente: CampoDeuda, estado: ConversacionDeuda, registradas: readonly DeudaRegistrada[]): string[] {
+  if (pendiente === 'deuda' && registradas.length > 0) {
+    const variasConTarjeta = registradas.length > 1 && registradas.some((d) => d.cajita.tipo === 'tarjeta');
+    return variasConTarjeta ? ['Sí', 'Solo mis tarjetas', 'Cancelar'] : ['Sí', 'Cancelar'];
+  }
+  if (pendiente === 'reserva') return estado.reservaSugerida !== undefined ? ['Sí', 'Cancelar'] : ['No sé', 'Cancelar'];
+  return ['Cancelar'];
+}
+
+/**
+ * El cierre: qué puede abonar, qué le queda y un consejo concreto con lo que
+ * LukApp sabe de sus tarjetas. Nada de esto mueve dinero.
+ */
+function resultadoDeuda(estado: ConversacionDeuda, registradas: readonly DeudaRegistrada[]): string {
+  const deuda = estado.deuda!;
+  const ahorros = estado.ahorros!;
+  const reserva = estado.reserva!;
+  const compromisos = estado.compromisos ?? [];
+  const paraGastos = reserva - sumaCompromisos(estado);
+  const libre = Math.max(0, ahorros - reserva);
+  const abono = Math.min(deuda, libre);
+  const detalleReserva = compromisos.length === 0 ? ''
+    : paraGastos > 0 ? `: **${cop(paraGastos)}** para tus gastos y ${listarCompromisos(compromisos)}`
+      : ` para ${compromisos.map((c) => c.descripcion).join(' y ')}`;
+  const lineas = [
+    'Listo, con tus números queda así:',
+    '',
+    `• Debes **${cop(deuda)}**.`,
+    `• Cuentas con **${cop(ahorros)}**${estado.dineroPorLlegar ? ', contando el pago que todavía no te llega' : ''}.`,
+    `• Guardas **${cop(reserva)}**${detalleReserva}.`,
+    '',
+  ];
+  if (libre >= deuda) {
+    lineas.push(`¡Buenas noticias! Te alcanza para pagar toda la deuda y aun así guardar lo que querías: te quedarían **${cop(ahorros - deuda)}**.`);
+  } else if (abono > 0) {
+    lineas.push(`Puedes abonar hasta **${cop(abono)}** sin tocar lo que quieres guardar. Te quedarían **${cop(deuda - abono)}** por pagar.` +
+      (ahorros >= deuda ? ` Podrías pagarla toda, pero te quedarían solo **${cop(ahorros - deuda)}**, menos de lo que quieres guardar.` : ''));
+  } else {
+    lineas.push(`Por ahora no te alcanza para abonar sin tocar lo que quieres guardar: necesitas guardar **${cop(reserva)}** y cuentas con **${cop(ahorros)}**. Te sugiero pagar al menos el mínimo de lo que debes y revisar si puedes guardar un poco menos.`);
+  }
+  const usadas = registradas.filter((d) => estado.deudaIds?.includes(d.cajita.id));
+  const consejos: string[] = [];
+  if (abono > 0 && libre < deuda && usadas.length > 1) {
+    const conTasa = usadas.filter((d) => (d.cajita.tasaEaPct ?? 0) > 0);
+    if (conTasa.length > 0) {
+      const mayor = conTasa.reduce((a, b) => (b.cajita.tasaEaPct! > a.cajita.tasaEaPct! ? b : a));
+      consejos.push(`Empieza por «${mayor.cajita.nombre}», que es la que más interés cobra (${mayor.cajita.tasaEaPct!.toLocaleString('es-CO')}% E.A.). A las demás págales al menos el mínimo.`);
+    } else {
+      consejos.push('Abona primero a la que más interés cobra y a las demás págales al menos el mínimo. Si registras la tasa de cada tarjeta en Deudas, te digo cuál es.');
+    }
+  }
+  if (estado.dineroPorLlegar && abono > 0) consejos.push('Espera a que ese pago esté en tu cuenta antes de abonar con él.');
+  if (estado.ingresosInciertos) consejos.push('Como tus ingresos pueden cambiar, guardar un poco más no sobra.');
+  if (consejos.length > 0) lineas.push('', ...consejos);
+  lineas.push('', 'Este cálculo no incluye intereses ni cuotas de manejo. Si quieres cambiar algo, dime por ejemplo «quiero guardar 600 mil» o «ahorros: 2,5 millones».');
+  return lineas.join('\n');
+}
+
+export function continuarDeuda(
+  texto: string,
+  anterior?: ConversacionDeuda,
+  cajitas: readonly Cajita[] = [],
+  balances: Record<string, number> = {},
+  opciones: OpcionesDeuda = {},
+): RespuestaDeuda {
   const norm = normalizarNombre(texto);
-  if (/^(cancelar|salir|otro tema|dime mi resumen|resumen|dime mi saldo|cuanto he gastado)[?.!]*$/.test(norm) || esRegistroExplicito(texto)) {
+  if (RE_SALIDA.test(norm) || esRegistroExplicito(texto)) {
     return { respuesta: null };
   }
   const registradas = deudasRegistradas(cajitas, balances);
@@ -167,8 +309,20 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
   const estado: ConversacionDeuda = { ...anterior };
   if (/\b(contrato|desempleo|sin trabajo)\b/.test(norm)) estado.ingresosInciertos = true;
 
-  let recibidos = 0;
+  // Los datos que llegaron en este mensaje y los que ya quedaron explicados
+  // con su propia frase: solo se confirma lo nuevo, sin repetir el resumen.
+  const cambios = new Set<CampoDeuda>();
+  const explicados = new Set<CampoDeuda>();
   let fuente = '';
+  // Lo que se guarda para gastos siempre lleva encima los compromisos ya anotados.
+  // Una deuda escrita a mano ya no son las tarjetas registradas: el consejo de
+  // por cuál empezar dejaría de corresponder.
+  const fijar = (campo: CampoDeuda, monto: number) => {
+    if (campo === 'deuda') estado.deudaIds = undefined;
+    estado[campo] = campo === 'reserva' ? monto + sumaCompromisos(estado) : monto;
+    estado.ultimoCampo = campo;
+    cambios.add(campo);
+  };
   // Una cifra escrita manda sobre el saldo de una cajita con nombre parecido
   // («600 mil en ahorros» con una cajita llamada «Ahorros» no se suma dos veces).
   const fuentesDinero = leerDineroDisponible(normalizarImportes(texto));
@@ -177,37 +331,36 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
       ['cuenta', 'cajita'].includes(c.tipo) &&
       (` ${norm} `).includes(` ${normalizarNombre(c.nombre)} `));
     if (coincidencias.length > 1) {
-      return { estado, respuesta: `Encontré varias cajitas: ${coincidencias.map(c => c.nombre).join(', ')}. ¿Cuál quieres usar para esta comparación?` };
+      return { estado, respuesta: `Encontré varias cajitas: ${coincidencias.map(c => c.nombre).join(', ')}. ¿Cuál quieres usar para esta comparación?`, sugerencias: ['Cancelar'] };
     }
     const cajita = coincidencias[0];
     if (cajita) {
       const saldo = balances[cajita.id];
       if (!Number.isFinite(saldo) || saldo < 0) {
-        return { estado, respuesta: `Encontré «${cajita.nombre}», pero no tengo un saldo válido para esta comparación. Revisa su saldo o dime cuánto quieres considerar.` };
+        return { estado, respuesta: `Encontré «${cajita.nombre}», pero no tengo un saldo válido para esta comparación. Revisa su saldo o dime cuánto quieres considerar.`, sugerencias: ['Cancelar'] };
       }
-      estado.ahorros = saldo;
-      estado.ultimoCampo = 'ahorros';
-      recibidos++;
-      fuente = `Tomé **$${saldo.toLocaleString('es-CO')}** del saldo registrado en «${cajita.nombre}». Solo lo uso para comparar; no moví dinero.\n\n`;
+      fijar('ahorros', saldo);
+      explicados.add('ahorros');
+      fuente += `Tomé **${cop(saldo)}** del saldo registrado en «${cajita.nombre}». Solo lo uso para comparar; no moví dinero.\n\n`;
     }
   }
   if (estado.deuda === undefined && (!anterior || anterior.pendiente === 'deuda')) {
     const eleccion = elegirDeudasRegistradas(norm, registradas, anterior?.pendiente === 'deuda');
     if (eleccion && 'ambiguas' in eleccion) {
       estado.pendiente = 'deuda';
-      return { estado, respuesta: `Tienes varias tarjetas registradas: ${listarDeudas(eleccion.ambiguas)}. ¿Cuál quieres considerar? También puedes decir «todas» o escribir otro saldo.` };
+      return { estado, respuesta: `Tienes varias tarjetas registradas: ${listarDeudas(eleccion.ambiguas)}. ¿Cuál quieres considerar? También puedes decir «todas» o escribir otro saldo.`, sugerencias: ['Todas', 'Cancelar'] };
     }
     // Al empezar no hace falta avisar: la pregunta normal ya pide el saldo.
     if (eleccion && 'sinRegistro' in eleccion && anterior) {
       const queFalta = eleccion.sinRegistro === 'tarjeta' ? 'tarjetas de crédito' : 'deudas';
-      return { estado, respuesta: `No tengo ${queFalta} con saldo registradas en LukApp. Dime el saldo total, por ejemplo «2 millones», o regístralas en Deudas para que las tenga en cuenta.\n\n${PREGUNTAS.deuda}` };
+      return { estado, respuesta: `No tengo ${queFalta} con saldo registradas en LukApp. Dime el saldo total, por ejemplo «2 millones», o regístralas en Deudas para que las tenga en cuenta.\n\n${PREGUNTAS.deuda}`, sugerencias: ['Cancelar'] };
     }
     if (eleccion && 'elegidas' in eleccion) {
       const total = eleccion.elegidas.reduce((suma, d) => suma + d.saldo, 0);
       const detalle = eleccion.elegidas.length > 1 ? ` (${listarDeudas(eleccion.elegidas)})` : '';
-      estado.deuda = total;
-      estado.ultimoCampo = 'deuda';
-      recibidos++;
+      fijar('deuda', total);
+      explicados.add('deuda');
+      estado.deudaIds = eleccion.elegidas.map((d) => d.cajita.id);
       fuente += `Tomé **${cop(total)}** del saldo registrado de ${eleccion.descripcion}${detalle}. Solo lo uso para comparar; no moví dinero.\n\n`;
     }
   }
@@ -215,21 +368,40 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
   if (correccion) {
     const montoCorregido = leerMontoConversacion(correccion[1].replace(/[.!]$/, '').trim());
     if (estado.ultimoCampo && montoCorregido !== null && (estado.ultimoCampo !== 'deuda' || montoCorregido > 0)) {
-      estado[estado.ultimoCampo] = montoCorregido;
-      recibidos++;
+      fijar(estado.ultimoCampo, montoCorregido);
     }
   }
   if (fuentesDinero.length > 0) {
     const total = fuentesDinero.reduce((suma, f) => suma + f.monto, 0);
-    estado.ahorros = total;
-    estado.ultimoCampo = 'ahorros';
-    recibidos++;
+    fijar('ahorros', total);
     if (fuentesDinero.length > 1) {
-      fuente += `Sumé ${fuentesDinero.map((f) => `**${cop(f.monto)}** de ${f.fuente}`).join(' y ')}: **${cop(total)}** disponibles para esta decisión.\n\n`;
+      explicados.add('ahorros');
+      fuente += `Sumé ${listarCompromisos(fuentesDinero.map((f) => ({ monto: f.monto, descripcion: f.fuente })))}: cuentas con **${cop(total)}**.\n\n`;
     }
     if (fuentesDinero.some((f) => f.fuente !== 'ahorros') && /\b(espero|esperando|me llegue|me llega|me va a llegar|me van a pagar|me pagan)\b/.test(norm)) {
+      estado.dineroPorLlegar = true;
       fuente += 'Cuento ese pago aunque todavía no te llega: si se demora o llega menos, cambia el resultado.\n\n';
     }
+  }
+  // Una compra que la persona quiere hacer con ese dinero se aparta con lo que guarda.
+  const compromiso = anterior ? leerCompromiso(texto) : null;
+  if (compromiso) {
+    // La misma compra con otro precio corrige el precio; no se aparta dos veces.
+    // «La air fryer cuesta 250 mil» la nombra sin el verbo comprar: se reconoce
+    // por el nombre, y si solo hay una compra anotada, se entiende que es esa.
+    const anotados = estado.compromisos ?? [];
+    const nucleo = (c: CompromisoDeuda) => normalizarNombre(c.descripcion.replace(/^(el|la|los|las) /, '').replace(/ para .*$/, ''));
+    const previo = anotados.find((c) => c.descripcion === compromiso.descripcion) ??
+      anotados.find((c) => nucleo(c) !== 'esa compra' && (` ${norm} `).includes(` ${nucleo(c)} `)) ??
+      (compromiso.descripcion === 'esa compra' && anotados.length === 1 && !/\b(otra|otro|tambien|ademas)\b/.test(norm) ? anotados[0] : undefined);
+    if (previo) compromiso.descripcion = previo.descripcion;
+    const diferencia = compromiso.monto - (previo?.monto ?? 0);
+    estado.compromisos = [...(estado.compromisos ?? []).filter((c) => c !== previo), compromiso];
+    if (estado.reserva !== undefined) estado.reserva += diferencia;
+    if (estado.reservaSugerida !== undefined) estado.reservaSugerida += diferencia;
+    fuente += previo
+      ? `Corregí el precio de ${compromiso.descripcion}: ahora aparto **${cop(compromiso.monto)}**.\n\n`
+      : `Aparto **${cop(compromiso.monto)}** para ${compromiso.descripcion}: lo sumo a lo que guardas. 🎁\n\n`;
   }
   for (const campo of ['deuda', 'ahorros', 'reserva'] as const) {
     if (campo === 'ahorros' && fuentesDinero.length > 0) continue;
@@ -240,11 +412,7 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
     }[campo];
     const valor = normalizarImportes(texto).match(new RegExp(`(?:^|[,;\\n]\\s*)${etiqueta}\\s*(?:es|son|de|:)?\\s*(.+?)(?=[,;]\\s*[a-z]|$)`))?.[1];
     const monto = valor === undefined ? null : leerMontoConversacion(valor.replace(/[.!]$/, '').trim());
-    if (monto !== null && (campo !== 'deuda' || monto > 0)) {
-      estado[campo] = monto;
-      estado.ultimoCampo = campo;
-      recibidos++;
-    }
+    if (monto !== null && (campo !== 'deuda' || monto > 0)) fijar(campo, monto);
   }
   // Solo quitar envolturas inequívocas de respuesta. No extraer el primer
   // número de cualquier frase: podría ser una cuota, una fecha o un interés.
@@ -252,30 +420,41 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
     .replace(/^(?:son|es|serian|seria|en total son|en total es)\s+/, '')
     .replace(/[.!]$/, '').trim();
   const monto = leerMontoConversacion(respuestaBreve);
-  if (recibidos === 0 && anterior?.pendiente && monto !== null && (anterior.pendiente !== 'deuda' || monto > 0)) {
-    estado[anterior.pendiente] = monto;
-    estado.ultimoCampo = anterior.pendiente;
-    recibidos++;
+  if (cambios.size === 0 && !compromiso && anterior?.pendiente && monto !== null && (anterior.pendiente !== 'deuda' || monto > 0)) {
+    fijar(anterior.pendiente, monto);
   }
+  // «Sí» a la cifra que el asesor propuso guardar (ya incluye los compromisos).
+  if (cambios.size === 0 && anterior?.pendiente === 'reserva' && estado.reservaSugerida !== undefined && RE_ACEPTA.test(norm)) {
+    estado.reserva = estado.reservaSugerida;
+    estado.ultimoCampo = 'reserva';
+    cambios.add('reserva');
+  }
+  // Con la consulta ya resuelta, un mensaje que no cambia ningún dato es otra
+  // pregunta: se suelta para que la conteste el resto del asesor.
+  if (anterior && !anterior.pendiente && cambios.size === 0 && !compromiso) return { respuesta: null };
   const pendiente = (['deuda', 'ahorros', 'reserva'] as const).find((campo) => estado[campo] === undefined);
   estado.pendiente = pendiente;
-  const resumen = [estado.deuda === undefined ? '' : `Deuda: **${cop(estado.deuda)}**.`, estado.ahorros === undefined ? '' : `Ahorros: **${cop(estado.ahorros)}**.`, estado.reserva === undefined ? '' : `Reserva: **${cop(estado.reserva)}**.`].filter(Boolean).join(' ');
-  const contexto = estado.ingresosInciertos && !anterior ? ' Como mencionaste tu contrato o una situación laboral que puede afectar tus ingresos, incluiremos el dinero que necesitas conservar.' : '';
-  if (pendiente) {
-    const inicio = empiezaPorDisponible
-      ? 'Entendido: no registré ningún movimiento, lo tomo como el dinero con el que cuentas. Podemos compararlo con lo que debes y conservar dinero para tus compromisos.'
-      : !anterior
-      ? 'Podemos comparar pagar la deuda con tus ahorros y conservar dinero para tus compromisos.'
-      : recibidos > 0 ? (correccion ? 'Listo, corregí el dato anterior.' : 'Gracias, ya tengo ese dato.')
-        : `No pude identificar con seguridad ese monto. Puedes responder, por ejemplo, ${EJEMPLOS[anterior.pendiente ?? 'deuda']}.`;
-    return { estado, respuesta: `${inicio}${contexto}\n\n${fuente}${resumen ? resumen + '\n\n' : ''}${pendiente === 'deuda' ? preguntaDeuda(registradas) : PREGUNTAS[pendiente]}${anterior ? '' : '\n\nPuedes escribir «cancelar» para salir de esta consulta.'}` };
+  if (!pendiente) return { estado, respuesta: resultadoDeuda(estado, registradas), sugerencias: ['Terminar consulta'] };
+
+  const pidioAyuda = pendiente === 'reserva' && RE_PIDE_AYUDA.test(norm);
+  const partes: string[] = [];
+  if (empiezaPorDisponible) {
+    partes.push('Entendido: no registré ningún movimiento, lo tomo como el dinero con el que cuentas. Revisemos cuánto de eso te conviene usar para pagar lo que debes.');
+  } else if (!anterior) {
+    partes.push('Claro, revisemos juntos cuánto te conviene pagar sin quedarte corto. Son tres preguntas rápidas.' +
+      (estado.ingresosInciertos ? ' Como mencionaste tu contrato o algo que puede afectar tus ingresos, vamos a cuidar el dinero que necesitas guardar.' : ''));
+  } else if (correccion && cambios.size > 0 && estado.ultimoCampo) {
+    partes.push(`Listo, corregí ese dato: ahora es **${cop(estado[estado.ultimoCampo]!)}**.`);
+  } else if (cambios.size === 0 && !compromiso && !pidioAyuda) {
+    partes.push(NO_ENTENDI[anterior.pendiente ?? 'deuda']);
   }
-  const deuda = estado.deuda!;
-  const ahorros = estado.ahorros!;
-  const reserva = estado.reserva!;
-  const abono = Math.min(deuda, Math.max(0, ahorros - reserva));
-  const pagoTotal = ahorros >= deuda
-    ? `Pagar toda la deuda dejaría **${cop(ahorros - deuda)}** de ahorros${ahorros - deuda < reserva ? ', por debajo de la reserva que indicaste' : ''}.`
-    : `Tus ahorros no cubren toda la deuda: faltarían **${cop(deuda - ahorros)}**.`;
-  return { estado, respuesta: `${resumen}\n\n${pagoTotal}\n\nSi conservas tu reserva, podrías destinar como máximo **${cop(abono)}** a esta deuda; quedarían **${cop(deuda - abono)}** pendientes y **${cop(ahorros - abono)}** de ahorros.${reserva > ahorros ? ' La reserva que necesitas supera tus ahorros actuales.' : ''}\n\nEsta comparación usa los montos que me diste o que tienes registrados; no incluye intereses ni comisiones. Para comparar cuotas y recomendar un plan también hacen falta la tasa de interés, el pago mínimo y tus ingresos y gastos básicos. La IA en línea puede ayudarte con ese análisis. Puedes corregir un dato con «deuda: 500 mil», «ahorros: 1 millón» o «reserva: 300 mil».` };
+  if (fuente) partes.push(fuente.trim());
+  const confirmaciones = [
+    cambios.has('deuda') && !explicados.has('deuda') ? `Anotado: debes **${cop(estado.deuda!)}**.` : '',
+    cambios.has('ahorros') && !explicados.has('ahorros') ? `Perfecto, cuentas con **${cop(estado.ahorros!)}**.` : '',
+  ].filter(Boolean).join(' ');
+  if (confirmaciones && !correccion) partes.push(confirmaciones);
+  partes.push(pendiente === 'deuda' ? preguntaDeuda(registradas) : pendiente === 'ahorros' ? PREGUNTAS.ahorros : preguntaReserva(estado, opciones, pidioAyuda));
+  if (!anterior) partes.push('Si en algún momento prefieres dejarlo, escribe «cancelar».');
+  return { estado, respuesta: partes.join('\n\n'), sugerencias: sugerenciasDelPaso(pendiente, estado, registradas) };
 }
