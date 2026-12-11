@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CategoriaPersonal } from '../categorias';
 import { parseTransaction } from './parseTransaction';
 import { parseMultipleTransactions } from './parseMultipleTransactions';
-import { pausasDeTokens } from './instruccionesDictado';
+import { instruccionesVacias, pausasDeTokens, resumirInstrucciones } from './instruccionesDictado';
 
 const cuentas = [
   { id: 'nequi', nombre: 'Nequi' },
@@ -211,6 +211,109 @@ describe('órdenes con varios movimientos', () => {
     );
     expect(r.map((m) => m.cuentaId)).toEqual(['bc', 'efectivo']);
     expect(r[0].description).toBe('Gasolina');
+  });
+});
+
+describe('órdenes sin verbo de orden', () => {
+  it.each([
+    'almuerzo 25 mil va en trabajo',
+    'almuerzo 25 mil esto es de trabajo',
+    'almuerzo 25 mil es para la categoría trabajo',
+    'almuerzo 25 mil márcalo como trabajo',
+    'almuerzo 25 mil échalo a trabajo',
+    '25 mil almuerzo en trabajo',
+  ])('«%s» queda en Trabajo con la descripción limpia', (texto) => {
+    expect(leer(texto)).toMatchObject({ category: 'cat-trabajo', description: 'Almuerzo' });
+  });
+
+  it('«en <categoría>» al final cuenta si antes dijo qué compró', () => {
+    expect(leer('fui a cine 30 mil en ocio')).toMatchObject({ category: 'entretenimiento', description: 'Fui a cine' });
+    expect(leer('mercado 200 mil a cosas de la casa')).toMatchObject({ category: 'cat-casa', description: 'Mercado' });
+  });
+
+  it('pero «gasté 15 mil en comida» sigue siendo una frase normal, sin orden', () => {
+    const r = leer('gasté 15 mil en comida');
+    expect(r).toMatchObject({ category: 'comida', description: 'Comida' });
+    expect(r.instrucciones?.categoria).toBeNull();
+  });
+
+  it('«en casa» o «en el trabajo» son lugares, no órdenes', () => {
+    expect(leer('cena 40 mil en casa').instrucciones?.categoria).toBeNull();
+    expect(leer('almuerzo 25 mil en el trabajo').instrucciones?.categoria).toBeNull();
+  });
+
+  it('«no es comida, es transporte» y «transporte, no comida»', () => {
+    expect(leer('40 mil de uber no es comida es transporte')).toMatchObject({ category: 'transporte', description: 'Uber' });
+    expect(leer('40 mil de uber, transporte no comida')).toMatchObject({ category: 'transporte', description: 'Uber' });
+  });
+
+  it('«con plata de Nequi» nombra la cuenta', () => {
+    expect(leer('almuerzo 25 mil con plata de nequi')).toMatchObject({ cuentaId: 'nequi', description: 'Almuerzo' });
+  });
+
+  it('«márcalo como ingreso» y «de descripción pon…»', () => {
+    expect(leer('me devolvieron 50 mil márcalo como ingreso')).toMatchObject({ kind: 'ingreso', description: 'Me devolvieron' });
+    expect(leer('80 mil y de descripción pon cumple mamá').description).toBe('Cumple mamá');
+  });
+
+  it('«el constructor» es una palabra más, no una propiedad de JavaScript', () => {
+    expect(leer('el constructor 200 mil').description).toBe('El constructor');
+    expect(leer('le pagué al constructor 200 mil ponlo en casa').category).toBe('hogar');
+  });
+});
+
+describe('órdenes para un movimiento en particular', () => {
+  const varios = (texto: string) => parseMultipleTransactions(texto, cuentas, categorias);
+
+  it('«el primero en trabajo y el segundo en transporte»', () => {
+    const r = varios('almuerzo 25 mil y taxi 12 mil, el primero en trabajo y el segundo en transporte');
+    expect(r.map((t) => [t.description, t.category])).toEqual([
+      ['Almuerzo', 'cat-trabajo'],
+      ['Taxi', 'transporte'],
+    ]);
+  });
+
+  it('«el último sácalo de Nequi» solo toca el último', () => {
+    const r = varios('almuerzo 25 mil y taxi 12 mil y mercado 80 mil, el último sácalo de nequi');
+    expect(r.map((t) => t.cuentaId)).toEqual([null, null, 'nequi']);
+  });
+
+  it('lo dirigido le gana a un «todo en…»', () => {
+    const r = varios('almuerzo 25 mil y taxi 12 mil todo en trabajo, el segundo en transporte');
+    expect(r.map((t) => t.category)).toEqual(['cat-trabajo', 'transporte']);
+  });
+
+  it('«los dos en trabajo» vale para los dos', () => {
+    const r = varios('almuerzo 25 mil y taxi 12 mil los dos en trabajo');
+    expect(r.map((t) => [t.description, t.category])).toEqual([
+      ['Almuerzo', 'cat-trabajo'],
+      ['Taxi', 'cat-trabajo'],
+    ]);
+  });
+
+  it('una línea suelta pegada al final también es una orden', () => {
+    const r = varios('almuerzo 25 mil\ntaxi 12 mil\ntodo de nequi');
+    expect(r.map((t) => t.cuentaId)).toEqual(['nequi', 'nequi']);
+  });
+
+  it('«la segunda vez fue 40 mil» no es una orden', () => {
+    expect(leer('la segunda vez fue 40 mil').instrucciones?.dirigidas).toEqual([]);
+  });
+});
+
+describe('resumirInstrucciones en una lista de varios', () => {
+  it('dice dónde quedó lo que no se pudo cumplir', () => {
+    const lineas = resumirInstrucciones(
+      { ...instruccionesVacias(), categoriaNoEncontrada: 'viajes', cuentaNoEncontrada: 'Daviplata' },
+      { kind: 'gasto', category: 'otros', cuentaId: null, description: 'Tiquetes' },
+      () => 'Otros',
+      () => null,
+      'lista',
+    );
+    expect(lineas.map((l) => l.texto)).toEqual([
+      'No tienes una categoría «viajes»: quedó en Otros.',
+      'No encontré la cuenta «Daviplata»: no se moverá ningún saldo.',
+    ]);
   });
 });
 

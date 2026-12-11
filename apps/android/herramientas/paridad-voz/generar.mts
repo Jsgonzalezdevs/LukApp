@@ -62,6 +62,7 @@ const CUENTAS_ORDENES = [
 ];
 const serOrdenes = (i: any) => i === undefined ? '∅' : [
   N(i.categoria), N(i.cuentaId), N(i.tipo), N(i.descripcion), i.vetadas.join(','), N(i.categoriaNoEncontrada), N(i.cuentaNoEncontrada), i.paraTodos,
+  i.dirigidas.map((d: any) => `${d.indice}:[${serOrdenes(d.instrucciones)}]`).join(';'),
 ].join('~');
 const k = (s: string) => JSON.stringify(s).replace(/\$/g, '\\$');
 const out: string[] = [];

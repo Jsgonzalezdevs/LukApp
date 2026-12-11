@@ -132,6 +132,11 @@ fun CapaDictado(
                             style = LukApp.tipo.de(15, 500, 1.625f), color = Color.White.copy(.65f), textAlign = TextAlign.Center,
                         )
                         Text(
+                            "Y si quieres, dime dónde va: «…anótalo en mascotas y sácalo de Nequi».",
+                            Modifier.padding(top = 12.dp).widthIn(max = 384.dp),
+                            style = LukApp.tipo.de(15, 500, 1.625f), color = Color.White.copy(.65f), textAlign = TextAlign.Center,
+                        )
+                        Text(
                             "Habla con calma. Al terminar, toca Terminé para ver el texto.",
                             Modifier.padding(top = 20.dp).clip(CircleShape).background(Color.Black.copy(.15f)).padding(horizontal = 16.dp, vertical = 8.dp),
                             style = LukApp.tipo.de(13, 600, 1.3f), color = Color.White.copy(.85f), textAlign = TextAlign.Center,

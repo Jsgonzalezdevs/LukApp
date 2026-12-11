@@ -71,11 +71,13 @@ export const parseMultipleTransactions = (
     .filter(Boolean);
 
   if (lineas.length > 1) {
-    const parseadas = lineas
-      .map((l) => parseTransaction(l, cajitas, categorias, lexico, historial))
-      .filter((p) => p.amount !== null && p.amount > 0);
-    if (parseadas.length >= 2) {
-      return parseadas;
+    const lineasLeidas = lineas.map((l) => parseTransaction(l, cajitas, categorias, lexico, historial));
+    const tieneCifra = (p: ParsedTransaction) => p.amount !== null && p.amount > 0;
+    if (lineasLeidas.filter(tieneCifra).length >= 2) {
+      // Una línea suelta como «todo de Nequi» es una orden para las demás.
+      return aplicarOrdenesSueltas(lineasLeidas, tieneCifra, (p, heredadas) =>
+        parseTransaction(p.raw, cajitas, categorias, lexico, historial, heredadas),
+      );
     }
   }
 
@@ -123,12 +125,14 @@ const aplicarOrdenesSueltas = (
   const heredadas = new Map<number, InstruccionesDictadas>();
   const heredar = (indice: number, ordenes: InstruccionesDictadas) => {
     const previas = heredadas.get(indice);
-    heredadas.set(indice, combinarInstrucciones({ ...ordenes, descripcion: null }, previas));
+    heredadas.set(indice, combinarInstrucciones({ ...ordenes, descripcion: null, dirigidas: [] }, previas));
   };
+  const conMonto = partes.map((_, indice) => indice).filter((indice) => tieneMonto(partes[indice]));
 
   partes.forEach((parte, indice) => {
     const ordenes = parte.instrucciones;
     if (!ordenes || !hayInstrucciones(ordenes)) return;
+    if (!hayInstrucciones({ ...ordenes, dirigidas: [] })) return;
     const suelta = !tieneMonto(parte);
     if (ordenes.paraTodos) {
       partes.forEach((otra, j) => {
@@ -141,6 +145,19 @@ const aplicarOrdenesSueltas = (
           break;
         }
       }
+    }
+  });
+
+  // «el primero en comida y el segundo en transporte»: van de último para
+  // ganarle a un «todo en…» dicho antes.
+  partes.forEach((parte) => {
+    for (const dirigida of parte.instrucciones?.dirigidas ?? []) {
+      const destino = dirigida.indice < 0 ? conMonto[conMonto.length + dirigida.indice] : conMonto[dirigida.indice];
+      if (destino === undefined) continue;
+      heredar(destino, dirigida.instrucciones);
+      // Ya no es una orden para todos: le gana a lo general que dijo ese movimiento.
+      const juntas = heredadas.get(destino);
+      if (juntas) heredadas.set(destino, { ...juntas, paraTodos: false });
     }
   });
 

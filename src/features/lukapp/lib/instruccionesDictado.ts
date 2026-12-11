@@ -46,6 +46,17 @@ export interface InstruccionesDictadas {
   cuentaNoEncontrada: string | null;
   /** «anótalos», «todo en mercado»: la orden vale para todos los movimientos dictados. */
   paraTodos: boolean;
+  /**
+   * «el primero en comida y el segundo en transporte»: órdenes para OTRO
+   * movimiento del dictado, por su posición (0 el primero, -1 el último). No
+   * tocan el movimiento donde se dijeron.
+   */
+  dirigidas: OrdenDirigida[];
+}
+
+export interface OrdenDirigida {
+  indice: number;
+  instrucciones: InstruccionesDictadas;
 }
 
 export interface LecturaInstrucciones {
@@ -68,6 +79,7 @@ export const instruccionesVacias = (): InstruccionesDictadas => ({
   categoriaNoEncontrada: null,
   cuentaNoEncontrada: null,
   paraTodos: false,
+  dirigidas: [],
 });
 
 /** Si el dictado trajo al menos una orden. */
@@ -78,7 +90,8 @@ export const hayInstrucciones = (i: InstruccionesDictadas): boolean =>
   i.descripcion !== null ||
   i.vetadas.length > 0 ||
   i.categoriaNoEncontrada !== null ||
-  i.cuentaNoEncontrada !== null;
+  i.cuentaNoEncontrada !== null ||
+  i.dirigidas.length > 0;
 
 // ─── Vocabulario ────────────────────────────────────────────────────────────
 
@@ -114,6 +127,10 @@ const VERBOS_ORDEN = new Set<string>([
   ...formasAr('cambi', 'cambi', false),
   ...formasAr('sum', 'sum', false),
   ...formasAr('mand', 'mand', false),
+  ...formasAr('marc', 'marqu', false),
+  ...formasAr('ech', 'ech', false),
+  ...formasAr('ingres', 'ingres', false),
+  'incluyelo', 'incluyela', 'incluyelos', 'incluirlo', 'incluirla', 'incluyas',
   'pasalo', 'pasala', 'pasalos', 'pasalas', 'pasamelo', 'pasarlo', 'pasarla',
   'pon', 'ponlo', 'ponla', 'ponlos', 'ponlas', 'ponmelo', 'ponmela', 'ponmelos',
   'poner', 'ponerlo', 'ponerla', 'ponerlos', 'ponerlas', 'ponermelo',
@@ -145,6 +162,8 @@ const CLASE_DESCRIPCION = new Set<string>(['descripcion', 'titulo', 'nombre']);
 
 const CLASE_CATEGORIA = new Set<string>(['categoria', 'categorias', 'rubro', 'seccion', 'grupo']);
 const CLASE_CUENTA = new Set<string>(['cuenta', 'tarjeta', 'billetera', 'bolsillo', 'banco']);
+/** «con plata de Nequi», «con lo de Bancolombia»: solo valen si nombran una cuenta. */
+const PLATA_DE = new Set<string>(['plata', 'dinero', 'saldo', 'lo']);
 
 const PREPOSICIONES = new Set<string>([
   'en', 'a', 'al', 'como', 'bajo', 'para', 'de', 'del', 'desde', 'con', 'hacia', 'por', 'sobre',
@@ -159,7 +178,7 @@ const RELLENO_ANTES = new Set<string>([
   'y', 'e', 'pero', 'porfa', 'porfavor', 'plis', 'please', 'xfa', 'favor', 'por', 'necesito', 'quiero',
   'que', 'me', 'lo', 'la', 'los', 'las', 'le', 'se', 'tambien', 'ademas', 'entonces', 'pues', 'bueno',
   'oye', 'mira', 'puedes', 'podrias', 'puede', 'podria', 'haces', 'hazme', 'haz', 'el', 'de', 'ahora',
-  'igual', 'mejor', 'ayudame', 'ayudas', 'si', 'ok', 'vale', 'eso', 'esto', 'todo', 'todos', 'ambos',
+  'igual', 'mejor', 'ayudame', 'ayudas', 'si', 'ok', 'vale', 'eso', 'esto', 'todo', 'todos', 'ambos', 'ya',
 ]);
 const RELLENO_DESPUES = new Set<string>([
   'porfa', 'porfavor', 'plis', 'please', 'xfa', 'gracias', 'ok', 'listo', 'vale', 'si',
@@ -174,15 +193,54 @@ const PRONOMBRES = new Set<string>(['lo', 'la', 'los', 'las', 'me', 'melo', 'mel
 
 /** «todo en mercado», «anótalos en comida»: la orden es para todos. */
 const PALABRAS_TODOS = new Set<string>(['todo', 'todos', 'todas', 'ambos', 'ambas']);
+/** «los dos en trabajo», «las tres de Nequi». */
+const CUANTOS_TODOS = new Set<string>(['dos', 'tres', 'cuatro', 'cinco']);
 
-const PALABRAS_TIPO: Record<string, TxKind> = {
-  gasto: 'gasto',
-  gastos: 'gasto',
-  egreso: 'gasto',
-  egresos: 'gasto',
-  ingreso: 'ingreso',
-  ingresos: 'ingreso',
-};
+/** «el primero», «la segunda», «el último»: a qué movimiento va una orden. */
+const ORDINALES = new Map<string, number>([
+  ['primero', 0], ['primera', 0], ['primer', 0],
+  ['segundo', 1], ['segunda', 1],
+  ['tercero', 2], ['tercera', 2], ['tercer', 2],
+  ['cuarto', 3], ['cuarta', 3],
+  ['quinto', 4], ['quinta', 4],
+  ['ultimo', -1], ['ultima', -1],
+]);
+/** Lo que puede ir tras el ordinal: «el primer GASTO en comida». */
+const TRAS_ORDINAL = new Set<string>(['gasto', 'movimiento', 'uno', 'una', 'compra', 'pago', 'ingreso']);
+/** Verbos sin «que» que, con un destino que existe, son orden: «va en trabajo», «es de comida». */
+const VERBOS_COPULA = new Set<string>(['va', 'van', 'es', 'son', 'era', 'queda', 'quedan', 'entra', 'iria']);
+
+/**
+ * Sin verbo de orden, «en comida» solo se toma como orden al final de la
+ * frase y por su nombre de categoría: «en casa» es un lugar casi siempre.
+ */
+const NO_SUELTAS = new Set<string>(['casa', 'estudio', 'otro', 'otros', 'varios', 'ingreso', 'transferencia', 'ahorro']);
+
+/** Palabras que no dicen qué se compró: si solo hay esto, «en comida» ES la descripción. */
+const SIN_CONTENIDO = new Set<string>([
+  'gaste', 'gastamos', 'gasto', 'gastaste', 'pague', 'pagamos', 'compre', 'compramos', 'costo', 'salio',
+  'meti', 'invert', 'inverti', 'hoy', 'ayer', 'anoche', 'antier', 'anteayer', 'manana', 'pesos', 'peso',
+  'lucas', 'luca', 'barras', 'cop', 'plata', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes',
+  'sabado', 'domingo', 'semana', 'pasada', 'pasado', 'mes', 'unos', 'unas', 'algo', 'como',
+]);
+
+/** Lo que puede seguir a una orden sin verbo para darla por terminada. */
+const CIERRES = new Set<string>([
+  'y', 'e', 'pero', 'porfa', 'porfavor', 'plis', 'please', 'xfa', 'gracias', 'no', 'ni', 'que',
+  'mejor', 'ok', 'listo', 'vale',
+]);
+/** Tras estas, la frase sigue con una cuenta («…en trabajo DE Nequi») o con «por favor». */
+const ANTES_DE_CUENTA = new Set<string>(['de', 'del', 'con', 'desde', 'por', 'en', 'a']);
+
+// Map y no objeto: «el constructor» no debe encontrar `Object.prototype.constructor`.
+const PALABRAS_TIPO = new Map<string, TxKind>([
+  ['gasto', 'gasto'],
+  ['gastos', 'gasto'],
+  ['egreso', 'gasto'],
+  ['egresos', 'gasto'],
+  ['ingreso', 'ingreso'],
+  ['ingresos', 'ingreso'],
+]);
 const ANTES_DE_TIPO = new Set<string>(['como', 'es', 'nuevo', 'tipo', 'un', 'una', 'otro']);
 
 /** Lo que, dicho después de «no», es un verbo de la orden negada: «no lo pongas en salud». */
@@ -260,6 +318,8 @@ interface Contexto {
   esMonto: readonly boolean[];
   usados: boolean[];
   categorias: Nombre[];
+  /** Las mismas, sin las que son sobre todo un lugar («casa»). */
+  categoriasSueltas: Nombre[];
   cuentas: Nombre[];
 }
 
@@ -347,6 +407,15 @@ const leerDestino = (
   }
   if (libre(c, k) && DETERMINANTES.has(norm(c, k)) && !hayPausa(c, k)) k += 1;
 
+  // «con plata de Nequi», «con lo de Bancolombia».
+  if (libre(c, k) && PLATA_DE.has(norm(c, k)) && (norm(c, k + 1) === 'de' || norm(c, k + 1) === 'del') && !hayPausa(c, k)) {
+    let m = k + 2;
+    if (libre(c, m) && DETERMINANTES.has(norm(c, m))) m += 1;
+    const cuenta = nombreEn(c, m, c.cuentas);
+    if (cuenta) return { fin: cuenta.fin, aplicar: (i) => { i.cuentaId = cuenta.id; } };
+    return null;
+  }
+
   // El nombre completo primero: «Tarjeta Nu» empieza con una palabra de clase.
   // Sin palabra de clase, una categoría gana a una cuenta del mismo nombre.
   if (!exigirClase) {
@@ -413,7 +482,7 @@ const leerTipo = (c: Contexto, j: number, exigirEntrada: boolean): Lectura | nul
   }
   if (exigirEntrada && !entrada) return null;
   if (!libre(c, k)) return null;
-  const tipo = PALABRAS_TIPO[norm(c, k)];
+  const tipo = PALABRAS_TIPO.get(norm(c, k));
   if (!tipo) return null;
   k += 1;
   // «un gasto DE 15 mil»: el «de» es de la cifra, no del movimiento.
@@ -457,7 +526,7 @@ const empiezaOrden = (c: Contexto, k: number): boolean => {
   const t = norm(c, k);
   return (
     VERBOS_ORDEN.has(t) || VERBOS_CUENTA.has(t) || VERBOS_NOMBRE.has(t) || CLASE_CATEGORIA.has(t) ||
-    (t === 'como' && PALABRAS_TIPO[norm(c, k + 1)] !== undefined)
+    (t === 'como' && PALABRAS_TIPO.has(norm(c, k + 1)))
   );
 };
 
@@ -507,11 +576,68 @@ const leerDescripcion = (c: Contexto, j: number): Lectura | null => {
     if (norm(c, p) === 'nombre' && p === k) return null;
     k = p + 1;
   }
-  while (libre(c, k) && (norm(c, k) === 'de' || norm(c, k) === 'que' || norm(c, k) === 'diga')) {
+  // «y de descripción PON cumple mamá»: el verbo tampoco es parte del texto.
+  while (libre(c, k) && ['de', 'que', 'diga', 'pon', 'ponle', 'coloca', 'escribe', 'sea', 'es'].includes(norm(c, k))) {
     if (hayPausa(c, k)) break;
     k += 1;
   }
   return leerTextoDictado(c, k);
+};
+
+/** ¿Termina aquí la frase? Para las órdenes sin verbo, que solo valen al final. */
+const cierraFrase = (c: Contexto, k: number): boolean =>
+  k >= c.tokens.length ||
+  hayPausa(c, k - 1) ||
+  c.usados[k] ||
+  (libre(c, k) && (CIERRES.has(norm(c, k)) || empiezaOrden(c, k) || VERBOS_CUENTA.has(norm(c, k)))) ||
+  (libre(c, k) && norm(c, k) === 'por' && norm(c, k + 1) === 'favor') ||
+  (libre(c, k) && ANTES_DE_CUENTA.has(norm(c, k)) && nombreEn(c, libre(c, k + 1) && DETERMINANTES.has(norm(c, k + 1)) ? k + 2 : k + 1, c.cuentas) !== null);
+
+/**
+ * ¿Dijo qué compró antes de «en…», en la misma frase? «ALMUERZO 25 mil en
+ * trabajo» sí; «gasté 30 mil en comida» no: ahí «comida» es lo que compró.
+ */
+const hayContenidoAntes = (c: Contexto, hasta: number): boolean => {
+  for (let m = hasta - 1; m >= 0; m -= 1) {
+    if (hayPausa(c, m)) return false;
+    if (!libre(c, m)) continue;
+    const t = norm(c, m);
+    if (t.length < 3 || /\d/.test(t)) continue;
+    if (SIN_CONTENIDO.has(t) || RELLENO_ANTES.has(t) || PREPOSICIONES.has(t) || DETERMINANTES.has(t)) continue;
+    return true;
+  }
+  return false;
+};
+
+/**
+ * Órdenes sin verbo de orden, que solo valen si nombran algo que existe y
+ * cierran la frase: «va en trabajo», «esto es de comida», «uber 15 mil en
+ * transporte». Una cuenta se nombra con «va a Nequi».
+ */
+const leerSinVerbo = (c: Contexto, i: number): Lectura | null => {
+  const t = norm(c, i);
+  if (VERBOS_COPULA.has(t)) {
+    let k = i + 1;
+    const conPreposicion = libre(c, k) && PREPOSICIONES.has(norm(c, k));
+    if (conPreposicion) k += 1;
+    if (libre(c, k) && DETERMINANTES.has(norm(c, k))) k += 1;
+    if (libre(c, k) && CLASE_CATEGORIA.has(norm(c, k))) {
+      k += 1;
+      if (libre(c, k) && norm(c, k) === 'de') k += 1;
+    }
+    const cat = nombreEn(c, k, c.categoriasSueltas);
+    if (cat && cierraFrase(c, cat.fin)) return { fin: cat.fin, aplicar: (x) => { x.categoria = cat.id; } };
+    const cuenta = conPreposicion ? nombreEn(c, k, c.cuentas) : null;
+    if (cuenta && cierraFrase(c, cuenta.fin)) return { fin: cuenta.fin, aplicar: (x) => { x.cuentaId = cuenta.id; } };
+    return null;
+  }
+  if ((t === 'en' || t === 'a') && !hayPausa(c, i)) {
+    const cat = nombreEn(c, i + 1, c.categoriasSueltas);
+    if (cat && cierraFrase(c, cat.fin) && hayContenidoAntes(c, i)) {
+      return { fin: cat.fin, aplicar: (x) => { x.categoria = cat.id; } };
+    }
+  }
+  return null;
 };
 
 /** Cualquier pieza de una orden que pueda seguir a otra. */
@@ -557,6 +683,7 @@ export const leerInstrucciones = (
     esMonto,
     usados: tokens.map(() => false),
     categorias: porLargo(nombresCategoria),
+    categoriasSueltas: porLargo(nombresCategoria.filter((n) => !(n.seq.length === 1 && NO_SUELTAS.has(n.seq[0])))),
     cuentas: porLargo(nombresCuenta),
   };
   const instrucciones = instruccionesVacias();
@@ -584,7 +711,12 @@ export const leerInstrucciones = (
   };
 
   /** Después de una pieza, otras unidas por «y», «pero», «mejor»… */
-  const continuar = (desde: number, modo: Modo, fuertePrimera: boolean): number => {
+  const continuar = (
+    desde: number,
+    modo: Modo,
+    fuertePrimera: boolean,
+    destino: InstruccionesDictadas = instrucciones,
+  ): number => {
     let fin = desde;
     // Solo la pieza pegada al verbo puede anotarse como «no encontrada»: más
     // allá, «y en la noche fui al cine» no es parte de la orden.
@@ -599,12 +731,12 @@ export const leerInstrucciones = (
         corrige = true;
         while (libre(c, k) && CONECTORES.has(norm(c, k))) k += 1;
       }
-      const anterior = instrucciones.categoria;
+      const anterior = destino.categoria;
       const pieza = leerPieza(c, k, modo, fuerte && !corrige);
       if (!pieza) return fin;
-      pieza.aplicar(instrucciones);
-      if (corrige && anterior !== null && instrucciones.categoria !== anterior && !instrucciones.vetadas.includes(anterior)) {
-        instrucciones.vetadas.push(anterior);
+      pieza.aplicar(destino);
+      if (corrige && anterior !== null && destino.categoria !== anterior && !destino.vetadas.includes(anterior)) {
+        destino.vetadas.push(anterior);
       }
       marcar(fin, pieza.fin);
       fin = pieza.fin;
@@ -615,7 +747,7 @@ export const leerInstrucciones = (
   const tocaATodos = (desde: number, hasta: number) => {
     for (let m = desde; m < hasta; m += 1) {
       const t = norm(c, m);
-      if (PALABRAS_TODOS.has(t) || (t === 'dos' && (norm(c, m - 1) === 'los' || norm(c, m - 1) === 'las'))) {
+      if (PALABRAS_TODOS.has(t) || (CUANTOS_TODOS.has(t) && (norm(c, m - 1) === 'los' || norm(c, m - 1) === 'las'))) {
         instrucciones.paraTodos = true;
       }
       if ((VERBOS_ORDEN.has(t) || VERBOS_CUENTA.has(t)) && /(?:los|las)$/.test(t)) instrucciones.paraTodos = true;
@@ -628,11 +760,57 @@ export const leerInstrucciones = (
     let inicio = i;
     let fin = -1;
 
-    const descripcion = leerDescripcion(c, i);
-    if (descripcion) {
+    const ordinal = (t === 'el' || t === 'la') && !hayPausa(c, i) ? ORDINALES.get(norm(c, i + 1)) : undefined;
+    const descripcion = ordinal === undefined ? leerDescripcion(c, i) : null;
+    if (ordinal !== undefined) {
+      // «el primero en comida», «la segunda sácala de Nequi», «el último va en trabajo».
+      let k = i + 2;
+      if (libre(c, k) && TRAS_ORDINAL.has(norm(c, k))) k += 1;
+      while (libre(c, k) && PRONOMBRES.has(norm(c, k))) k += 1;
+      let modo: Modo = 'general';
+      let conVerbo = false;
+      if (libre(c, k) && (VERBOS_ORDEN.has(norm(c, k)) || VERBOS_COPULA.has(norm(c, k)))) {
+        conVerbo = VERBOS_ORDEN.has(norm(c, k));
+        k += 1;
+      } else if (libre(c, k) && VERBOS_CUENTA.has(norm(c, k))) {
+        modo = 'cuenta';
+        conVerbo = true;
+        k += 1;
+      }
+      // «el último en viajes» es una orden aunque Viajes no exista, si va
+      // después de los movimientos (o sola, en su propia parte). «El primero
+      // DE diciembre» es una fecha y «el primero en llegar se llevó 20 mil»
+      // cuenta algo antes de la cifra: ninguna de las dos es orden.
+      const cifraAntes = esMonto.slice(0, i).some(Boolean);
+      const sinCifras = !esMonto.some(Boolean);
+      const anunciaDestino = ['en', 'a', 'al', 'como'].includes(norm(c, k)) && (cifraAntes || sinCifras);
+      const sub = instruccionesVacias();
+      fin = continuar(k, modo, conVerbo || anunciaDestino, sub);
+      if (fin === k || !hayInstrucciones(sub)) continue;
+      marcar(i, fin);
+      instrucciones.dirigidas.push({ indice: ordinal, instrucciones: sub });
+    } else if (descripcion) {
       descripcion.aplicar(instrucciones);
       fin = descripcion.fin;
       marcar(i, fin);
+    } else if (
+      (t === 'los' || t === 'las') &&
+      CUANTOS_TODOS.has(norm(c, i + 1)) &&
+      !hayPausa(c, i + 1) &&
+      (PREPOSICIONES.has(norm(c, i + 2)) || VERBOS_ORDEN.has(norm(c, i + 2)) || VERBOS_CUENTA.has(norm(c, i + 2)))
+    ) {
+      // «los dos en trabajo», «las tres sácalas de Nequi».
+      let k = i + 2;
+      let modo: Modo = 'general';
+      if (VERBOS_ORDEN.has(norm(c, k))) k += 1;
+      else if (VERBOS_CUENTA.has(norm(c, k))) {
+        modo = 'cuenta';
+        k += 1;
+      }
+      fin = continuar(k, modo, false);
+      if (fin === k) continue;
+      marcar(i, fin);
+      instrucciones.paraTodos = true;
     } else if (VERBOS_ORDEN.has(t) || (PALABRAS_TODOS.has(t) && PREPOSICIONES.has(norm(c, i + 1)))) {
       // Un verbo de orden siempre sale de la descripción, aunque no traiga destino.
       marcar(i, i + 1);
@@ -663,13 +841,28 @@ export const leerInstrucciones = (
       fin = continuar(pieza.fin, 'general', false);
     } else {
       // Sin verbo: solo las señales inequívocas.
+      const veto = leerVeto(c, i);
       const pieza =
         leerTipo(c, i, true) ??
-        leerVeto(c, i) ??
-        leerDestino(c, i, 'general', false, true);
+        veto ??
+        leerDestino(c, i, 'general', false, true) ??
+        leerSinVerbo(c, i);
       if (!pieza) continue;
       pieza.aplicar(instrucciones);
       marcar(i, pieza.fin);
+      // «uber, transporte no comida»: la categoría dicha sola justo antes del «no».
+      if (veto && pieza === veto) {
+        for (const nombre of c.categoriasSueltas) {
+          const desde = i - nombre.seq.length;
+          if (desde < 0 || hayPausa(c, i - 1) || (desde > 0 && !hayPausa(c, desde - 1))) continue;
+          if (nombreEn(c, desde, [nombre])?.fin !== i) continue;
+          if (instrucciones.vetadas.includes(nombre.id)) continue;
+          instrucciones.categoria = nombre.id;
+          marcar(desde, i);
+          inicio = desde;
+          break;
+        }
+      }
       fin = continuar(pieza.fin, 'general', false);
     }
 
@@ -701,15 +894,21 @@ export const combinarInstrucciones = (
   heredadas: InstruccionesDictadas | null | undefined,
 ): InstruccionesDictadas => {
   if (!heredadas) return propias;
+  // Una orden propia pero general («todo en trabajo») cede ante una que viene
+  // dirigida a este movimiento («…el segundo en transporte»).
+  const ceden = propias.paraTodos && !heredadas.paraTodos;
+  const a = ceden ? heredadas : propias;
+  const b = ceden ? propias : heredadas;
   return {
-    categoria: propias.categoria ?? heredadas.categoria,
-    cuentaId: propias.cuentaId ?? heredadas.cuentaId,
-    tipo: propias.tipo ?? heredadas.tipo,
+    categoria: a.categoria ?? b.categoria,
+    cuentaId: a.cuentaId ?? b.cuentaId,
+    tipo: a.tipo ?? b.tipo,
     descripcion: propias.descripcion,
-    vetadas: [...propias.vetadas, ...heredadas.vetadas.filter((v) => !propias.vetadas.includes(v))],
-    categoriaNoEncontrada: propias.categoriaNoEncontrada ?? (propias.categoria ? null : heredadas.categoriaNoEncontrada),
-    cuentaNoEncontrada: propias.cuentaNoEncontrada ?? (propias.cuentaId ? null : heredadas.cuentaNoEncontrada),
+    vetadas: [...a.vetadas, ...b.vetadas.filter((v) => !a.vetadas.includes(v))],
+    categoriaNoEncontrada: a.categoriaNoEncontrada ?? (a.categoria ? null : b.categoriaNoEncontrada),
+    cuentaNoEncontrada: a.cuentaNoEncontrada ?? (a.cuentaId ? null : b.cuentaNoEncontrada),
     paraTodos: propias.paraTodos || heredadas.paraTodos,
+    dirigidas: propias.dirigidas,
   };
 };
 
@@ -733,6 +932,8 @@ export const resumirInstrucciones = (
   actual: { kind: TxKind; category: CategoriaClave; cuentaId: string | null; description: string },
   nombreCategoria: (clave: CategoriaClave) => string,
   nombreCuenta: (id: string) => string | null,
+  /** `lista`: varios movimientos a la vez, donde no hay selector para corregir. */
+  donde: 'hoja' | 'lista' = 'hoja',
 ): LineaIndicacion[] => {
   if (!instrucciones) return [];
   const lineas: LineaIndicacion[] = [];
@@ -753,16 +954,35 @@ export const resumirInstrucciones = (
   if (instrucciones.descripcion !== null && actual.description === instrucciones.descripcion) {
     lineas.push({ tipo: 'hecho', texto: 'Descripción tal como la dictaste' });
   }
+  // En la lista la fila ya muestra categoría y cuenta: basta con una línea corta.
+  if (donde === 'lista' && lineas.length > 0) {
+    const partes: string[] = [];
+    if (instrucciones.categoria !== null && actual.category === instrucciones.categoria) partes.push('categoría');
+    if (vetadas.length > 0) partes.push(`no en ${vetadas.map(nombreCategoria).join(' ni en ')}`);
+    if (instrucciones.cuentaId !== null && actual.cuentaId === instrucciones.cuentaId && nombreCuenta(instrucciones.cuentaId)) {
+      partes.push('cuenta');
+    }
+    if (instrucciones.tipo !== null && actual.kind === instrucciones.tipo) partes.push(`como ${instrucciones.tipo}`);
+    if (instrucciones.descripcion !== null && actual.description === instrucciones.descripcion) partes.push('descripción');
+    const unidas = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}` : partes[0];
+    lineas.splice(0, lineas.length, { tipo: 'hecho', texto: `Como pediste: ${unidas}` });
+  }
   if (instrucciones.categoriaNoEncontrada !== null) {
     lineas.push({
       tipo: 'aviso',
-      texto: `No tienes una categoría «${instrucciones.categoriaNoEncontrada}». Elige otra abajo o créala en Ajustes.`,
+      texto:
+        donde === 'hoja'
+          ? `No tienes una categoría «${instrucciones.categoriaNoEncontrada}». Elige otra abajo o créala en Ajustes.`
+          : `No tienes una categoría «${instrucciones.categoriaNoEncontrada}»: quedó en ${nombreCategoria(actual.category)}.`,
     });
   }
   if (instrucciones.cuentaNoEncontrada !== null) {
     lineas.push({
       tipo: 'aviso',
-      texto: `No encontré la cuenta «${instrucciones.cuentaNoEncontrada}». Elige una abajo si quieres que se mueva un saldo.`,
+      texto:
+        donde === 'hoja'
+          ? `No encontré la cuenta «${instrucciones.cuentaNoEncontrada}». Elige una abajo si quieres que se mueva un saldo.`
+          : `No encontré la cuenta «${instrucciones.cuentaNoEncontrada}»: no se moverá ningún saldo.`,
     });
   }
   return lineas;

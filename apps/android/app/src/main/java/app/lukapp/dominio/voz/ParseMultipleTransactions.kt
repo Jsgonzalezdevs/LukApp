@@ -59,8 +59,14 @@ fun parseMultipleTransactions(
     // 1. Saltos de línea (si pegó varias líneas).
     val lineas = texto.split(RE_LINEAS).map { it.trimJs() }.filter { it.isNotEmpty() }
     if (lineas.size > 1) {
-        val parseadas = lineas.map(::leer).filter { it.amount != null && it.amount > 0 }
-        if (parseadas.size >= 2) return parseadas
+        val lineasLeidas = lineas.map(::leer)
+        val tieneCifra = { p: ParsedTransaction -> p.amount != null && p.amount > 0 }
+        if (lineasLeidas.count(tieneCifra) >= 2) {
+            // Una línea suelta como «todo de Nequi» es una orden para las demás.
+            return aplicarOrdenesSueltas(lineasLeidas, tieneCifra) { p, heredadas ->
+                parseTransaction(p.raw, cajitas, categorias, lexico, historial, hoy, heredadas)
+            }
+        }
     }
 
     // 2. Conectores naturales colombianos, sin partir «que me valió 10 mil».
@@ -70,7 +76,7 @@ fun parseMultipleTransactions(
         // Solo es múltiple si al menos dos partes traen monto reconocido.
         val conMonto = candidatas.filter(::tieneMonto)
         if (conMonto.size >= 2) {
-            return aplicarOrdenesSueltas(candidatas) { p, heredadas ->
+            return aplicarOrdenesSueltas(candidatas, ::tieneMonto) { p, heredadas ->
                 parseTransaction(p.raw, cajitas, categorias, lexico, historial, hoy, heredadas)
             }
         }
@@ -90,16 +96,19 @@ private fun tieneMonto(p: ParsedTransaction): Boolean =
  */
 private fun aplicarOrdenesSueltas(
     partes: List<ParsedTransaction>,
+    tieneMonto: (ParsedTransaction) -> Boolean,
     reinterpretar: (ParsedTransaction, InstruccionesDictadas) -> ParsedTransaction,
 ): List<ParsedTransaction> {
     val heredadas = HashMap<Int, InstruccionesDictadas>()
     fun heredar(indice: Int, ordenes: InstruccionesDictadas) {
-        heredadas[indice] = combinarInstrucciones(ordenes.copy(descripcion = null), heredadas[indice])
+        heredadas[indice] = combinarInstrucciones(ordenes.copy(descripcion = null, dirigidas = emptyList()), heredadas[indice])
     }
+    val conMonto = partes.indices.filter { tieneMonto(partes[it]) }
 
     partes.forEachIndexed { indice, parte ->
         val ordenes = parte.instrucciones
         if (ordenes == null || !hayInstrucciones(ordenes)) return@forEachIndexed
+        if (!hayInstrucciones(ordenes.copy(dirigidas = emptyList()))) return@forEachIndexed
         val suelta = !tieneMonto(parte)
         if (ordenes.paraTodos) {
             partes.forEachIndexed { j, otra -> if (j != indice && tieneMonto(otra)) heredar(j, ordenes) }
@@ -113,10 +122,22 @@ private fun aplicarOrdenesSueltas(
         }
     }
 
+    // «el primero en comida y el segundo en transporte»: van de último para
+    // ganarle a un «todo en…» dicho antes.
+    for (parte in partes) {
+        for (dirigida in parte.instrucciones?.dirigidas.orEmpty()) {
+            val destino = if (dirigida.indice < 0) conMonto.getOrNull(conMonto.size + dirigida.indice) else conMonto.getOrNull(dirigida.indice)
+            if (destino == null) continue
+            heredar(destino, dirigida.instrucciones)
+            // Ya no es una orden para todos: le gana a lo general que dijo ese movimiento.
+            heredadas[destino]?.let { heredadas[destino] = it.copy(paraTodos = false) }
+        }
+    }
+
     return partes
         .mapIndexed { indice, parte ->
             val ordenes = heredadas[indice]
             if (ordenes != null && tieneMonto(parte)) reinterpretar(parte, ordenes) else parte
         }
-        .filter(::tieneMonto)
+        .filter(tieneMonto)
 }

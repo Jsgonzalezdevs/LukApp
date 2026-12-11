@@ -317,7 +317,8 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
     }
     if (parseados.length === 1) {
       const parseado = parseados[0];
-      const quien = contactoPorApodo(text, almacen.datos.contactos);
+      // Si dictó la descripción («descripción regalo de mi pa»), esa manda.
+      const quien = parseado.instrucciones?.descripcion ? null : contactoPorApodo(text, almacen.datos.contactos);
       setPending(quien ? { ...parseado, description: quien.nombre } : parseado);
     }
   };

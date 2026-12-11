@@ -116,6 +116,9 @@ const HALVES: Record<string, number> = {
   cuarta: 0.25,
 };
 
+// Sin prototipo: «constructor» no es un número (ver vocabulary.ts).
+for (const tabla of [UNITS, TENS, HUNDREDS, SCALES, HALVES]) Object.setPrototypeOf(tabla, null);
+
 const CONNECTOR = 'y';
 
 /** Anything the numeral reader can consume. Category/kind keywords must never

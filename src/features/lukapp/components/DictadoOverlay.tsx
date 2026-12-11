@@ -177,6 +177,11 @@ export const DictadoOverlay: React.FC<DictadoOverlayProps> = ({
                     También puedes abonar tarjetas, mover plata entre cuentas y cajitas, actualizar saldos o registrar rendimientos.
                   </p>
                 ) : null}
+                {fase === 'escuchando' ? (
+                  <p className="mt-3 max-w-sm text-[15px] font-medium leading-relaxed text-white/65">
+                    Y si quieres, dime dónde va: «…anótalo en mascotas y sácalo de Nequi».
+                  </p>
+                ) : null}
 
                 {fase === 'escuchando' ? (
                   <p className="mt-5 rounded-[var(--fin-r-pill)] bg-black/15 px-4 py-2 text-[13px] font-semibold text-white/85">

@@ -51,4 +51,22 @@ class InstruccionesDictadoTest {
         val lineas = resumirInstrucciones(r.instrucciones, r.kind, "comida", r.cuentaId, r.description, { it }, { null })
         assertTrue(lineas.isEmpty())
     }
+
+    @Test fun `el primero y el segundo van cada uno a su movimiento`() {
+        val r = parseMultipleTransactions("almuerzo 25 mil y taxi 12 mil, el primero en mascotas y el segundo en transporte", cuentas, categorias, hoy = hoy)
+        assertEquals(listOf("cat-mascotas", "transporte"), r.map { it.category })
+        assertEquals(listOf("Almuerzo", "Taxi"), r.map { it.description })
+    }
+
+    @Test fun `una línea suelta al final es una orden para las demás`() {
+        val r = parseMultipleTransactions("almuerzo 25 mil\ntaxi 12 mil\ntodo de nequi", cuentas, categorias, hoy = hoy)
+        assertEquals(listOf("nequi", "nequi"), r.map { it.cuentaId })
+    }
+
+    @Test fun `en una lista de varios dice dónde quedó lo que no existe`() {
+        val lineas = resumirInstrucciones(
+            InstruccionesDictadas(categoriaNoEncontrada = "viajes"), "gasto", "otros", null, "Tiquetes", { "Otros" }, { null }, "lista",
+        )
+        assertEquals(listOf("No tienes una categoría «viajes»: quedó en Otros."), lineas.map { it.texto })
+    }
 }

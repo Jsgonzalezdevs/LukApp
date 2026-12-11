@@ -33,7 +33,11 @@ data class InstruccionesDictadas(
     val cuentaNoEncontrada: String? = null,
     /** «anótalos», «todo en mercado»: la orden vale para todos los movimientos dictados. */
     val paraTodos: Boolean = false,
+    /** «el primero en comida y el segundo en transporte»: órdenes para OTRO movimiento (0 el primero, -1 el último). */
+    val dirigidas: List<OrdenDirigida> = emptyList(),
 )
+
+data class OrdenDirigida(val indice: Int, val instrucciones: InstruccionesDictadas)
 
 data class LecturaInstrucciones(
     val instrucciones: InstruccionesDictadas,
@@ -44,7 +48,8 @@ data class LecturaInstrucciones(
 /** Si el dictado trajo al menos una orden. */
 fun hayInstrucciones(i: InstruccionesDictadas): Boolean =
     i.categoria != null || i.cuentaId != null || i.tipo != null || i.descripcion != null ||
-        i.vetadas.isNotEmpty() || i.categoriaNoEncontrada != null || i.cuentaNoEncontrada != null
+        i.vetadas.isNotEmpty() || i.categoriaNoEncontrada != null || i.cuentaNoEncontrada != null ||
+        i.dirigidas.isNotEmpty()
 
 /* ───────────────────────── vocabulario ───────────────────────── */
 
@@ -75,6 +80,10 @@ private val VERBOS_ORDEN: Set<String> = LinkedHashSet<String>().apply {
     addAll(formasAr("cambi", "cambi", false))
     addAll(formasAr("sum", "sum", false))
     addAll(formasAr("mand", "mand", false))
+    addAll(formasAr("marc", "marqu", false))
+    addAll(formasAr("ech", "ech", false))
+    addAll(formasAr("ingres", "ingres", false))
+    addAll(listOf("incluyelo", "incluyela", "incluyelos", "incluirlo", "incluirla", "incluyas"))
     addAll(
         listOf(
             "pasalo", "pasala", "pasalos", "pasalas", "pasamelo", "pasarlo", "pasarla",
@@ -111,6 +120,8 @@ private val VERBOS_NOMBRE_CON_ANUNCIO: Set<String> = linkedSetOf(
 private val CLASE_DESCRIPCION: Set<String> = linkedSetOf("descripcion", "titulo", "nombre")
 private val CLASE_CATEGORIA: Set<String> = linkedSetOf("categoria", "categorias", "rubro", "seccion", "grupo")
 private val CLASE_CUENTA: Set<String> = linkedSetOf("cuenta", "tarjeta", "billetera", "bolsillo", "banco")
+/** «con plata de Nequi», «con lo de Bancolombia»: solo valen si nombran una cuenta. */
+private val PLATA_DE: Set<String> = linkedSetOf("plata", "dinero", "saldo", "lo")
 
 private val PREPOSICIONES_ORDEN: Set<String> = linkedSetOf(
     "en", "a", "al", "como", "bajo", "para", "de", "del", "desde", "con", "hacia", "por", "sobre",
@@ -121,7 +132,7 @@ private val RELLENO_ANTES: Set<String> = linkedSetOf(
     "y", "e", "pero", "porfa", "porfavor", "plis", "please", "xfa", "favor", "por", "necesito", "quiero",
     "que", "me", "lo", "la", "los", "las", "le", "se", "tambien", "ademas", "entonces", "pues", "bueno",
     "oye", "mira", "puedes", "podrias", "puede", "podria", "haces", "hazme", "haz", "el", "de", "ahora",
-    "igual", "mejor", "ayudame", "ayudas", "si", "ok", "vale", "eso", "esto", "todo", "todos", "ambos",
+    "igual", "mejor", "ayudame", "ayudas", "si", "ok", "vale", "eso", "esto", "todo", "todos", "ambos", "ya",
 )
 private val RELLENO_DESPUES: Set<String> = linkedSetOf(
     "porfa", "porfavor", "plis", "please", "xfa", "gracias", "ok", "listo", "vale", "si",
@@ -132,6 +143,37 @@ private val CONECTORES_ORDEN: Set<String> = linkedSetOf(
 )
 private val PRONOMBRES: Set<String> = linkedSetOf("lo", "la", "los", "las", "me", "melo", "mela", "se", "te")
 private val PALABRAS_TODOS: Set<String> = linkedSetOf("todo", "todos", "todas", "ambos", "ambas")
+/** «los dos en trabajo», «las tres de Nequi». */
+private val CUANTOS_TODOS: Set<String> = linkedSetOf("dos", "tres", "cuatro", "cinco")
+/** «el primero», «la segunda», «el último»: a qué movimiento va una orden. */
+private val ORDINALES: Map<String, Int> = linkedMapOf(
+    "primero" to 0, "primera" to 0, "primer" to 0,
+    "segundo" to 1, "segunda" to 1,
+    "tercero" to 2, "tercera" to 2, "tercer" to 2,
+    "cuarto" to 3, "cuarta" to 3,
+    "quinto" to 4, "quinta" to 4,
+    "ultimo" to -1, "ultima" to -1,
+)
+private val ANUNCIAN_DESTINO: Set<String> = linkedSetOf("en", "a", "al", "como")
+private val TRAS_ORDINAL: Set<String> = linkedSetOf("gasto", "movimiento", "uno", "una", "compra", "pago", "ingreso")
+/** Verbos sin «que» que, con un destino que existe, son orden: «va en trabajo», «es de comida». */
+private val VERBOS_COPULA: Set<String> = linkedSetOf("va", "van", "es", "son", "era", "queda", "quedan", "entra", "iria")
+/** Sin verbo de orden, «en casa» es casi siempre un lugar. */
+private val NO_SUELTAS: Set<String> = linkedSetOf("casa", "estudio", "otro", "otros", "varios", "ingreso", "transferencia", "ahorro")
+/** Palabras que no dicen qué se compró. */
+private val SIN_CONTENIDO: Set<String> = linkedSetOf(
+    "gaste", "gastamos", "gasto", "gastaste", "pague", "pagamos", "compre", "compramos", "costo", "salio",
+    "meti", "invert", "inverti", "hoy", "ayer", "anoche", "antier", "anteayer", "manana", "pesos", "peso",
+    "lucas", "luca", "barras", "cop", "plata", "lunes", "martes", "miercoles", "jueves", "viernes",
+    "sabado", "domingo", "semana", "pasada", "pasado", "mes", "unos", "unas", "algo", "como",
+)
+/** Lo que puede seguir a una orden sin verbo para darla por terminada. */
+private val CIERRES: Set<String> = linkedSetOf(
+    "y", "e", "pero", "porfa", "porfavor", "plis", "please", "xfa", "gracias", "no", "ni", "que",
+    "mejor", "ok", "listo", "vale",
+)
+private val ANTES_DE_CUENTA: Set<String> = linkedSetOf("de", "del", "con", "desde", "por", "en", "a")
+private val ANTES_DEL_TEXTO: Set<String> = linkedSetOf("de", "que", "diga", "pon", "ponle", "coloca", "escribe", "sea", "es")
 private val PALABRAS_TIPO: Map<String, String> = linkedMapOf(
     "gasto" to "gasto", "gastos" to "gasto", "egreso" to "gasto", "egresos" to "gasto",
     "ingreso" to "ingreso", "ingresos" to "ingreso",
@@ -205,9 +247,11 @@ private class Borrador {
     var categoriaNoEncontrada: String? = null
     var cuentaNoEncontrada: String? = null
     var paraTodos = false
+    val dirigidas = mutableListOf<OrdenDirigida>()
 
     fun aInstrucciones() = InstruccionesDictadas(
         categoria, cuentaId, tipo, descripcion, vetadas.toList(), categoriaNoEncontrada, cuentaNoEncontrada, paraTodos,
+        dirigidas.toList(),
     )
 }
 
@@ -219,6 +263,8 @@ private class Contexto(
     val esMonto: List<Boolean>,
     val usados: BooleanArray,
     val categorias: List<Nombre>,
+    /** Las mismas, sin las que son sobre todo un lugar («casa»). */
+    val categoriasSueltas: List<Nombre>,
     val cuentas: List<Nombre>,
 ) {
     fun dentro(k: Int) = k >= 0 && k < tokens.size
@@ -278,6 +324,14 @@ private fun leerDestino(c: Contexto, j: Int, modo: String, fuerte: Boolean, exig
         conPreposicion = true
     }
     if (c.libre(k) && c.norm(k) in DETERMINANTES && !c.hayPausa(k)) k += 1
+
+    // «con plata de Nequi», «con lo de Bancolombia».
+    if (c.libre(k) && c.norm(k) in PLATA_DE && (c.norm(k + 1) == "de" || c.norm(k + 1) == "del") && !c.hayPausa(k)) {
+        var m = k + 2
+        if (c.libre(m) && c.norm(m) in DETERMINANTES) m += 1
+        val cuenta = nombreEn(c, m, c.cuentas) ?: return null
+        return Lectura(cuenta.fin) { it.cuentaId = cuenta.id }
+    }
 
     if (!exigirClase) {
         val cat = if (modo == "general") nombreEn(c, k, c.categorias) else null
@@ -409,11 +463,63 @@ private fun leerDescripcion(c: Contexto, j: Int): Lectura? {
         if (c.norm(p) == "nombre" && p == k) return null
         k = p + 1
     }
-    while (c.libre(k) && (c.norm(k) == "de" || c.norm(k) == "que" || c.norm(k) == "diga")) {
+    // «y de descripción PON cumple mamá»: el verbo tampoco es parte del texto.
+    while (c.libre(k) && c.norm(k) in ANTES_DEL_TEXTO) {
         if (c.hayPausa(k)) break
         k += 1
     }
     return leerTextoDictado(c, k)
+}
+
+/** ¿Termina aquí la frase? Para las órdenes sin verbo, que solo valen al final. */
+private fun cierraFrase(c: Contexto, k: Int): Boolean =
+    k >= c.tokens.size ||
+        c.hayPausa(k - 1) ||
+        c.usados[k] ||
+        (c.libre(k) && (c.norm(k) in CIERRES || empiezaOrden(c, k) || c.norm(k) in VERBOS_CUENTA)) ||
+        (c.libre(k) && c.norm(k) == "por" && c.norm(k + 1) == "favor") ||
+        (c.libre(k) && c.norm(k) in ANTES_DE_CUENTA &&
+            nombreEn(c, if (c.libre(k + 1) && c.norm(k + 1) in DETERMINANTES) k + 2 else k + 1, c.cuentas) != null)
+
+/** ¿Dijo qué compró antes de «en…», en la misma frase? */
+private fun hayContenidoAntes(c: Contexto, hasta: Int): Boolean {
+    var m = hasta - 1
+    while (m >= 0) {
+        if (c.hayPausa(m)) return false
+        if (c.libre(m)) {
+            val t = c.norm(m)
+            if (t.length >= 3 && t.none { it in '0'..'9' } && t !in SIN_CONTENIDO && t !in RELLENO_ANTES &&
+                t !in PREPOSICIONES_ORDEN && t !in DETERMINANTES
+            ) return true
+        }
+        m -= 1
+    }
+    return false
+}
+
+/** Órdenes sin verbo de orden: «va en trabajo», «esto es de comida», «uber 15 mil en transporte». */
+private fun leerSinVerbo(c: Contexto, i: Int): Lectura? {
+    val t = c.norm(i)
+    if (t in VERBOS_COPULA) {
+        var k = i + 1
+        val conPreposicion = c.libre(k) && c.norm(k) in PREPOSICIONES_ORDEN
+        if (conPreposicion) k += 1
+        if (c.libre(k) && c.norm(k) in DETERMINANTES) k += 1
+        if (c.libre(k) && c.norm(k) in CLASE_CATEGORIA) {
+            k += 1
+            if (c.libre(k) && c.norm(k) == "de") k += 1
+        }
+        val cat = nombreEn(c, k, c.categoriasSueltas)
+        if (cat != null && cierraFrase(c, cat.fin)) return Lectura(cat.fin) { it.categoria = cat.id }
+        val cuenta = if (conPreposicion) nombreEn(c, k, c.cuentas) else null
+        if (cuenta != null && cierraFrase(c, cuenta.fin)) return Lectura(cuenta.fin) { it.cuentaId = cuenta.id }
+        return null
+    }
+    if ((t == "en" || t == "a") && !c.hayPausa(i)) {
+        val cat = nombreEn(c, i + 1, c.categoriasSueltas)
+        if (cat != null && cierraFrase(c, cat.fin) && hayContenidoAntes(c, i)) return Lectura(cat.fin) { it.categoria = cat.id }
+    }
+    return null
 }
 
 private fun leerPieza(c: Contexto, k: Int, modo: String, fuerte: Boolean): Lectura? =
@@ -452,6 +558,7 @@ fun leerInstrucciones(
         esMonto = esMonto,
         usados = BooleanArray(tokens.size),
         categorias = porLargo(nombresCategoria),
+        categoriasSueltas = porLargo(nombresCategoria.filter { !(it.seq.size == 1 && it.seq[0] in NO_SUELTAS) }),
         cuentas = porLargo(nombresCuenta),
     )
     val b = Borrador()
@@ -477,7 +584,7 @@ fun leerInstrucciones(
         return e
     }
 
-    fun continuar(desde: Int, modo: String, fuertePrimera: Boolean): Int {
+    fun continuar(desde: Int, modo: String, fuertePrimera: Boolean, destino: Borrador = b): Int {
         var fin = desde
         var fuerte = fuertePrimera
         while (true) {
@@ -489,11 +596,11 @@ fun leerInstrucciones(
                 corrige = true
                 while (c.libre(k) && c.norm(k) in CONECTORES_ORDEN) k += 1
             }
-            val anterior = b.categoria
+            val anterior = destino.categoria
             val pieza = leerPieza(c, k, modo, fuerte && !corrige) ?: return fin
-            pieza.aplicar(b)
-            if (corrige && anterior != null && b.categoria != anterior && anterior !in b.vetadas) {
-                b.vetadas.add(anterior)
+            pieza.aplicar(destino)
+            if (corrige && anterior != null && destino.categoria != anterior && anterior !in destino.vetadas) {
+                destino.vetadas.add(anterior)
             }
             marcar(fin, pieza.fin)
             fin = pieza.fin
@@ -504,7 +611,7 @@ fun leerInstrucciones(
     fun tocaATodos(desde: Int, hasta: Int) {
         for (m in desde until hasta) {
             val t = c.norm(m)
-            if (t in PALABRAS_TODOS || (t == "dos" && (c.norm(m - 1) == "los" || c.norm(m - 1) == "las"))) {
+            if (t in PALABRAS_TODOS || (t in CUANTOS_TODOS && (c.norm(m - 1) == "los" || c.norm(m - 1) == "las"))) {
                 b.paraTodos = true
             }
             if ((t in VERBOS_ORDEN || t in VERBOS_CUENTA) && (t.endsWith("los") || t.endsWith("las"))) b.paraTodos = true
@@ -521,11 +628,59 @@ fun leerInstrucciones(
         var inicio = i
         var fin: Int
 
-        val descripcion = leerDescripcion(c, i)
-        if (descripcion != null) {
+        val ordinal = if ((t == "el" || t == "la") && !c.hayPausa(i)) ORDINALES[c.norm(i + 1)] else null
+        val descripcion = if (ordinal == null) leerDescripcion(c, i) else null
+        if (ordinal != null) {
+            // «el primero en comida», «la segunda sácala de Nequi», «el último va en trabajo».
+            var k = i + 2
+            if (c.libre(k) && c.norm(k) in TRAS_ORDINAL) k += 1
+            while (c.libre(k) && c.norm(k) in PRONOMBRES) k += 1
+            var modo = "general"
+            var conVerbo = false
+            if (c.libre(k) && (c.norm(k) in VERBOS_ORDEN || c.norm(k) in VERBOS_COPULA)) {
+                conVerbo = c.norm(k) in VERBOS_ORDEN
+                k += 1
+            } else if (c.libre(k) && c.norm(k) in VERBOS_CUENTA) {
+                modo = "cuenta"
+                conVerbo = true
+                k += 1
+            }
+            // «el último en viajes» es una orden aunque Viajes no exista; «el primero DE diciembre» es una fecha.
+            // Solo después de los movimientos (o sola, en su propia parte): «el primero en llegar se llevó 20 mil» no es orden.
+            val cifraAntes = (0 until i).any { esMonto[it] }
+            val sinCifras = esMonto.none { it }
+            val anunciaDestino = c.norm(k) in ANUNCIAN_DESTINO && (cifraAntes || sinCifras)
+            val sub = Borrador()
+            fin = continuar(k, modo, conVerbo || anunciaDestino, sub)
+            val leidas = sub.aInstrucciones()
+            if (fin == k || !hayInstrucciones(leidas)) {
+                i += 1
+                continue
+            }
+            marcar(i, fin)
+            b.dirigidas.add(OrdenDirigida(ordinal, leidas))
+        } else if (descripcion != null) {
             descripcion.aplicar(b)
             fin = descripcion.fin
             marcar(i, fin)
+        } else if ((t == "los" || t == "las") && c.norm(i + 1) in CUANTOS_TODOS && !c.hayPausa(i + 1) &&
+            (c.norm(i + 2) in PREPOSICIONES_ORDEN || c.norm(i + 2) in VERBOS_ORDEN || c.norm(i + 2) in VERBOS_CUENTA)
+        ) {
+            // «los dos en trabajo», «las tres sácalas de Nequi».
+            var k = i + 2
+            var modo = "general"
+            if (c.norm(k) in VERBOS_ORDEN) k += 1
+            else if (c.norm(k) in VERBOS_CUENTA) {
+                modo = "cuenta"
+                k += 1
+            }
+            fin = continuar(k, modo, false)
+            if (fin == k) {
+                i += 1
+                continue
+            }
+            marcar(i, fin)
+            b.paraTodos = true
         } else if (t in VERBOS_ORDEN || (t in PALABRAS_TODOS && c.norm(i + 1) in PREPOSICIONES_ORDEN)) {
             marcar(i, i + 1)
             fin = continuar(i + 1, "general", t in VERBOS_ORDEN)
@@ -553,13 +708,27 @@ fun leerInstrucciones(
             marcar(i, pieza.fin)
             fin = continuar(pieza.fin, "general", false)
         } else {
-            val pieza = leerTipo(c, i, true) ?: leerVeto(c, i) ?: leerDestino(c, i, "general", false, true)
+            val veto = leerVeto(c, i)
+            val pieza = leerTipo(c, i, true) ?: veto ?: leerDestino(c, i, "general", false, true) ?: leerSinVerbo(c, i)
             if (pieza == null) {
                 i += 1
                 continue
             }
             pieza.aplicar(b)
             marcar(i, pieza.fin)
+            // «uber, transporte no comida»: la categoría dicha sola justo antes del «no».
+            if (veto != null && pieza === veto) {
+                for (nombre in c.categoriasSueltas) {
+                    val desde = i - nombre.seq.size
+                    if (desde < 0 || c.hayPausa(i - 1) || (desde > 0 && !c.hayPausa(desde - 1))) continue
+                    if (nombreEn(c, desde, listOf(nombre))?.fin != i) continue
+                    if (nombre.id in b.vetadas) continue
+                    b.categoria = nombre.id
+                    marcar(desde, i)
+                    inicio = desde
+                    break
+                }
+            }
             fin = continuar(pieza.fin, "general", false)
         }
 
@@ -580,15 +749,20 @@ fun leerInstrucciones(
 /** Junta las órdenes de un movimiento con las que heredó de otra parte del dictado. Lo propio gana. */
 fun combinarInstrucciones(propias: InstruccionesDictadas, heredadas: InstruccionesDictadas?): InstruccionesDictadas {
     if (heredadas == null) return propias
+    // Una orden propia pero general («todo en trabajo») cede ante una dirigida a este movimiento.
+    val ceden = propias.paraTodos && !heredadas.paraTodos
+    val a = if (ceden) heredadas else propias
+    val b = if (ceden) propias else heredadas
     return InstruccionesDictadas(
-        categoria = propias.categoria ?: heredadas.categoria,
-        cuentaId = propias.cuentaId ?: heredadas.cuentaId,
-        tipo = propias.tipo ?: heredadas.tipo,
+        categoria = a.categoria ?: b.categoria,
+        cuentaId = a.cuentaId ?: b.cuentaId,
+        tipo = a.tipo ?: b.tipo,
         descripcion = propias.descripcion,
-        vetadas = propias.vetadas + heredadas.vetadas.filter { it !in propias.vetadas },
-        categoriaNoEncontrada = propias.categoriaNoEncontrada ?: if (propias.categoria != null) null else heredadas.categoriaNoEncontrada,
-        cuentaNoEncontrada = propias.cuentaNoEncontrada ?: if (propias.cuentaId != null) null else heredadas.cuentaNoEncontrada,
+        vetadas = a.vetadas + b.vetadas.filter { it !in a.vetadas },
+        categoriaNoEncontrada = a.categoriaNoEncontrada ?: if (a.categoria != null) null else b.categoriaNoEncontrada,
+        cuentaNoEncontrada = a.cuentaNoEncontrada ?: if (a.cuentaId != null) null else b.cuentaNoEncontrada,
         paraTodos = propias.paraTodos || heredadas.paraTodos,
+        dirigidas = propias.dirigidas,
     )
 }
 
@@ -609,6 +783,8 @@ fun resumirInstrucciones(
     description: String,
     nombreCategoria: (String) -> String,
     nombreCuenta: (String) -> String?,
+    /** "lista": varios movimientos a la vez, donde no hay selector para corregir. */
+    donde: String = "hoja",
 ): List<LineaIndicacion> {
     if (instrucciones == null) return emptyList()
     val lineas = mutableListOf<LineaIndicacion>()
@@ -628,11 +804,29 @@ fun resumirInstrucciones(
     if (instrucciones.descripcion != null && description == instrucciones.descripcion) {
         lineas.add(LineaIndicacion("hecho", "Descripción tal como la dictaste"))
     }
+    // En la lista la fila ya muestra categoría y cuenta: basta con una línea corta.
+    if (donde == "lista" && lineas.isNotEmpty()) {
+        val partes = mutableListOf<String>()
+        if (instrucciones.categoria != null && category == instrucciones.categoria) partes.add("categoría")
+        if (vetadas.isNotEmpty()) partes.add("no en ${vetadas.joinToString(" ni en ") { nombreCategoria(it) }}")
+        if (instrucciones.cuentaId != null && cuentaId == instrucciones.cuentaId && nombreCuenta(instrucciones.cuentaId) != null) {
+            partes.add("cuenta")
+        }
+        if (instrucciones.tipo != null && kind == instrucciones.tipo) partes.add("como ${instrucciones.tipo}")
+        if (instrucciones.descripcion != null && description == instrucciones.descripcion) partes.add("descripción")
+        val unidas = if (partes.size > 1) "${partes.dropLast(1).joinToString(", ")} y ${partes.last()}" else partes[0]
+        lineas.clear()
+        lineas.add(LineaIndicacion("hecho", "Como pediste: $unidas"))
+    }
     if (instrucciones.categoriaNoEncontrada != null) {
         lineas.add(
             LineaIndicacion(
                 "aviso",
-                "No tienes una categoría «${instrucciones.categoriaNoEncontrada}». Elige otra abajo o créala en Ajustes.",
+                if (donde == "hoja") {
+                    "No tienes una categoría «${instrucciones.categoriaNoEncontrada}». Elige otra abajo o créala en Ajustes."
+                } else {
+                    "No tienes una categoría «${instrucciones.categoriaNoEncontrada}»: quedó en ${nombreCategoria(category)}."
+                },
             ),
         )
     }
@@ -640,7 +834,11 @@ fun resumirInstrucciones(
         lineas.add(
             LineaIndicacion(
                 "aviso",
-                "No encontré la cuenta «${instrucciones.cuentaNoEncontrada}». Elige una abajo si quieres que se mueva un saldo.",
+                if (donde == "hoja") {
+                    "No encontré la cuenta «${instrucciones.cuentaNoEncontrada}». Elige una abajo si quieres que se mueva un saldo."
+                } else {
+                    "No encontré la cuenta «${instrucciones.cuentaNoEncontrada}»: no se moverá ningún saldo."
+                },
             ),
         )
     }

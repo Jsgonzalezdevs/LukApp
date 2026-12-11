@@ -248,7 +248,8 @@ class ModeloAnotar(
             parseados.size > 1 -> _multiples.value = parseados
             parseados.size == 1 -> {
                 val p = parseados[0]
-                val quien = contactoPorApodo(texto, l.contactos)
+                // Si dictó la descripción («descripción regalo de mi pa»), esa manda.
+                val quien = if (p.instrucciones?.descripcion != null) null else contactoPorApodo(texto, l.contactos)
                 _pendiente.value = if (quien != null) p.copy(description = quien.nombre) else p
             }
         }

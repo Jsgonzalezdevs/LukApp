@@ -85,6 +85,7 @@ class ParidadWebTest {
     private fun serOrdenes(i: InstruccionesDictadas?): String = if (i == null) "∅" else listOf(
         n(i.categoria), n(i.cuentaId), n(i.tipo), n(i.descripcion), i.vetadas.joinToString(","),
         n(i.categoriaNoEncontrada), n(i.cuentaNoEncontrada), i.paraTodos.toString(),
+        i.dirigidas.joinToString(";") { "${it.indice}:[${serOrdenes(it.instrucciones)}]" },
     ).joinToString("~")
 
     @Test fun `órdenes dentro del dictado`() =

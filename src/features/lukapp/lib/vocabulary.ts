@@ -889,3 +889,9 @@ export const PAYMENT_METHODS: Record<string, string> = {
   bitcoin: 'cripto',
   crypto: 'cripto',
 };
+
+// Sin prototipo: una palabra dictada como «constructor» o «tostring» no puede
+// encontrar las propiedades de Object (en Kotlin son mapas y no pasa).
+for (const tabla of [MERCHANTS, MERCHANT_DISPLAY, CATEGORY_KEYWORDS, PAYMENT_METHODS]) {
+  Object.setPrototypeOf(tabla, null);
+}
