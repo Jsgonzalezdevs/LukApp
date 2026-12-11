@@ -68,12 +68,55 @@ fun parseMultipleTransactions(
     if (partes.size > 1) {
         val candidatas = partes.map { it.trimJs() }.filter { it.isNotEmpty() }.map(::leer)
         // Solo es múltiple si al menos dos partes traen monto reconocido.
-        val conMonto = candidatas.filter {
-            it.amount != null && it.amount > 0 && it.signals.amountSource != AmountSource.NONE
+        val conMonto = candidatas.filter(::tieneMonto)
+        if (conMonto.size >= 2) {
+            return aplicarOrdenesSueltas(candidatas) { p, heredadas ->
+                parseTransaction(p.raw, cajitas, categorias, lexico, historial, hoy, heredadas)
+            }
         }
-        if (conMonto.size >= 2) return conMonto
     }
 
     // 3. Respaldo: un solo movimiento.
     return listOf(leer(texto).copy(raw = trimmed))
+}
+
+private fun tieneMonto(p: ParsedTransaction): Boolean =
+    p.amount != null && p.amount > 0 && p.signals.amountSource != AmountSource.NONE
+
+/**
+ * Las órdenes que quedaron en una parte sin cifra («…y anótalos en mercado»)
+ * son para los movimientos ya dichos: el de justo antes, o todos si la orden lo
+ * dice («anótalOS», «todo en mercado»). Lo que cada movimiento dijo de sí gana.
+ */
+private fun aplicarOrdenesSueltas(
+    partes: List<ParsedTransaction>,
+    reinterpretar: (ParsedTransaction, InstruccionesDictadas) -> ParsedTransaction,
+): List<ParsedTransaction> {
+    val heredadas = HashMap<Int, InstruccionesDictadas>()
+    fun heredar(indice: Int, ordenes: InstruccionesDictadas) {
+        heredadas[indice] = combinarInstrucciones(ordenes.copy(descripcion = null), heredadas[indice])
+    }
+
+    partes.forEachIndexed { indice, parte ->
+        val ordenes = parte.instrucciones
+        if (ordenes == null || !hayInstrucciones(ordenes)) return@forEachIndexed
+        val suelta = !tieneMonto(parte)
+        if (ordenes.paraTodos) {
+            partes.forEachIndexed { j, otra -> if (j != indice && tieneMonto(otra)) heredar(j, ordenes) }
+        } else if (suelta) {
+            for (j in indice - 1 downTo 0) {
+                if (tieneMonto(partes[j])) {
+                    heredar(j, ordenes)
+                    break
+                }
+            }
+        }
+    }
+
+    return partes
+        .mapIndexed { indice, parte ->
+            val ordenes = heredadas[indice]
+            if (ordenes != null && tieneMonto(parte)) reinterpretar(parte, ordenes) else parte
+        }
+        .filter(::tieneMonto)
 }

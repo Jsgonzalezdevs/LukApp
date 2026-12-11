@@ -74,6 +74,7 @@ import app.lukapp.dominio.voz.CuentaConocida
 import app.lukapp.dominio.voz.ParsedTransaction
 import app.lukapp.dominio.voz.aprenderDe
 import app.lukapp.dominio.voz.parseTransaction
+import app.lukapp.dominio.voz.resumirInstrucciones
 import app.lukapp.nativo.Haptico
 import app.lukapp.nativo.rememberHapticos
 import app.lukapp.ui.comun.Emoji
@@ -145,6 +146,12 @@ fun PantallaCaptura(
         s.kindSource == "default" -> "No quedó claro si el dinero entró o salió. Revisa Gasto o Ingreso."
         else -> null
     }
+    // Lo que la persona ordenó al dictar, contado de vuelta con lo que hay en
+    // pantalla: ver que se le hizo caso es lo que da confianza.
+    val indicaciones = resumirInstrucciones(
+        parsed.instrucciones, kind, category, cuentaId, description,
+        { catalogo.de(it).nombre }, { id -> cuentasActivas.firstOrNull { it.id == id }?.nombre },
+    )
     val sugerencia = remember(description, kind, category, cuentaId, digitos, libro.transacciones) {
         val clave = claveDescripcion(description)
         if (clave.length < 3) null else {
@@ -269,6 +276,25 @@ fun PantallaCaptura(
                         Modifier.padding(top = 8.dp).fillMaxWidth().clip(Medidas.formaCard).background(c.warnBg).border(1.dp, c.warn.copy(.3f), Medidas.formaCard).padding(horizontal = 12.dp, vertical = 8.dp),
                         style = LukApp.tipo.de(13, 600, 1.4f), color = c.warnInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
+                }
+                if (indicaciones.isNotEmpty()) {
+                    Column(
+                        Modifier.padding(top = 12.dp).fillMaxWidth().clip(Medidas.formaCard).background(c.soft).padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text("Lo que me pediste", style = LukApp.tipo.de(13, 600, 1.3f), color = c.inkSoft)
+                        for (linea in indicaciones) {
+                            val esAviso = linea.tipo == "aviso"
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icono(
+                                    if (esAviso) Lucide.AlertTriangle else Lucide.CheckCircle2,
+                                    Modifier.padding(top = 2.dp), tamano = 16.dp, grosor = 2.5f,
+                                    color = if (esAviso) c.warn else c.entro,
+                                )
+                                Text(linea.texto, style = LukApp.tipo.de(14, 500, 1.35f), color = if (esAviso) c.warn else c.ink)
+                            }
+                        }
+                    }
                 }
                 if (sugerencia != null) {
                     val cuentaSug = cuentasActivas.firstOrNull { it.id == sugerencia.cuentaId }

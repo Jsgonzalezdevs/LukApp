@@ -2,6 +2,11 @@ import { parseTransaction, type CuentaConocida, type ParsedTransaction } from '.
 import type { CategoriaPersonal } from '../categorias';
 import { LEXICO_VACIO, type LexicoAprendido } from './aprendizaje';
 import type { Transaction } from '../types';
+import {
+  combinarInstrucciones,
+  hayInstrucciones,
+  type InstruccionesDictadas,
+} from './instruccionesDictado';
 
 /**
  * Detecta si una frase o transcripción de voz contiene múltiples movimientos financieros
@@ -86,16 +91,63 @@ export const parseMultipleTransactions = (
       .filter((p) => p.length > 0)
       .map((p) => parseTransaction(p, cajitas, categorias, lexico, historial));
 
+    const tieneMonto = (p: ParsedTransaction) =>
+      p.amount !== null && p.amount > 0 && p.signals.amountSource !== 'none';
+
     // Solo es múltiple si al menos 2 partes tienen montos reales reconocidos
-    const conMonto = candidatas.filter(
-      (p) => p.amount !== null && p.amount > 0 && p.signals.amountSource !== 'none',
-    );
+    const conMonto = candidatas.filter(tieneMonto);
     if (conMonto.length >= 2) {
-      return conMonto;
+      return aplicarOrdenesSueltas(candidatas, tieneMonto, (p, heredadas) =>
+        parseTransaction(p.raw, cajitas, categorias, lexico, historial, heredadas),
+      );
     }
   }
 
   // 3. Fallback: Parseo estándar individual
   const parseada = parseTransaction(texto, cajitas, categorias, lexico, historial);
   return [{ ...parseada, raw: trimmed }];
+};
+
+/**
+ * Las órdenes que quedaron en una parte sin cifra («…y anótalos en mercado»)
+ * no son un movimiento: son para los que ya se dijeron. Van al movimiento de
+ * justo antes, o a todos si la orden lo dice («anótalOS», «todo en mercado»).
+ * Una orden dicha DENTRO de un movimiento con «todo» también vale para los
+ * demás. Lo que cada movimiento dijo de sí mismo siempre gana.
+ */
+const aplicarOrdenesSueltas = (
+  partes: readonly ParsedTransaction[],
+  tieneMonto: (p: ParsedTransaction) => boolean,
+  reinterpretar: (p: ParsedTransaction, heredadas: InstruccionesDictadas) => ParsedTransaction,
+): ParsedTransaction[] => {
+  const heredadas = new Map<number, InstruccionesDictadas>();
+  const heredar = (indice: number, ordenes: InstruccionesDictadas) => {
+    const previas = heredadas.get(indice);
+    heredadas.set(indice, combinarInstrucciones({ ...ordenes, descripcion: null }, previas));
+  };
+
+  partes.forEach((parte, indice) => {
+    const ordenes = parte.instrucciones;
+    if (!ordenes || !hayInstrucciones(ordenes)) return;
+    const suelta = !tieneMonto(parte);
+    if (ordenes.paraTodos) {
+      partes.forEach((otra, j) => {
+        if (j !== indice && tieneMonto(otra)) heredar(j, ordenes);
+      });
+    } else if (suelta) {
+      for (let j = indice - 1; j >= 0; j -= 1) {
+        if (tieneMonto(partes[j])) {
+          heredar(j, ordenes);
+          break;
+        }
+      }
+    }
+  });
+
+  return partes
+    .map((parte, indice) => {
+      const ordenes = heredadas.get(indice);
+      return ordenes && tieneMonto(parte) ? reinterpretar(parte, ordenes) : parte;
+    })
+    .filter(tieneMonto);
 };

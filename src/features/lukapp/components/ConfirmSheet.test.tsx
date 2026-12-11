@@ -77,3 +77,40 @@ describe('ConfirmSheet — aviso de monto inusual', () => {
     expect(screen.queryByText(/fuera de lo usual/i)).toBeNull();
   });
 });
+
+describe('ConfirmSheet — lo que me pediste', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  const cuentas = [{ id: 'nequi', nombre: 'Nequi' }];
+
+  it('cuenta de vuelta las órdenes que siguió', () => {
+    const parsed = parseTransaction(
+      'gasté 40 mil en almuerzo, ponlo en la categoría transporte, no en comida, y sácalo de Nequi',
+      cuentas,
+    );
+    render(<ConfirmSheet parsed={parsed} cuentas={cuentas} onSave={() => {}} onCancel={() => {}} />);
+    expect(screen.getByText('Lo que me pediste')).toBeTruthy();
+    expect(screen.getByText('Categoría Transporte, como pediste')).toBeTruthy();
+    expect(screen.getByText('No quedó en Comida')).toBeTruthy();
+    expect(screen.getByText('Cuenta Nequi, como pediste')).toBeTruthy();
+  });
+
+  it('avisa si pidió una categoría que no existe', () => {
+    const parsed = parseTransaction('gasté 80 mil en tiquetes, anótalo en la categoría viajes');
+    render(<ConfirmSheet parsed={parsed} onSave={() => {}} onCancel={() => {}} />);
+    expect(screen.getByText(/No tienes una categoría «viajes»/)).toBeTruthy();
+  });
+
+  it('no muestra nada si el dictado no traía órdenes', () => {
+    render(<ConfirmSheet parsed={parseTransaction('gasté 20 mil en almuerzo')} onSave={() => {}} onCancel={() => {}} />);
+    expect(screen.queryByText('Lo que me pediste')).toBeNull();
+  });
+
+  it('al editar no se muestra', () => {
+    const parsed = parseTransaction('gasté 40 mil en almuerzo, ponlo en transporte');
+    render(<ConfirmSheet parsed={parsed} modo="editar" onSave={() => {}} onCancel={() => {}} />);
+    expect(screen.queryByText('Lo que me pediste')).toBeNull();
+  });
+});

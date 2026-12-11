@@ -1,5 +1,6 @@
 package app.lukapp.dominio.voz
 
+import app.lukapp.dominio.CategoriaPersonal
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
@@ -71,6 +72,25 @@ class ParidadWebTest {
 
     @Test fun `parseAmount`() =
         comparar(CorpusWeb.montos) { n(parseAmount(it)) }
+
+    private val cuentasOrdenes = listOf(
+        CuentaConocida("nequi", "Nequi"), CuentaConocida("bc", "Bancolombia"),
+        CuentaConocida("tc", "Tarjeta Nu"), CuentaConocida("ef", "Efectivo"),
+    )
+
+    private val categoriasOrdenes = listOf(
+        "cat-mascotas" to "Mascotas", "cat-casa" to "Cosas de la casa", "cat-regalos" to "Regalos", "cat-trabajo" to "Trabajo",
+    ).map { (id, nombre) -> CategoriaPersonal(id = id, nombre = nombre, icon = "tag", color = "#000000", createdAt = "2026-01-01T00:00:00.000Z") }
+
+    private fun serOrdenes(i: InstruccionesDictadas?): String = if (i == null) "∅" else listOf(
+        n(i.categoria), n(i.cuentaId), n(i.tipo), n(i.descripcion), i.vetadas.joinToString(","),
+        n(i.categoriaNoEncontrada), n(i.cuentaNoEncontrada), i.paraTodos.toString(),
+    ).joinToString("~")
+
+    @Test fun `órdenes dentro del dictado`() =
+        comparar(CorpusWeb.instrucciones) { t ->
+            parseMultipleTransactions(t, cuentasOrdenes, categoriasOrdenes, hoy = hoy).map { ser(it) + "|" + serOrdenes(it.instrucciones) }
+        }
 
     @Test fun `extraerContraparte`() =
         comparar(CorpusWeb.contrapartes) { n(extraerContraparte(it)) }

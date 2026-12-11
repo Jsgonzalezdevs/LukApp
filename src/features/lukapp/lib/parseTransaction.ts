@@ -14,6 +14,12 @@ import {
 import { normalizeNumericToken, normalizeWord, readNumberAt } from './numerals';
 import { bogotaDate } from './localDate';
 import {
+  combinarInstrucciones,
+  instruccionesVacias,
+  leerInstrucciones,
+  type InstruccionesDictadas,
+} from './instruccionesDictado';
+import {
   AMOUNT_CUES,
   CATEGORY_KEYWORDS,
   COUNT_NOUNS,
@@ -279,6 +285,12 @@ export interface ParsedTransaction {
     tags: string[];
   };
   suggestedCategories: CategoriaClave[];
+  /**
+   * Lo que la persona ORDENÓ dentro del dictado («anótalo en mascotas», «sácalo
+   * de Nequi»). La confirmación lo muestra para que vea que se le hizo caso, o
+   * que pidió algo que no existe.
+   */
+  instrucciones?: InstruccionesDictadas;
 }
 
 interface Token {
@@ -754,6 +766,12 @@ export const parseTransaction = (
    */
   lexico: LexicoAprendido = LEXICO_VACIO,
   transacciones: readonly Transaction[] = [],
+  /**
+   * Órdenes dichas en otra parte del mismo dictado y que valen también para
+   * este movimiento («…y 10 mil en leche, anótalos en mercado»). Lo que se diga
+   * dentro de este movimiento gana.
+   */
+  heredadas: InstruccionesDictadas | null = null,
 ): ParsedTransaction => {
   const tokens = tokenize(raw);
   const consumed = new Array<boolean>(tokens.length).fill(false);
@@ -761,13 +779,34 @@ export const parseTransaction = (
   const compraACuotasVoz = raw.startsWith('[OCR]') ? null : cuotasDesdeVoz(tokens);
   for (const indice of compraACuotasVoz?.indices ?? []) consumed[indice] = true;
 
+  // 0 — Las órdenes («anótalo en mascotas», «sácalo de Nequi»). Se leen antes
+  // que todo lo demás porque lo que la persona pidió no se adivina: se obedece.
+  // Sus palabras se consumen para que no terminen en la descripción ni las
+  // tome otra etapa por un comercio o una categoría.
+  const candidatosCrudos = findAmountCandidates(tokens);
+  const esMonto = tokens.map((_, k) =>
+    candidatosCrudos.some(
+      (c) => (c.hasScale || c.usedDigits || c.usedSlang) && k >= c.start && k < c.end,
+    ),
+  );
+  const lecturaOrdenes = raw.startsWith('[OCR]')
+    ? null
+    : leerInstrucciones(tokens, raw, cuentas, categorias, esMonto);
+  const instrucciones = combinarInstrucciones(
+    lecturaOrdenes?.instrucciones ?? instruccionesVacias(),
+    heredadas,
+  );
+  const enOrden = new Set(lecturaOrdenes?.indices ?? []);
+  for (const indice of enOrden) consumed[indice] = true;
+
   // 1 — Amount. Extracted FIRST, and its tokens are removed from everything
   // downstream, so the category matcher can never see `mil` and the description
   // never repeats the number.
-  const candidates = findAmountCandidates(tokens).filter((candidato) =>
-    !compraACuotasVoz?.indices.some(
-      (indice) => indice >= candidato.start && indice < candidato.end,
-    ),
+  const candidates = candidatosCrudos.filter(
+    (candidato) =>
+      !compraACuotasVoz?.indices.some(
+        (indice) => indice >= candidato.start && indice < candidato.end,
+      ) && !Array.from({ length: candidato.end - candidato.start }, (_, d) => candidato.start + d).some((k) => enOrden.has(k)),
   );
 
   // MEGA UPGRADE 6: Fraction Math
@@ -871,7 +910,7 @@ export const parseTransaction = (
     for (const phrase of KIND_PHRASES) {
       const span = phrase.seq.length;
       if (i + span <= tokens.length) {
-        if (phrase.seq.every((s, k) => tokens[i + k].norm === s)) {
+        if (phrase.seq.every((s, k) => tokens[i + k].norm === s && !enOrden.has(i + k))) {
           kindMatches.push({
             kind: phrase.kind,
             startIndex: i,
@@ -940,6 +979,16 @@ export const parseTransaction = (
     }
   }
 
+  // Lo que la persona dijo sobre el tipo manda. «como gasto» gana a cualquier
+  // verbo; si solo nombró la categoría, esa categoría ya dice la dirección.
+  if (instrucciones.tipo) {
+    kind = instrucciones.tipo;
+    kindSource = 'keyword';
+  } else if (kindSource === 'default' && instrucciones.categoria !== null) {
+    kind = instrucciones.categoria === 'ingreso' ? 'ingreso' : 'gasto';
+    kindSource = 'category-implied';
+  }
+
   // 4 — Account. Its tokens ARE consumed, unlike category keywords: once the
   // bank is a structured field on the movement, repeating it in the description
   // says the same thing twice.
@@ -949,6 +998,10 @@ export const parseTransaction = (
   }
   let cuentaId = hallada ? hallada.id : null;
   let cuentaSource: CuentaSource = hallada ? hallada.source : 'ninguna';
+  if (instrucciones.cuentaId !== null) {
+    cuentaId = instrucciones.cuentaId;
+    cuentaSource = 'preposicion';
+  }
 
   // 5 — Payment method. Consumed so 'en efectivo' or 'con tarjeta' doesn't leak into description.
   const paymentMethod = detectAndConsumePaymentMethod(tokens, consumed);
@@ -1154,6 +1207,10 @@ export const parseTransaction = (
     }
   }
 
+  // La categoría pedida gana a todo; las que dijo que NO, no se ofrecen.
+  if (instrucciones.categoria !== null) addCategoryScore(instrucciones.categoria, 'usuario', 1000);
+  for (const vetada of instrucciones.vetadas) categoryCandidates.delete(vetada);
+
   const sortedCandidates = Array.from(categoryCandidates.entries()).sort(
     (a, b) => b[1].score - a[1].score,
   );
@@ -1235,6 +1292,11 @@ export const parseTransaction = (
       category = 'hogar';
       categorySource = 'keyword';
     }
+  }
+  // Una adivinanza nunca puede caer en lo que la persona descartó.
+  if (instrucciones.vetadas.includes(category)) {
+    category = kind === 'ingreso' && !instrucciones.vetadas.includes('ingreso') ? 'ingreso' : 'otros';
+    categorySource = 'default';
   }
   // 6 — Semantic Chunker for Destinatario, Ubicacion, and Motivo
   let destinatario: string | null = null;
@@ -1331,6 +1393,10 @@ export const parseTransaction = (
 
   // 6 — Description (Full conversational phrasing)
   let description = '';
+  // Una categoría creada por la persona no está en CATEGORY_LABELS: su nombre
+  // es el que ella le puso, no su id.
+  const etiquetaCategoria = (clave: CategoriaClave): string =>
+    CATEGORY_LABELS[clave as Category] ?? categorias.find((c) => c.id === clave)?.nombre ?? clave;
 
   if (isOCR) {
     const catLabel = CATEGORY_LABELS[category as Category] ?? (category === 'ingreso' ? 'Ingreso' : 'Transferencia');
@@ -1373,15 +1439,26 @@ export const parseTransaction = (
     const limpia = words.join(' ').trim();
     const limpiaLower = limpia.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     if (limpia === '' || GREETINGS_NOISE.has(limpiaLower) || limpiaLower === 'hola como estas') {
-      description = CATEGORY_LABELS[category as Category] ?? category;
+      description = etiquetaCategoria(category);
     } else {
       description = capitalize(limpia);
     }
 
     description = limpiarDescripcionFinanciera(description);
     if (!description || description.trim().length === 0) {
-      description = CATEGORY_LABELS[category as Category] ?? category;
+      description = etiquetaCategoria(category);
     }
+    // Quitadas las órdenes, a veces solo queda el verbo («me gasté 10 mil y
+    // ponlo en comida»). Un verbo no describe nada: mejor el nombre de la categoría.
+    if (
+      lecturaOrdenes !== null &&
+      lecturaOrdenes.indices.length > 0 &&
+      /^(?:me\s+)?(?:gast[eé]|pagu[eé]|compr[eé]|cost[oó]|sal[ií]o)$/i.test(description.trim())
+    ) {
+      description = etiquetaCategoria(category);
+    }
+    // «descripción concentrado para Luna»: se respeta palabra por palabra.
+    if (instrucciones.descripcion) description = instrucciones.descripcion;
   }
 
   const timeMatch = raw.match(/\b([01]?[0-9]|2[0-3]):([0-5][0-9])\b/);
@@ -1425,7 +1502,11 @@ export const parseTransaction = (
         mencionaEntera(descLower, t.description)
       ) {
         amount = t.amountCop;
-        if (category === 'otros' || categorySource === 'default') {
+        if (
+          (category === 'otros' || categorySource === 'default') &&
+          instrucciones.categoria === null &&
+          !instrucciones.vetadas.includes(t.category)
+        ) {
           category = t.category as CategoriaClave;
           categorySource = 'aprendida';
         }
@@ -1491,7 +1572,14 @@ export const parseTransaction = (
     raw,
     confidence,
     confianzaGranular,
-    needsReview: amount === null || kindSource === 'default' || confidence < REVIEW_THRESHOLD,
+    // Pidió una categoría o una cuenta que no existe: la hoja se abre
+    // señalándolo, nunca guarda en silencio en otro sitio.
+    needsReview:
+      amount === null ||
+      kindSource === 'default' ||
+      confidence < REVIEW_THRESHOLD ||
+      instrucciones.categoriaNoEncontrada !== null ||
+      instrucciones.cuentaNoEncontrada !== null,
     signals: {
       amountSource: compraACuotasOCR ? 'digits' : best ? classifyAmountSource(best) : 'none',
       kindSource,
@@ -1504,6 +1592,7 @@ export const parseTransaction = (
       ubicacion,
       tags,
     },
+    instrucciones,
   };
 };
 

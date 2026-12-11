@@ -1,4 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Rutas relativas a este archivo: el repo no vive siempre en la misma carpeta.
+const AQUI = dirname(fileURLToPath(import.meta.url));
+const RAIZ = resolve(AQUI, '../../../..');
 const RealDate = Date;
 const FIJA = new RealDate('2026-11-11T12:00:00-05:00').getTime();
 // @ts-ignore
@@ -6,7 +12,7 @@ globalThis.Date = class extends RealDate {
   constructor(...a: any[]) { if (a.length === 0) super(FIJA); else super(...(a as [])); }
   static now() { return FIJA; }
 };
-const L = '/Users/jsgonzalez/Documents/LukApp/src/features/lukapp/lib/';
+const L = resolve(RAIZ, 'src/features/lukapp/lib') + '/';
 const { parseTransaction, limpiarDescripcionFinanciera } = await import(L + 'parseTransaction.ts');
 const { parseMultipleTransactions } = await import(L + 'parseMultipleTransactions.ts');
 const { parseComandoVoz } = await import(L + 'parseComandoVoz.ts');
@@ -45,7 +51,18 @@ const COMANDOS = [
 const AMOUNTS = ['20 mil', 'veinte lucas', 'un millón doscientos mil', 'dos millones y medio', 'cuarto de millón', '1.250.000', "1'200.000", '45,5 mil', '2.5m', 'mil quinientos', 'treinta y cinco', 'novecientos noventa y nueve mil novecientos noventa y nueve', '20 mil 30 mil', 'medio', 'cero', '99999999999999', 'tres palos quinientos', 'media luca', 'un cuarto de millón', 'doscientas mil', 'veintiún mil', '5 millones 300', 'mil millones', 'dos mil y medio', '20 30', 'y cinco', 'cien mil y medio'];
 const CONTRA = ['Envio con BRE-B a: JUAN PEREZ 123', 'Recibi por bre-b de: maria lopez', 'Transferencia a Carlos Gomez S.A.S.', 'Pago recibido de Ana', 'Pago en QR bre-b: Otra entidad', 'de La Tienda Ltda', 'para yo', 'Compra paquete', '', 'Transferencia de nequi app movil'];
 
-const corpus = readFileSync('/private/tmp/claude-501/-Users-jsgonzalez-Documents-LukApp/179e6f79-bc23-4d7d-bd00-c2498b702467/scratchpad/corpus.txt', 'utf8').split('\n').filter((l) => l.length > 0);
+const leerCorpus = (nombre: string) => readFileSync(resolve(AQUI, nombre), 'utf8').split('\n').filter((l) => l.length > 0);
+const corpus = leerCorpus('corpus.txt');
+const corpusInstrucciones = leerCorpus('corpus-instrucciones.txt');
+const CATEGORIAS = [
+  ['cat-mascotas', 'Mascotas'], ['cat-casa', 'Cosas de la casa'], ['cat-regalos', 'Regalos'], ['cat-trabajo', 'Trabajo'],
+].map(([id, nombre]) => ({ id, nombre, icon: 'tag', color: '#000000', createdAt: '2026-01-01T00:00:00.000Z', archivedAt: null }));
+const CUENTAS_ORDENES = [
+  { id: 'nequi', nombre: 'Nequi' }, { id: 'bc', nombre: 'Bancolombia' }, { id: 'tc', nombre: 'Tarjeta Nu' }, { id: 'ef', nombre: 'Efectivo' },
+];
+const serOrdenes = (i: any) => i === undefined ? '∅' : [
+  N(i.categoria), N(i.cuentaId), N(i.tipo), N(i.descripcion), i.vetadas.join(','), N(i.categoriaNoEncontrada), N(i.cuentaNoEncontrada), i.paraTodos,
+].join('~');
 const k = (s: string) => JSON.stringify(s).replace(/\$/g, '\\$');
 const out: string[] = [];
 out.push('package app.lukapp.dominio.voz\n');
@@ -66,6 +83,11 @@ out.push('    )\n    val montos: List<Pair<String, String>> = listOf(');
 for (const t of [...AMOUNTS, ...corpus]) out.push(`        ${k(t)} to ${k(N(parseAmount(t)))},`);
 out.push('    )\n    val contrapartes: List<Pair<String, String>> = listOf(');
 for (const t of CONTRA) out.push(`        ${k(t)} to ${k(N(extraerContraparte(t)))},`);
+out.push('    )\n    val instrucciones: List<Pair<String, List<String>>> = listOf(');
+for (const t of corpusInstrucciones) {
+  const movs = parseMultipleTransactions(t, CUENTAS_ORDENES, CATEGORIAS);
+  out.push(`        ${k(t)} to listOf(${movs.map((r: any) => k(ser(r) + '|' + serOrdenes(r.instrucciones))).join(', ')}),`);
+}
 out.push('    )\n}\n');
-writeFileSync('/Users/jsgonzalez/Documents/LukApp/apps/android/app/src/test/java/app/lukapp/dominio/voz/CorpusWeb.kt', out.join('\n'));
+writeFileSync(resolve(RAIZ, 'apps/android/app/src/test/java/app/lukapp/dominio/voz/CorpusWeb.kt'), out.join('\n'));
 console.log('ok', corpus.length);

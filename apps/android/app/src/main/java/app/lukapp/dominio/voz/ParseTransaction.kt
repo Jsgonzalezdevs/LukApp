@@ -108,6 +108,11 @@ data class ParsedTransaction(
     val needsReview: Boolean,
     val signals: Senales,
     val suggestedCategories: List<String>,
+    /**
+     * Lo que la persona ORDENÓ dentro del dictado («anótalo en mascotas»,
+     * «sácalo de Nequi»). La confirmación lo muestra.
+     */
+    val instrucciones: InstruccionesDictadas? = null,
 )
 
 /* ───────────────────────── limpieza de descripción ───────────────────────── */
@@ -734,6 +739,7 @@ private val RUIDO_DESTINO_OCR = listOf(
     "nequi", "bancolombia", "daviplata", "comprobante", "movimiento", "envio", "realizado",
     "exitoso", "valor", "fecha", "cuenta", "verificar", "instante", "envio",
 )
+private val RE_SOLO_VERBO = js("""^(?:me\s+)?(?:gast[eé]|pagu[eé]|compr[eé]|cost[oó]|sal[ií]o)$""", "i")
 private val RE_HORA = js("""\b([01]?[0-9]|2[0-3]):([0-5][0-9])\b""")
 
 private val CONJUNCIONES = setOf("y", "e", "mas", "más", "con", "propina", "de")
@@ -775,6 +781,8 @@ fun parseTransaction(
     lexico: LexicoAprendido = LEXICO_VACIO,
     transacciones: List<Transaccion> = emptyList(),
     hoy: LocalDate = hoyEnBogota(),
+    /** Órdenes dichas en otra parte del mismo dictado («…anótalos en mercado»). Lo propio gana. */
+    heredadas: InstruccionesDictadas? = null,
 ): ParsedTransaction {
     val tokens = tokenize(raw)
     val consumed = BooleanArray(tokens.size)
@@ -782,10 +790,22 @@ fun parseTransaction(
     val compraACuotasVoz = if (raw.startsWith("[OCR]")) null else cuotasDesdeVoz(tokens)
     for (indice in compraACuotasVoz?.indices ?: emptyList()) consumed[indice] = true
 
+    // 0 — Las órdenes («anótalo en mascotas», «sácalo de Nequi»). Lo que la
+    // persona pidió no se adivina: se obedece. Sus palabras se consumen.
+    val candidatosCrudos = findAmountCandidates(tokens)
+    val esMonto = tokens.indices.map { k ->
+        candidatosCrudos.any { (it.hasScale || it.usedDigits || it.usedSlang) && k >= it.start && k < it.end }
+    }
+    val lecturaOrdenes = if (raw.startsWith("[OCR]")) null else leerInstrucciones(tokens, raw, cuentas, categorias, esMonto)
+    val instrucciones = combinarInstrucciones(lecturaOrdenes?.instrucciones ?: InstruccionesDictadas(), heredadas)
+    val enOrden = (lecturaOrdenes?.indices ?: emptyList()).toSet()
+    for (indice in enOrden) consumed[indice] = true
+
     // 1 — Monto. Se extrae PRIMERO y sus tokens salen de todo lo demás, así el
     // detector de categoría nunca ve `mil` y la descripción no repite el número.
-    val candidates = findAmountCandidates(tokens).filter { candidato ->
-        compraACuotasVoz?.indices?.any { it >= candidato.start && it < candidato.end } != true
+    val candidates = candidatosCrudos.filter { candidato ->
+        compraACuotasVoz?.indices?.any { it >= candidato.start && it < candidato.end } != true &&
+            (candidato.start until candidato.end).none { it in enOrden }
     }
 
     // Fracciones dichas («la mitad de», «el doble de»).
@@ -890,7 +910,7 @@ fun parseTransaction(
             for (phrase in KIND_PHRASES) {
                 val span = phrase.seq.size
                 if (i + span <= tokens.size) {
-                    if (phrase.seq.withIndex().all { (k, s) -> tokens[i + k].norm == s }) {
+                    if (phrase.seq.withIndex().all { (k, s) -> tokens[i + k].norm == s && (i + k) !in enOrden }) {
                         kindMatches.add(CoincidenciaTipo(phrase.kind, i, i + span))
                         i += span - 1
                         break
@@ -946,6 +966,15 @@ fun parseTransaction(
         }
     }
 
+    // Lo que dijo sobre el tipo manda; si solo nombró la categoría, esa ya dice la dirección.
+    if (instrucciones.tipo != null) {
+        kind = instrucciones.tipo
+        kindSource = "keyword"
+    } else if (kindSource == "default" && instrucciones.categoria != null) {
+        kind = if (instrucciones.categoria == "ingreso") "ingreso" else "gasto"
+        kindSource = "category-implied"
+    }
+
     // 4 — Cuenta. Sus tokens SÍ se consumen: con el banco como campo propio,
     // repetirlo en la descripción dice lo mismo dos veces.
     val hallada = buscarCuenta(tokens, consumed, cuentas)
@@ -954,6 +983,10 @@ fun parseTransaction(
     }
     var cuentaId: String? = hallada?.id
     var cuentaSource = hallada?.source ?: "ninguna"
+    if (instrucciones.cuentaId != null) {
+        cuentaId = instrucciones.cuentaId
+        cuentaSource = "preposicion"
+    }
 
     // 5 — Método de pago. Se consume para que «en efectivo» no quede en la descripción.
     val paymentMethod = detectAndConsumePaymentMethod(tokens, consumed)
@@ -1116,6 +1149,10 @@ fun parseTransaction(
         }
     }
 
+    // La categoría pedida gana a todo; las que dijo que NO, no se ofrecen.
+    if (instrucciones.categoria != null) addCategoryScore(instrucciones.categoria, "usuario", 1000)
+    for (vetada in instrucciones.vetadas) categoryCandidates.remove(vetada)
+
     val sortedCandidates = categoryCandidates.entries.map { it.key to it.value }
         .sortedByDescending { it.second.score }
 
@@ -1167,6 +1204,11 @@ fun parseTransaction(
             category = respaldo
             categorySource = "keyword"
         }
+    }
+    // Una adivinanza nunca puede caer en lo que la persona descartó.
+    if (category in instrucciones.vetadas) {
+        category = if (kind == "ingreso" && "ingreso" !in instrucciones.vetadas) "ingreso" else "otros"
+        categorySource = "default"
     }
 
     // 6 — Fragmentos semánticos: destinatario, ubicación y motivo.
@@ -1253,14 +1295,22 @@ fun parseTransaction(
 
         val limpia = words.joinToString(" ").trimJs()
         val limpiaLower = sinTildes(limpia.lowercase())
+        // Una categoría creada por la persona no está en las etiquetas: su nombre es el que le puso.
+        val etiquetaCategoria = ETIQUETAS_CATEGORIA[category] ?: categorias.firstOrNull { it.id == category }?.nombre ?: category
         description = if (limpia == "" || limpiaLower in RUIDO_SALUDOS || limpiaLower == "hola como estas") {
-            ETIQUETAS_CATEGORIA[category] ?: category
+            etiquetaCategoria
         } else {
             capitalizarJs(limpia)
         }
 
         description = limpiarDescripcionFinanciera(description)
-        if (description.trimJs().isEmpty()) description = ETIQUETAS_CATEGORIA[category] ?: category
+        if (description.trimJs().isEmpty()) description = etiquetaCategoria
+        // Quitadas las órdenes, a veces solo queda el verbo: mejor el nombre de la categoría.
+        if (lecturaOrdenes != null && lecturaOrdenes.indices.isNotEmpty() && RE_SOLO_VERBO.containsMatchIn(description.trimJs())) {
+            description = etiquetaCategoria
+        }
+        // «descripción concentrado para Luna»: se respeta palabra por palabra.
+        if (instrucciones.descripcion != null) description = instrucciones.descripcion
     }
 
     val timeMatch = RE_HORA.find(raw)
@@ -1303,7 +1353,9 @@ fun parseTransaction(
             val t = transacciones[i]
             if (mencionaEntera(t.description, descLower) || mencionaEntera(descLower, t.description)) {
                 amount = t.amountCop
-                if (category == "otros" || categorySource == "default") {
+                if ((category == "otros" || categorySource == "default") &&
+                    instrucciones.categoria == null && t.category !in instrucciones.vetadas
+                ) {
                     category = t.category
                     categorySource = "aprendida"
                 }
@@ -1350,7 +1402,10 @@ fun parseTransaction(
         raw = raw,
         confidence = confidence,
         confianzaGranular = confianzaGranular,
-        needsReview = amount == null || kindSource == "default" || confidence < REVIEW_THRESHOLD,
+        // Pidió una categoría o una cuenta que no existe: la hoja lo señala, nunca guarda en silencio en otro sitio.
+        needsReview = amount == null || kindSource == "default" || confidence < REVIEW_THRESHOLD ||
+            instrucciones.categoriaNoEncontrada != null || instrucciones.cuentaNoEncontrada != null,
+        instrucciones = instrucciones,
         signals = Senales(
             amountSource = when {
                 compraACuotasOCR != null -> AmountSource.DIGITS

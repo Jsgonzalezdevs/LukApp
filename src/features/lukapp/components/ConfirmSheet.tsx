@@ -18,6 +18,7 @@ import type { TxKind } from '../types';
 import { COPY } from '../copy';
 import { formatAmountInput, conPuntos, fijarMontoEnInput, formatCop, parseAmountInput } from '../lib/formatCop';
 import type { ParsedTransaction } from '../lib/parseTransaction';
+import { resumirInstrucciones } from '../lib/instruccionesDictado';
 import { analizarAnomalias } from '../lib/senalesAvanzadas';
 import { useBloqueoScroll } from '../data/useBloqueoScroll';
 import { useCatalogo } from '../catalogoContexto';
@@ -139,6 +140,17 @@ export const ConfirmSheet: React.FC<ConfirmSheetProps> = ({
     if (amountWeak) amountRef.current?.focus();
   }, [amountWeak]);
 
+  // Lo que la persona ordenó al dictar, contado de vuelta: ver que se le hizo
+  // caso es lo que da confianza para dejar de revisar cada campo.
+  const indicaciones = editando
+    ? []
+    : resumirInstrucciones(
+        parsed.instrucciones,
+        { kind, category, cuentaId, description },
+        (clave) => catalogo.de(clave).nombre,
+        (id) => cuentas.find((c) => c.id === id)?.nombre ?? null,
+      );
+
   // The archived category a movement is already filed under stays selectable,
   // so opening an old movement to fix its amount cannot silently re-file it.
   const opciones = catalogo.lista.some((c) => c.clave === category)
@@ -230,6 +242,37 @@ export const ConfirmSheet: React.FC<ConfirmSheetProps> = ({
             <X className="h-4 w-4" strokeWidth={3} />
           </button>
         </div>
+
+        {indicaciones.length > 0 ? (
+          <div
+            className="mt-4 rounded-[var(--fin-r-card)] bg-[var(--fin-soft)] px-4 py-3"
+            aria-label="Lo que me pediste"
+            role="group"
+          >
+            <p className="text-[13px] font-semibold text-[var(--fin-ink-soft)]">Lo que me pediste</p>
+            <ul className="mt-1.5 space-y-1.5">
+              {indicaciones.map((linea) => (
+                <li
+                  key={linea.texto}
+                  className="flex items-start gap-2 text-[14px] leading-snug"
+                  style={{ color: linea.tipo === 'aviso' ? 'var(--fin-warn)' : 'var(--fin-ink)' }}
+                >
+                  {linea.tipo === 'aviso' ? (
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0"
+                      strokeWidth={2.5}
+                      style={{ color: 'var(--fin-in)' }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{linea.texto}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         {/* Amount */}
         <div className="mt-5">
