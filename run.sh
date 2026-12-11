@@ -76,7 +76,7 @@ cmd_host() {
   # "secure context", así que el micrófono y los service workers quedan
   # bloqueados por el navegador, no por un error del código.
   warn $'\n  Ojo: por http://IP el iPhone bloquea el micrófono (no es contexto seguro).'
-  info  '  Para probar el dictado en el celular, usa un deploy de rama en Netlify (HTTPS).'
+  info  '  Para probar el dictado en el celular, usa la preview de Vercel de tu rama (HTTPS).'
   echo
   npm run dev -- --host
 }

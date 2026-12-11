@@ -1,6 +1,10 @@
 /**
- * Validation rules for login form.
- * Centralized to ensure consistency across the app.
+ * Reglas del formulario de entrada: correo, contraseña, usuario y bloqueo
+ * tras varios intentos.
+ *
+ * La web ya no lo importa (LoginPanel valida con lib/seguridad.ts), pero es el
+ * origen que cita la app Android en dominio/Contrasena.kt. Si cambias una
+ * regla aquí, cámbiala también allá; si algún día se borra, quita esa cita.
  */
 
 import { normalizeEmail, isValidEmail } from '../../../lib/authHelpers';

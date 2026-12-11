@@ -110,7 +110,8 @@ atrapa lo que solo falla fuera de la hora de Colombia.
 | `src/features/lukapp/` | La app de finanzas: es el grueso del proyecto. |
 | `src/features/lukapp/components/landing/` | La portada pública. |
 | `src/apps-dashboard/` | Enrutado, launcher, superadmin y estadísticas. |
-| `api/`, `server.ts` | La API (Express + funciones de Netlify). |
+| `server.ts`, `server_lib/` | La API en Express, desplegada en Render. |
+| `api/` | Funciones en el borde de Vercel: visitas, rendimiento, reportes de CSP y el respaldo de `/api/transcribir` cuando Render está dormido. |
 | `public/brand/` | El arte oficial de marca, tal como lo entregó diseño. |
 | `scripts/` | Utilidades; entre ellas la que deriva los iconos del logo y la que genera la imagen para compartir (`scripts/og/`). |
 | `docs/` | Notas de arquitectura. |

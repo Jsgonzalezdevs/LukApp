@@ -3,6 +3,10 @@
  *
  * Determina días hábiles, festivos oficiales y cálculo de fechas reales de pago de nómina
  * (quincenas que se adelantan si caen en sábado, domingo o festivo).
+ *
+ * La web todavía no lo usa; es el origen que cita la app Android en
+ * dominio/Festivos.kt, con los mismos casos de prueba. Si cambias el cálculo,
+ * cámbialo en los dos lados.
  */
 
 const pad = (n: number) => String(n).padStart(2, '0');

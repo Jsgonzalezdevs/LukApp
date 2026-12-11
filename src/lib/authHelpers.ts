@@ -1,5 +1,6 @@
 /**
- * Centralized authentication helpers to avoid duplicating admin/permission logic.
+ * Normalizar y validar un correo. Lo usa loginValidation.ts, que la app
+ * Android cita como origen de sus reglas (dominio/Contrasena.kt).
  */
 
 export function normalizeEmail(email: string | undefined | null): string {

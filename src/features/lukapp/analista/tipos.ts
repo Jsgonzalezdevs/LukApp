@@ -1,8 +1,7 @@
 import type { Category, TxKind } from '../types';
 
-// TYPE-ONLY on purpose. The zod schema that validates these lives in
-// netlify/functions/_lib/esquema.ts, so zod never reaches the browser bundle —
-// these declarations erase to nothing at build time.
+// Solo tipos, a propósito: el servidor (server_lib/plantillas/) los importa
+// para leer extractos, y en el build del navegador no dejan ni un byte.
 
 /** Why a line on the statement must not be counted in the month's totals. */
 export type MotivoExclusion =
