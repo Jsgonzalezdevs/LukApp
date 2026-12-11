@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { continuarDeuda, leerMontoConversacion } from './conversacionDeuda';
-import { responderAsesor, detectarMovimiento, type AsesorContext } from './asesorBot';
+import { responderAsesor, detectarMovimiento, reconstruirConsultaDeuda, partirEnMovimientos, type AsesorContext } from './asesorBot';
 import { LEXICO_VACIO } from './aprendizaje';
 import type { Cajita } from '../data/modelos';
 
@@ -182,5 +182,85 @@ describe('conversación guiada de deuda', () => {
   });
   it.each(['No pagué 70000', 'Mi sueldo es 1500000', 'Tengo ahorrado 200000', 'No registres 70000 en comida'])('no propone registrar %s', texto => {
     expect(detectarMovimiento(texto, [], [], [], LEXICO_VACIO, { ultimoAsunto: null, ultimaFecha: null }).propuesta).toBeNull();
+  });
+});
+
+describe('frases de situación, montos con puntos y conversaciones reabiertas', () => {
+  const base = { icon: 'CreditCard', metaCop: null, tasaEaPct: null, archivedAt: null, createdAt: '' };
+  const visa: Cajita = { ...base, id: 'visa', nombre: 'Visa Davivienda', tipo: 'tarjeta' };
+  const master: Cajita = { ...base, id: 'master', nombre: 'Mastercard Bancolombia', tipo: 'tarjeta' };
+  const deudas = [visa, master];
+  const saldos = { visa: 1172382, master: 800000 };
+  const limpio: AsesorContext = { ultimoAsunto: null, ultimaFecha: null };
+  const frase = 'Tengo 600.000 en ahorros y espero que me llegue 1.400.000 en prima';
+  const historial = [
+    'Mira siento que tengo una deuda muy grande, ya viene diciembre y quiero ver como me puedo cuadrar y quitarme todas mis deudas, hoy me llega mi pago con prima pero no se si pagarlo todo',
+    'Pues el saldo son las de mis tarjetas de credito',
+  ];
+
+  it('la frase exacta nunca propone registrar nada, sin importar el camino', () => {
+    const r = responderAsesor(frase, [], [], {}, [], LEXICO_VACIO, limpio);
+    expect(r.action).toBeUndefined();
+    expect(r.actions).toBeUndefined();
+    expect(r.text).toContain('no registré ningún movimiento');
+    expect(r.text).not.toContain('$600');
+    expect(detectarMovimiento(frase, [], [], [], LEXICO_VACIO, limpio).propuesta).toBeNull();
+  });
+  it('con deudas registradas, la frase abre la consulta con el dinero ya puesto', () => {
+    const r = responderAsesor(frase, [], deudas, saldos, [], LEXICO_VACIO, limpio);
+    expect(r.action).toBeUndefined();
+    expect(r.newContext.conversacionDeuda).toMatchObject({ ahorros: 2000000, pendiente: 'deuda' });
+    expect(r.text).toContain('no registré ningún movimiento');
+    expect(r.text).toContain('Sumé **$600.000** de ahorros y **$1.400.000** de prima');
+    expect(r.text).toContain('en total **$1.972.382**');
+    const sigue = responderAsesor('Sí', [], deudas, saldos, [], LEXICO_VACIO, r.newContext);
+    expect(sigue.newContext.conversacionDeuda).toMatchObject({ deuda: 1972382, ahorros: 2000000, pendiente: 'reserva' });
+  });
+  it('al reabrir la conversación sigue esperando los ahorros y entiende la frase', () => {
+    const estado = reconstruirConsultaDeuda(historial, deudas, saldos);
+    expect(estado).toMatchObject({ deuda: 1972382, pendiente: 'ahorros' });
+    const r = responderAsesor(frase, [], deudas, saldos, [], LEXICO_VACIO, { ...limpio, conversacionDeuda: estado });
+    expect(r.newContext.conversacionDeuda).toMatchObject({ deuda: 1972382, ahorros: 2000000, pendiente: 'reserva' });
+    expect(r.text).toContain('Sumé **$600.000** de ahorros y **$1.400.000** de prima: **$2.000.000**');
+    expect(r.text).toContain('necesitas conservar');
+    expect(r.action).toBeUndefined();
+    expect(r.actions).toBeUndefined();
+    const final = responderAsesor('500 mil', [], deudas, saldos, [], LEXICO_VACIO, r.newContext);
+    expect(final.text).toContain('máximo **$1.500.000**');
+  });
+  it('no reconstruye consultas cerradas ni conversaciones de otros temas', () => {
+    expect(reconstruirConsultaDeuda([...historial, 'cancelar'], deudas, saldos)).toBeUndefined();
+    expect(reconstruirConsultaDeuda(['Pagué 50 mil en comida', 'cuanto gaste este mes'], deudas, saldos)).toBeUndefined();
+    expect(reconstruirConsultaDeuda([...historial, 'Tengo 2 millones de ahorros', 'reserva 500 mil'], deudas, saldos)).toBeUndefined();
+  });
+  it.each(['Tengo que guardar 500 mil', 'Debo dejar 500 mil', 'Quiero conservar 500.000'])('entiende la reserva dicha como «%s»', (texto) => {
+    expect(continuarDeuda(texto, { deuda: 1972382, ahorros: 2000000, pendiente: 'reserva' }).estado?.reserva).toBe(500000);
+  });
+  it('partir una frase conserva los puntos y comas de los montos', () => {
+    expect(partirEnMovimientos(frase)).toEqual(['Tengo 600.000 en ahorros', 'espero que me llegue 1.400.000 en prima']);
+    expect(partirEnMovimientos('Gasté 1,5 millones en arriendo, 20.000 en taxi y 3.500 en pan')).toEqual(['Gasté 1,5 millones en arriendo', '20.000 en taxi', '3.500 en pan']);
+  });
+  it('varios movimientos con puntos de miles se leen completos', () => {
+    const r = detectarMovimiento('Gasté 600.000 en mercado y 1.400.000 en arriendo', [], [], [], LEXICO_VACIO, limpio);
+    expect(r.propuesta?.actions?.map((a) => a.amount)).toEqual([600000, 1400000]);
+    expect(r.propuesta?.actions?.some((a) => a.description.includes('000'))).toBe(false);
+    const respuesta = responderAsesor('Gasté 600.000 en mercado y 1.400.000 en arriendo', [], [], {}, [], LEXICO_VACIO, limpio);
+    expect([respuesta.action, ...(respuesta.actions ?? [])].filter(Boolean).map((a) => a!.amount).sort()).toEqual([1400000, 600000]);
+  });
+  it('si mezcla un movimiento con su situación, solo propone el movimiento', () => {
+    const r = detectarMovimiento('Gasté 50.000 en comida y tengo 200.000 en Nequi', [], [], [], LEXICO_VACIO, limpio);
+    expect(r.propuesta?.action?.amount ?? r.propuesta?.actions?.[0]?.amount).toBe(50000);
+    expect(r.propuesta?.actions ?? []).toHaveLength(0);
+  });
+  it.each(['Me pagaron la prima de 1.400.000', 'Me llegó la prima de 1.400.000', 'Recibí 600.000 de cesantías'])('un ingreso que ya pasó sí se propone: %s', (texto) => {
+    const r = detectarMovimiento(texto, [], [], [], LEXICO_VACIO, limpio);
+    expect(r.propuesta).not.toBeNull();
+    expect(r.intent.kind).toBe('ingreso');
+  });
+  it.each(['Tengo que pagar 500 mil de arriendo', 'Me van a pagar 2 millones el viernes', 'Tengo 300.000 en Nequi', 'Espero 1.400.000 de prima'])('una situación o algo futuro no se propone: %s', (texto) => {
+    expect(detectarMovimiento(texto, [], [], [], LEXICO_VACIO, limpio).propuesta).toBeNull();
+    const r = responderAsesor(texto, [], [], {}, [], LEXICO_VACIO, limpio);
+    expect(r.action).toBeUndefined();
+    expect(r.actions).toBeUndefined();
   });
 });

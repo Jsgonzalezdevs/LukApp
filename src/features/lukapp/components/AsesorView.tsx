@@ -27,7 +27,7 @@ import { useDictation } from '../hooks/useDictation';
 import type { Transaction } from '../types';
 import { CATEGORY_LABELS } from '../types';
 import type { Cajita, Meta } from '../data/modelos';
-import { responderAsesor, esRespuestaFallbackAsesor, detectarMovimiento, type AsesorContext } from '../lib/asesorBot';
+import { responderAsesor, esRespuestaFallbackAsesor, detectarMovimiento, reconstruirConsultaDeuda, type AsesorContext } from '../lib/asesorBot';
 import type { EntradaMotorFinanciero } from '../lib/motorFinanciero';
 import { simularPregunta } from '../lib/simulacionConversacional';
 import type { ContextoParaAsesor } from '../lib/centroInteligenciaFinanciera';
@@ -387,7 +387,15 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
       conversacionIdRef.current = conversacion.id;
       setConversacionId(conversacion.id);
       setRecordar(conversacion.recordar !== false);
-      setContext({ ultimoAsunto: null, ultimaFecha: null });
+      setContext({
+        ultimoAsunto: null,
+        ultimaFecha: null,
+        conversacionDeuda: reconstruirConsultaDeuda(
+          recuperados.filter((mensaje) => mensaje.role === 'user').map((mensaje) => mensaje.text),
+          cajitas,
+          cajitasBalances,
+        ),
+      });
       if (cerrarHistorial) setHistorialAbierto(false);
     } catch {
       mostrarToast('No pudimos abrir esa conversación.');
@@ -739,7 +747,10 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
       setTextoParaReintentar(null);
       return;
     }
-    const simulacionLocal = entradaFinanciera && !esPreguntaDeHallazgo ? simularPregunta(textoUsuario, entradaFinanciera) : null;
+    // Mientras la consulta guiada espera un dato, la respuesta es para ella:
+    // ni la simulación ni la IA deben contestar por encima y dejarla colgada.
+    const consultaGuiadaActiva = Boolean(context.conversacionDeuda?.pendiente) && !esPreguntaDeHallazgo;
+    const simulacionLocal = entradaFinanciera && !esPreguntaDeHallazgo && !consultaGuiadaActiva ? simularPregunta(textoUsuario, entradaFinanciera) : null;
     if (simulacionLocal) {
       const mensajeSimulacion: Message = { id: nuevoId(), role: 'bot', text: simulacionLocal.respuesta, provider: 'Luki' };
       setMessages((prev) => [...prev, mensajeSimulacion]);
@@ -751,7 +762,7 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
     }
     // Una respuesta instantánea no dice nada sobre la IA: por eso ya no cambia
     // el indicador a "IA no disponible", que confundía al ver que sí lo estaba.
-    if (!esReintento && !propuestaFinanciera && !esPreguntaDeHallazgo && !PIDE_ANALISIS_IA.test(normalizarPregunta(textoUsuario))) {
+    if (!esReintento && (consultaGuiadaActiva || (!propuestaFinanciera && !esPreguntaDeHallazgo && !PIDE_ANALISIS_IA.test(normalizarPregunta(textoUsuario))))) {
       const respuestaInstantanea = responderAsesor(
         textoUsuario, transacciones, cajitas, cajitasBalances, categorias, lexico, context, disponibleDiarioCop,
       );

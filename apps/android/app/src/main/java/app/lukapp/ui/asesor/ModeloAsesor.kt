@@ -27,6 +27,7 @@ import app.lukapp.dominio.voz.aprenderDe
 import app.lukapp.dominio.elegirIndiceImagenLuki
 import app.lukapp.dominio.esRespuestaFallbackAsesor
 import app.lukapp.dominio.idsPasivos
+import app.lukapp.dominio.reconstruirConsultaDeuda
 import app.lukapp.dominio.responderAsesor
 import app.lukapp.dominio.responderAyudaLukApp
 import app.lukapp.dominio.saldosPorCajita
@@ -74,6 +75,8 @@ class ModeloAsesor(
     private var consulta: Job? = null
     private var ultimoTexto: String? = null
     private var contexto = AsesorContext()
+    /** Una conversación abierta desde el historial: su consulta guiada se rehace con el libro (`cargarConversacion` en la web). */
+    private var reconstruirConsulta = false
     private var contador = 0
     private fun nuevoId() = "msg-${System.currentTimeMillis()}-${contador++}"
 
@@ -198,6 +201,8 @@ class ModeloAsesor(
                 }
                 escribiendoId.value = null
                 conversacionId.value = c.id; recordar = c.recordar; contexto = AsesorContext(); historialAbierto.value = false
+                // Aquí no están las cuentas: la consulta en curso se rehace al enviar el próximo mensaje.
+                reconstruirConsulta = true
             }
             cargandoConversacion.value = false
         }
@@ -259,6 +264,7 @@ class ModeloAsesor(
         if (t.isEmpty() || pensando.value) return
         // El historial que ve la IA es el anterior a esta pregunta, como `messages.slice(-5)` en la web.
         val historial = mensajes.value.map { TurnoChat(it.id, if (it.esUsuario) "user" else "bot", it.texto) }
+        val textosPrevios = mensajes.value.filter { it.esUsuario }.map { it.texto }
         if (esReintento) mensajes.update { if (it.lastOrNull()?.esUsuario == false) it.dropLast(1) else it }
         else MensajeAsesor(nuevoId(), true, t).let { u -> mensajes.update { it + u }; guardar(u) }
 
@@ -272,18 +278,26 @@ class ModeloAsesor(
                 val libro = vista.libro
                 val saldos = saldosPorCajita(libro.movimientos, libro.transacciones, idsPasivos(libro.cajitas))
                 val lexico = aprenderDe(libro.transacciones)
+                if (reconstruirConsulta && !esReintento) {
+                    reconstruirConsulta = false
+                    val reconstruida = withContext(Dispatchers.Default) { reconstruirConsultaDeuda(textosPrevios, libro.cajitas, saldos) }
+                    contexto = contexto.copy(conversacionDeuda = reconstruida)
+                }
+                // Mientras la consulta guiada espera un dato, la respuesta es para ella: ni la
+                // simulación ni la IA deben contestar por encima y dejarla colgada.
+                val consultaGuiadaActiva = contexto.conversacionDeuda?.pendiente != null && !deHallazgo
                 val propuesta = detectarPropuestaAsesor(t, libro.categorias, lexico)
                 suspend fun local() = withContext(Dispatchers.Default) {
                     responderAsesor(t, libro.transacciones, libro.cajitas, saldos, libro.categorias, lexico, contexto, vista.contexto.liquidez.disponibleDiarioCop)
                 }
-                val simulacion = if (deHallazgo) null else withContext(Dispatchers.Default) { simularPregunta(t, EntradaMotorFinanciero(libro, vista.hoy, vista.ajustes.periodo)) }
+                val simulacion = if (deHallazgo || consultaGuiadaActiva) null else withContext(Dispatchers.Default) { simularPregunta(t, EntradaMotorFinanciero(libro, vista.hoy, vista.ajustes.periodo)) }
                 // Una respuesta instantánea no dice nada sobre la IA: por eso no cambia el indicador a «Respuestas
                 // locales» (v11.13.3), que confundía al ver que la IA sí estaba.
                 if (simulacion != null) {
                     agregarBot(simulacion.respuesta, proveedor = "Luki"); limpiarEstado(); return@launch
                 }
                 // Los análisis («Dime mi resumen») los responde la IA con tarjetas y gráficas; el motor local queda de respaldo.
-                if (!esReintento && propuesta == null && !deHallazgo && !pideAnalisisIA(t)) {
+                if (!esReintento && (consultaGuiadaActiva || (propuesta == null && !deHallazgo && !pideAnalisisIA(t)))) {
                     val rapida = local()
                     if (!esRespuestaFallbackAsesor(rapida)) {
                         contexto = rapida.newContext
@@ -344,7 +358,7 @@ class ModeloAsesor(
 
     fun nuevaConversacion() {
         consulta?.cancel()
-        mensajes.value = emptyList(); limpiarEstado(); pensando.value = false; contexto = AsesorContext(); escribiendoId.value = null
+        mensajes.value = emptyList(); limpiarEstado(); pensando.value = false; contexto = AsesorContext(); reconstruirConsulta = false; escribiendoId.value = null
         conversacionId.value = null; historialAbierto.value = false
     }
 }

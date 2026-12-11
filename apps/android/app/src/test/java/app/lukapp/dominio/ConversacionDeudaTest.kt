@@ -223,6 +223,93 @@ class ConversacionDeudaTest {
         assertNull(r.action)
     }
 
+    // ── Frases de situación, montos con puntos y conversaciones reabiertas ──
+    private val visaSit = Cajita(id = "visa", nombre = "Visa Davivienda", icon = "CreditCard", tipo = "tarjeta", createdAt = "")
+    private val masterSit = Cajita(id = "master", nombre = "Mastercard Bancolombia", icon = "CreditCard", tipo = "tarjeta", createdAt = "")
+    private val deudasSit = listOf(visaSit, masterSit)
+    private val saldosSit = mapOf("visa" to 1_172_382L, "master" to 800_000L)
+    private val frase = "Tengo 600.000 en ahorros y espero que me llegue 1.400.000 en prima"
+    private val historialSit = listOf(
+        "Mira siento que tengo una deuda muy grande, ya viene diciembre y quiero ver como me puedo cuadrar y quitarme todas mis deudas, hoy me llega mi pago con prima pero no se si pagarlo todo",
+        "Pues el saldo son las de mis tarjetas de credito",
+    )
+
+    @Test fun laFraseExactaNuncaProponeRegistrar() {
+        val r = responder(frase, emptyMap(), emptyList(), AsesorContext())
+        assertNull(r.action)
+        assertNull(r.actions)
+        assertTrue(r.text.contains("no registré ningún movimiento"))
+        assertFalse(r.text.contains("\$600"))
+        assertNull(detectarMovimiento(frase, emptyList(), emptyList(), emptyList(), LEXICO_VACIO, AsesorContext(), AHORA).propuesta)
+    }
+
+    @Test fun conDeudasRegistradasLaFraseAbreLaConsulta() {
+        val r = responder(frase, saldosSit, deudasSit, AsesorContext())
+        assertNull(r.action)
+        assertEquals(2_000_000L, r.newContext.conversacionDeuda?.ahorros)
+        assertEquals(CampoDeuda.DEUDA, r.newContext.conversacionDeuda?.pendiente)
+        assertTrue(r.text.contains("no registré ningún movimiento"))
+        assertTrue(r.text.contains("Sumé **\$600.000** de ahorros y **\$1.400.000** de prima"))
+        assertTrue(r.text.contains("en total **\$1.972.382**"))
+        val sigue = responder("Sí", saldosSit, deudasSit, r.newContext)
+        assertEquals(1_972_382L, sigue.newContext.conversacionDeuda?.deuda)
+        assertEquals(CampoDeuda.RESERVA, sigue.newContext.conversacionDeuda?.pendiente)
+    }
+
+    @Test fun alReabrirLaConversacionSigueEsperandoLosAhorros() {
+        val estado = reconstruirConsultaDeuda(historialSit, deudasSit, saldosSit)
+        assertEquals(1_972_382L, estado?.deuda)
+        assertEquals(CampoDeuda.AHORROS, estado?.pendiente)
+        val r = responder(frase, saldosSit, deudasSit, AsesorContext(conversacionDeuda = estado))
+        assertEquals(2_000_000L, r.newContext.conversacionDeuda?.ahorros)
+        assertEquals(CampoDeuda.RESERVA, r.newContext.conversacionDeuda?.pendiente)
+        assertTrue(r.text.contains("Sumé **\$600.000** de ahorros y **\$1.400.000** de prima: **\$2.000.000**"))
+        assertTrue(r.text.contains("necesitas conservar"))
+        assertNull(r.action)
+        assertNull(r.actions)
+        assertTrue(responder("500 mil", saldosSit, deudasSit, r.newContext).text.contains("máximo **\$1.500.000**"))
+    }
+
+    @Test fun noReconstruyeConsultasCerradasNiOtrosTemas() {
+        assertNull(reconstruirConsultaDeuda(historialSit + "cancelar", deudasSit, saldosSit))
+        assertNull(reconstruirConsultaDeuda(listOf("Pagué 50 mil en comida", "cuanto gaste este mes"), deudasSit, saldosSit))
+        assertNull(reconstruirConsultaDeuda(historialSit + listOf("Tengo 2 millones de ahorros", "reserva 500 mil"), deudasSit, saldosSit))
+    }
+
+    @Test fun entiendeLaReservaDichaDeVariasFormas() {
+        for (texto in listOf("Tengo que guardar 500 mil", "Debo dejar 500 mil", "Quiero conservar 500.000")) {
+            assertEquals(texto, 500_000L, continuarDeuda(texto, ConversacionDeuda(deuda = 1_972_382, ahorros = 2_000_000, pendiente = CampoDeuda.RESERVA)).estado?.reserva)
+        }
+    }
+
+    @Test fun partirConservaPuntosYComasDeLosMontos() {
+        assertEquals(listOf("Tengo 600.000 en ahorros", "espero que me llegue 1.400.000 en prima"), partirEnMovimientos(frase))
+        assertEquals(listOf("Gasté 1,5 millones en arriendo", "20.000 en taxi", "3.500 en pan"), partirEnMovimientos("Gasté 1,5 millones en arriendo, 20.000 en taxi y 3.500 en pan"))
+        val r = detectarMovimiento("Gasté 600.000 en mercado y 1.400.000 en arriendo", emptyList(), emptyList(), emptyList(), LEXICO_VACIO, AsesorContext(), AHORA)
+        assertEquals(listOf(600_000L, 1_400_000L), r.propuesta?.actions?.map { it.amount })
+        assertFalse(r.propuesta!!.actions!!.any { it.description.contains("000") })
+    }
+
+    @Test fun mezclaDeMovimientoYSituacionSoloProponeElMovimiento() {
+        val r = detectarMovimiento("Gasté 50.000 en comida y tengo 200.000 en Nequi", emptyList(), emptyList(), emptyList(), LEXICO_VACIO, AsesorContext(), AHORA)
+        assertEquals(50_000L, r.propuesta?.action?.amount ?: r.propuesta?.actions?.firstOrNull()?.amount)
+        assertTrue(r.propuesta?.actions.orEmpty().isEmpty())
+    }
+
+    @Test fun ingresosQueYaPasaronSiSeProponenYLoFuturoNo() {
+        for (texto in listOf("Me pagaron la prima de 1.400.000", "Me llegó la prima de 1.400.000", "Recibí 600.000 de cesantías")) {
+            val r = detectarMovimiento(texto, emptyList(), emptyList(), emptyList(), LEXICO_VACIO, AsesorContext(), AHORA)
+            assertNotNull(texto, r.propuesta)
+            assertEquals(texto, "ingreso", r.intent.kind)
+        }
+        for (texto in listOf("Tengo que pagar 500 mil de arriendo", "Me van a pagar 2 millones el viernes", "Tengo 300.000 en Nequi", "Espero 1.400.000 de prima")) {
+            assertNull(texto, detectarMovimiento(texto, emptyList(), emptyList(), emptyList(), LEXICO_VACIO, AsesorContext(), AHORA).propuesta)
+            val r = responder(texto, emptyMap(), emptyList(), AsesorContext())
+            assertNull(texto, r.action)
+            assertNull(texto, r.actions)
+        }
+    }
+
     @Test fun esConsultaDeudaYRegistroExplicito() {
         assertTrue(esConsultaDeuda("Me recomiendas pagar la tarjeta"))
         assertFalse(esConsultaDeuda("Pagué la tarjeta de crédito"))

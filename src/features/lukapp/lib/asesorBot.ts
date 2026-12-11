@@ -8,7 +8,7 @@ import type { LexicoAprendido } from './aprendizaje';
 import type { CategoriaPersonal } from '../categorias';
 import { analizarTopesRenta } from './tributarioColombia';
 import { UVT_POR_DEFECTO } from './gmf';
-import { continuarDeuda, type ConversacionDeuda } from './conversacionDeuda';
+import { continuarDeuda, esFraseDeSituacion, type ConversacionDeuda } from './conversacionDeuda';
 
 export interface AsesorContext {
   ultimoAsunto: string | null;
@@ -80,6 +80,39 @@ export const esRespuestaFallbackAsesor = (respuesta: Pick<AsesorResponse, 'sugge
 
 // Las consultas dictadas suelen llegar sin signos de interrogación. Un monto
 // dentro de una decisión o un plan no demuestra que haya ocurrido un movimiento.
+/**
+ * Parte una frase en movimientos sobre el texto ORIGINAL. Partir el texto
+ * normalizado convertía «600.000» en «600 000»: cada mitad leía $600 y dejaba
+ * «000» en la descripción. Por eso la coma solo separa cuando no va pegada a
+ * una cifra («1,5 millones» queda entero).
+ */
+export function partirEnMovimientos(texto: string): string[] {
+  return texto
+    .split(/\s+y\s+|,(?!\d)|\s+e\s+|\s+luego\s+/i)
+    .map((p) => p.trim())
+    .filter((p) => normalizarNombre(p).length > 4);
+}
+
+/**
+ * Al abrir una conversación guardada, el asesor tiene que seguir donde iba.
+ * Sin esto, una respuesta como «tengo 600 mil en ahorros» llegaba sin la
+ * pregunta que contestaba y se interpretaba como un gasto. Se repasan los
+ * mensajes de la persona por la misma puerta que en vivo; solo se conserva
+ * una consulta que siga esperando un dato.
+ */
+export function reconstruirConsultaDeuda(
+  textosUsuario: readonly string[],
+  cajitas: readonly Cajita[],
+  cajitasBalances: Record<string, number>,
+): ConversacionDeuda | undefined {
+  let estado: ConversacionDeuda | undefined;
+  for (const texto of textosUsuario) {
+    if (responderAyudaLukApp(texto) || clasificarAlcanceAsesor(texto) === 'tecnica-sin-finanzas') continue;
+    estado = continuarDeuda(texto, estado, cajitas, cajitasBalances).estado;
+  }
+  return estado?.pendiente ? estado : undefined;
+}
+
 function esConsultaOPlan(norm: string): boolean {
   return /\b(recomiendas?|recomendacion|aconsejas|consejo|conviene|deberia|debo|quiero saber|no se si|que hago|que haria|es mejor|mejor pago|si pago|si compro|si gasto|si ahorro|voy a|pienso|planeo|quisiera|quiero comprar|quiero pagar|tengo una deuda|tengo ahorrados?|no registres|no anotes)\b/.test(norm);
 }
@@ -140,16 +173,20 @@ export const detectarMovimiento = (
     norm.includes('cual') ||
     norm.includes('?') ||
     norm.includes('total') ||
-    norm.includes('dime');
+    norm.includes('dime') ||
+    (esFraseDeSituacion(norm) && /\d/.test(norm));
+
+  // El texto que se interpreta. Si una frase mezcla un movimiento con la
+  // situación de la persona («gasté 50 mil y tengo 200 mil en Nequi»), solo
+  // se interpreta el movimiento.
+  let textoMovimiento = texto;
 
   // Multi-Transaction NLP Router (ej. "gaste 50 en comida, 20 en transporte y 100 en cine")
   if (!isQuestion && !context._isRecursive) {
-    const separadores = / y |,| e | luego /;
-    const parts = norm
-      .split(separadores)
-      .map((p) => p.trim())
-      .filter((p) => p.length > 4);
-    const partsWithNumbers = parts.filter((p) => /\d/.test(p));
+    const parts = partirEnMovimientos(texto);
+    const conCifras = parts.filter((p) => /\d/.test(p));
+    const partsWithNumbers = conCifras.filter((p) => !esFraseDeSituacion(normalizarNombre(p)));
+    if (conCifras.length > 1 && partsWithNumbers.length === 1) textoMovimiento = partsWithNumbers[0];
 
     if (partsWithNumbers.length > 1) {
       const allActions: ParsedTransaction[] = [];
@@ -158,8 +195,9 @@ export const detectarMovimiento = (
 
       let lastKind = 'gasto'; // Default propagation
       for (const part of partsWithNumbers) {
+        const normParte = normalizarNombre(part);
         const partToParse =
-          part.includes('gaste') || part.includes('pague') || part.includes('me pagaron')
+          normParte.includes('gaste') || normParte.includes('pague') || normParte.includes('me pagaron')
             ? part
             : (lastKind === 'ingreso' ? 'me pagaron ' : 'gaste ') + part;
 
@@ -198,7 +236,7 @@ export const detectarMovimiento = (
   }
 
   // Single Transaction
-  const intent = parseTransaction(texto, cuentasParaElegir, categorias, lexico, transacciones);
+  const intent = parseTransaction(textoMovimiento, cuentasParaElegir, categorias, lexico, transacciones);
 
   if (intent.amount && intent.amount > 0 && intent.category === 'otros' && context.ultimoAsunto) {
     intent.category = context.ultimoAsunto;
@@ -299,6 +337,12 @@ export function responderAsesor(
       newContext,
     };
   }
+  if (esFraseDeSituacion(norm) && /\d/.test(norm)) {
+    return {
+      text: 'Entendido: me cuentas cómo estás, no algo que ya pasó, así que no registré ningún movimiento. Si quieres comparar ese dinero con tus deudas, escribe «quiero pagar mis deudas». Para registrar algo que ya ocurrió, escribe por ejemplo «Me pagaron la prima de 1.400.000».',
+      newContext,
+    };
+  }
 
   // 0. Multi-Query NLP Router (ej. "cuanto tengo en cuentas y cuanto gaste en rappi")
   if (
@@ -309,14 +353,16 @@ export function responderAsesor(
     !norm.includes('ayer') &&
     !norm.includes('hoy')
   ) {
-    const parts = norm.split(' y ');
+    // Se parte el texto original: el normalizado ya perdió los puntos de miles.
+    const parts = texto.split(/\s+y\s+/i).map((p) => p.trim());
+    const normParts = parts.map(normalizarNombre);
     // Intentar partir la oración en dos preguntas completas si son suficientemente largas
-    if (parts.length === 2 && parts[0].length > 6 && parts[1].length > 6) {
+    if (parts.length === 2 && normParts[0].length > 6 && normParts[1].length > 6) {
       const p1 = parts[0];
       // Restauramos la intención natural a la segunda parte (ej. si la parte 1 es "dime mi saldo", la 2 es "cuanto gaste en comida")
-      const p2 = parts[1].includes('cuanto')
+      const p2 = normParts[1].includes('cuanto')
         ? parts[1]
-        : parts[0].includes('cuanto')
+        : normParts[0].includes('cuanto')
           ? 'cuanto ' + parts[1]
           : parts[1];
 

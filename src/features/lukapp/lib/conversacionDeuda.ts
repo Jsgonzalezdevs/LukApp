@@ -134,6 +134,21 @@ export function esConsultaDeuda(texto: string): boolean {
     !esRegistroExplicito(texto) && !/\b(cuanto gaste|cuanto he gastado|resumen|saldo de mis cuentas)\b/.test(norm);
 }
 
+const RE_SITUACION_FUTURA = /\b(espero|esperando|me va a llegar|me van a llegar|me van a pagar|me van a consignar|me llegue|me lleguen|me llegara|me caiga|va a llegar|van a llegar|recibire|voy a recibir|me deben|tengo que)\b/;
+const RE_TENENCIA = /\btengo\s+(?:(?:como|unos?|mas o menos|casi|apenas|solo|ya)\s+)*\d/;
+const RE_TENENCIA_EN_LUGAR = /\btengo\b.*\ben (?:mis |los |las |la |mi |el )?(?:ahorros?|cuentas?|banco|nequi|daviplata|efectivo|cajitas?|bolsillos?)\b/;
+const RE_MOVIMIENTO_HECHO = /\b(gaste|pague|compre|recibi|me pagaron|me llego|me llegaron|me consignaron|me cayo|me cayeron|transferi|abone|deposite|ahorre|saque|retire|registra|registrar|anota|anotar)\b/;
+
+/**
+ * «Tengo 600 mil en ahorros y espero 1,4 millones de prima» cuenta cómo está
+ * la persona; no dice que algo haya pasado. Proponer registrarlo crea gastos
+ * e ingresos que nunca ocurrieron, así que estas frases nunca son movimientos.
+ * Basta un verbo de algo ya hecho («gasté», «me llegó») para que no lo sea.
+ */
+export function esFraseDeSituacion(norm: string): boolean {
+  return (RE_SITUACION_FUTURA.test(norm) || RE_TENENCIA.test(norm) || RE_TENENCIA_EN_LUGAR.test(norm)) && !RE_MOVIMIENTO_HECHO.test(norm);
+}
+
 export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, cajitas: readonly Cajita[] = [], balances: Record<string, number> = {}): {
   estado?: ConversacionDeuda;
   respuesta: string | null;
@@ -142,13 +157,22 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
   if (/^(cancelar|salir|otro tema|dime mi resumen|resumen|dime mi saldo|cuanto he gastado)[?.!]*$/.test(norm) || esRegistroExplicito(texto)) {
     return { respuesta: null };
   }
-  if (!anterior && !esConsultaDeuda(texto)) return { respuesta: null };
+  const registradas = deudasRegistradas(cajitas, balances);
+  // Quien cuenta el dinero que tiene y además tiene deudas registradas casi
+  // siempre está pensando en pagarlas: se abre la consulta con ese dato ya
+  // puesto en vez de tratarlo como un gasto o pedírselo otra vez.
+  const empiezaPorDisponible = !anterior && !esConsultaDeuda(texto) && registradas.length > 0 &&
+    esFraseDeSituacion(norm) && leerDineroDisponible(normalizarImportes(texto)).length > 0;
+  if (!anterior && !esConsultaDeuda(texto) && !empiezaPorDisponible) return { respuesta: null };
   const estado: ConversacionDeuda = { ...anterior };
   if (/\b(contrato|desempleo|sin trabajo)\b/.test(norm)) estado.ingresosInciertos = true;
 
   let recibidos = 0;
   let fuente = '';
-  if (anterior?.pendiente === 'ahorros' && /\b(cajita|ahorro|ahorros|cuenta)\b/.test(norm)) {
+  // Una cifra escrita manda sobre el saldo de una cajita con nombre parecido
+  // («600 mil en ahorros» con una cajita llamada «Ahorros» no se suma dos veces).
+  const fuentesDinero = leerDineroDisponible(normalizarImportes(texto));
+  if (anterior?.pendiente === 'ahorros' && fuentesDinero.length === 0 && /\b(cajita|ahorro|ahorros|cuenta)\b/.test(norm)) {
     const coincidencias = cajitas.filter(c => c.archivedAt === null &&
       ['cuenta', 'cajita'].includes(c.tipo) &&
       (` ${norm} `).includes(` ${normalizarNombre(c.nombre)} `));
@@ -167,7 +191,6 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
       fuente = `Tomé **$${saldo.toLocaleString('es-CO')}** del saldo registrado en «${cajita.nombre}». Solo lo uso para comparar; no moví dinero.\n\n`;
     }
   }
-  const registradas = deudasRegistradas(cajitas, balances);
   if (estado.deuda === undefined && (!anterior || anterior.pendiente === 'deuda')) {
     const eleccion = elegirDeudasRegistradas(norm, registradas, anterior?.pendiente === 'deuda');
     if (eleccion && 'ambiguas' in eleccion) {
@@ -196,7 +219,6 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
       recibidos++;
     }
   }
-  const fuentesDinero = leerDineroDisponible(normalizarImportes(texto));
   if (fuentesDinero.length > 0) {
     const total = fuentesDinero.reduce((suma, f) => suma + f.monto, 0);
     estado.ahorros = total;
@@ -214,7 +236,7 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
     const etiqueta = {
       deuda: '(?:(?:el |mi |la )?(?:deuda|saldo(?: total)?(?: pendiente)?)|debo)',
       ahorros: '(?:(?:mis |los )?ahorros|tengo ahorrados?|he ahorrado|(?:mi |la )?prima|tengo disponibles?)',
-      reserva: '(?:(?:mi |la )?reserva|necesito conservar|quiero conservar|necesito guardar)',
+      reserva: '(?:(?:mi |la )?reserva|(?:necesito|quiero|tengo que|debo) (?:conservar|guardar|dejar))',
     }[campo];
     const valor = normalizarImportes(texto).match(new RegExp(`(?:^|[,;\\n]\\s*)${etiqueta}\\s*(?:es|son|de|:)?\\s*(.+?)(?=[,;]\\s*[a-z]|$)`))?.[1];
     const monto = valor === undefined ? null : leerMontoConversacion(valor.replace(/[.!]$/, '').trim());
@@ -240,7 +262,9 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
   const resumen = [estado.deuda === undefined ? '' : `Deuda: **${cop(estado.deuda)}**.`, estado.ahorros === undefined ? '' : `Ahorros: **${cop(estado.ahorros)}**.`, estado.reserva === undefined ? '' : `Reserva: **${cop(estado.reserva)}**.`].filter(Boolean).join(' ');
   const contexto = estado.ingresosInciertos && !anterior ? ' Como mencionaste tu contrato o una situación laboral que puede afectar tus ingresos, incluiremos el dinero que necesitas conservar.' : '';
   if (pendiente) {
-    const inicio = !anterior
+    const inicio = empiezaPorDisponible
+      ? 'Entendido: no registré ningún movimiento, lo tomo como el dinero con el que cuentas. Podemos compararlo con lo que debes y conservar dinero para tus compromisos.'
+      : !anterior
       ? 'Podemos comparar pagar la deuda con tus ahorros y conservar dinero para tus compromisos.'
       : recibidos > 0 ? (correccion ? 'Listo, corregí el dato anterior.' : 'Gracias, ya tengo ese dato.')
         : `No pude identificar con seguridad ese monto. Puedes responder, por ejemplo, ${EJEMPLOS[anterior.pendiente ?? 'deuda']}.`;

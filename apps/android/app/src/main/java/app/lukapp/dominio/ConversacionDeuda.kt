@@ -106,7 +106,7 @@ private val RE_ENVOLTURA_RESPUESTA = js("""^(?:son|es|serian|seria|en total son|
 private val ETIQUETAS_CAMPO: List<Pair<CampoDeuda, String>> = listOf(
     CampoDeuda.DEUDA to """(?:(?:el |mi |la )?(?:deuda|saldo(?: total)?(?: pendiente)?)|debo)""",
     CampoDeuda.AHORROS to """(?:(?:mis |los )?ahorros|tengo ahorrados?|he ahorrado|(?:mi |la )?prima|tengo disponibles?)""",
-    CampoDeuda.RESERVA to """(?:(?:mi |la )?reserva|necesito conservar|quiero conservar|necesito guardar)""",
+    CampoDeuda.RESERVA to """(?:(?:mi |la )?reserva|(?:necesito|quiero|tengo que|debo) (?:conservar|guardar|dejar))""",
 )
 private val RE_DATO_ETIQUETADO: List<Pair<CampoDeuda, Regex>> = ETIQUETAS_CAMPO.map { (campo, etiqueta) ->
     campo to js("""(?:^|[,;\n]\s*)""" + etiqueta + """\s*(?:es|son|de|:)?\s*(.+?)(?=[,;]\s*[a-z]|$)""")
@@ -211,6 +211,19 @@ private fun elegirDeudasRegistradas(norm: String, registradas: List<DeudaRegistr
     return null
 }
 
+private val RE_SITUACION_FUTURA = js("""\b(espero|esperando|me va a llegar|me van a llegar|me van a pagar|me van a consignar|me llegue|me lleguen|me llegara|me caiga|va a llegar|van a llegar|recibire|voy a recibir|me deben|tengo que)\b""")
+private val RE_TENENCIA = js("""\btengo\s+(?:(?:como|unos?|mas o menos|casi|apenas|solo|ya)\s+)*\d""")
+private val RE_TENENCIA_EN_LUGAR = js("""\btengo\b.*\ben (?:mis |los |las |la |mi |el )?(?:ahorros?|cuentas?|banco|nequi|daviplata|efectivo|cajitas?|bolsillos?)\b""")
+private val RE_MOVIMIENTO_HECHO = js("""\b(gaste|pague|compre|recibi|me pagaron|me llego|me llegaron|me consignaron|me cayo|me cayeron|transferi|abone|deposite|ahorre|saque|retire|registra|registrar|anota|anotar)\b""")
+
+/**
+ * Origen: `conversacionDeuda.ts` (`esFraseDeSituacion`). «Tengo 600 mil en ahorros y espero
+ * 1,4 millones de prima» cuenta cómo está la persona, no algo que pasó: nunca es un movimiento.
+ */
+fun esFraseDeSituacion(norm: String): Boolean =
+    (RE_SITUACION_FUTURA.containsMatchIn(norm) || RE_TENENCIA.containsMatchIn(norm) || RE_TENENCIA_EN_LUGAR.containsMatchIn(norm)) &&
+        !RE_MOVIMIENTO_HECHO.containsMatchIn(norm)
+
 /**
  * Origen: `conversacionDeuda.ts` (`continuarDeuda`). Conversación guiada: pregunta de a un
  * dato (deuda, ahorros, reserva) y al final compara sin mover dinero ni calcular intereses.
@@ -225,13 +238,21 @@ fun continuarDeuda(
     if (RE_SALIDA_CONVERSACION.containsMatchIn(norm) || esRegistroExplicito(texto)) {
         return ResultadoDeuda(null, null)
     }
-    if (anterior == null && !esConsultaDeuda(texto)) return ResultadoDeuda(null, null)
+    val registradas = deudasRegistradas(cajitas, balances)
+    val textoImportes = normalizarImportes(texto)
+    // Quien cuenta el dinero que tiene y además tiene deudas registradas casi siempre está
+    // pensando en pagarlas: se abre la consulta con ese dato ya puesto.
+    val empiezaPorDisponible = anterior == null && !esConsultaDeuda(texto) && registradas.isNotEmpty() &&
+        esFraseDeSituacion(norm) && leerDineroDisponible(textoImportes).isNotEmpty()
+    if (anterior == null && !esConsultaDeuda(texto) && !empiezaPorDisponible) return ResultadoDeuda(null, null)
     var estado = anterior ?: ConversacionDeuda()
     if (RE_INGRESOS_INCIERTOS.containsMatchIn(norm)) estado = estado.copy(ingresosInciertos = true)
 
     var recibidos = 0
     var fuente = ""
-    if (anterior?.pendiente == CampoDeuda.AHORROS && RE_MENCIONA_CAJITA.containsMatchIn(norm)) {
+    // Una cifra escrita manda sobre el saldo de una cajita con nombre parecido.
+    val fuentesDinero = leerDineroDisponible(textoImportes)
+    if (anterior?.pendiente == CampoDeuda.AHORROS && fuentesDinero.isEmpty() && RE_MENCIONA_CAJITA.containsMatchIn(norm)) {
         val coincidencias = cajitas.filter { c ->
             c.archivedAt == null &&
                 (c.tipo == TipoCajita.CUENTA || c.tipo == TipoCajita.CAJITA) &&
@@ -251,7 +272,6 @@ fun continuarDeuda(
             fuente = "Tomé **${cop(saldo)}** del saldo registrado en «${cajita.nombre}». Solo lo uso para comparar; no moví dinero.\n\n"
         }
     }
-    val registradas = deudasRegistradas(cajitas, balances)
     if (estado.deuda == null && (anterior == null || anterior.pendiente == CampoDeuda.DEUDA)) {
         when (val eleccion = elegirDeudasRegistradas(norm, registradas, anterior?.pendiente == CampoDeuda.DEUDA)) {
             is EleccionDeuda.Ambiguas -> return ResultadoDeuda(
@@ -273,7 +293,6 @@ fun continuarDeuda(
             null -> Unit
         }
     }
-    val textoImportes = normalizarImportes(texto)
     val correccion = RE_CORRECCION.find(textoImportes)
     if (correccion != null) {
         val montoCorregido = leerMontoConversacion(correccion.groupValues[1].reemplazarPrimero(RE_COLA_PUNTUACION, "").trimJs())
@@ -283,7 +302,6 @@ fun continuarDeuda(
             recibidos++
         }
     }
-    val fuentesDinero = leerDineroDisponible(textoImportes)
     if (fuentesDinero.isNotEmpty()) {
         val total = fuentesDinero.sumOf { it.monto }
         estado = estado.copy(ahorros = total, ultimoCampo = CampoDeuda.AHORROS)
@@ -324,7 +342,8 @@ fun continuarDeuda(
     ).filter { it.isNotEmpty() }.joinToString(" ")
     val contexto = if (estado.ingresosInciertos == true && anterior == null) " Como mencionaste tu contrato o una situación laboral que puede afectar tus ingresos, incluiremos el dinero que necesitas conservar." else ""
     if (pendiente != null) {
-        val inicio = if (anterior == null) "Podemos comparar pagar la deuda con tus ahorros y conservar dinero para tus compromisos."
+        val inicio = if (empiezaPorDisponible) "Entendido: no registré ningún movimiento, lo tomo como el dinero con el que cuentas. Podemos compararlo con lo que debes y conservar dinero para tus compromisos."
+        else if (anterior == null) "Podemos comparar pagar la deuda con tus ahorros y conservar dinero para tus compromisos."
         else if (recibidos > 0) (if (correccion != null) "Listo, corregí el dato anterior." else "Gracias, ya tengo ese dato.")
         else "No pude identificar con seguridad ese monto. Puedes responder, por ejemplo, ${EJEMPLOS.getValue(anterior.pendiente ?: CampoDeuda.DEUDA)}."
         return ResultadoDeuda(

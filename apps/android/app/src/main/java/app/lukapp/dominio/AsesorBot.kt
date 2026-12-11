@@ -142,8 +142,36 @@ data class DeteccionMovimiento(
 )
 
 private val RE_NEGACION_MOVIMIENTO = js("""\b(no gaste|no pague|no compre|mi sueldo|gano)\b""")
-private val RE_SEPARADORES_MOVIMIENTO = js(""" y |,| e | luego """)
+private val RE_SEPARADORES_MOVIMIENTO = js("""\s+y\s+|,(?!\d)|\s+e\s+|\s+luego\s+""", "i")
+private val RE_SEPARADOR_PREGUNTAS = js("""\s+y\s+""", "i")
 private val RE_DIGITO = js("""\d""")
+
+/**
+ * Origen: `asesorBot.ts` (`partirEnMovimientos`). Parte sobre el texto ORIGINAL: el
+ * normalizado convertía «600.000» en «600 000». La coma solo separa si no va pegada a una cifra.
+ */
+fun partirEnMovimientos(texto: String): List<String> =
+    texto.split(RE_SEPARADORES_MOVIMIENTO)
+        .map { it.trimJs() }
+        .filter { normalizarNombre(it).length > 4 }
+
+/**
+ * Origen: `asesorBot.ts` (`reconstruirConsultaDeuda`). Al abrir una conversación guardada el
+ * asesor sigue donde iba: repasa los mensajes de la persona por la misma puerta que en vivo y
+ * solo conserva una consulta que siga esperando un dato.
+ */
+fun reconstruirConsultaDeuda(
+    textosUsuario: List<String>,
+    cajitas: List<Cajita>,
+    cajitasBalances: Map<String, Long>,
+): ConversacionDeuda? {
+    var estado: ConversacionDeuda? = null
+    for (texto in textosUsuario) {
+        if (responderAyudaLukApp(texto) != null || clasificarAlcanceAsesor(texto) == AlcanceAsesor.TECNICA_SIN_FINANZAS) continue
+        estado = continuarDeuda(texto, estado, cajitas, cajitasBalances).estado
+    }
+    return estado?.takeIf { it.pendiente != null }
+}
 
 /** Las claves que `Object.entries` de JS pone primero: enteros canónicos, en orden ascendente. */
 private fun esIndiceJs(clave: String): Boolean =
@@ -195,15 +223,18 @@ fun detectarMovimiento(
             norm.contains("cual") ||
             norm.contains("?") ||
             norm.contains("total") ||
-            norm.contains("dime")
+            norm.contains("dime") ||
+            (esFraseDeSituacion(norm) && RE_DIGITO.containsMatchIn(norm))
+
+    // Si la frase mezcla un movimiento con la situación de la persona, solo se interpreta el movimiento.
+    var textoMovimiento = texto
 
     // Multi-Transaction NLP Router (ej. "gaste 50 en comida, 20 en transporte y 100 en cine")
     if (!isQuestion && !context.esRecursivo) {
-        val parts = norm
-            .split(RE_SEPARADORES_MOVIMIENTO)
-            .map { it.trimJs() }
-            .filter { it.length > 4 }
-        val partsWithNumbers = parts.filter { RE_DIGITO.containsMatchIn(it) }
+        val parts = partirEnMovimientos(texto)
+        val conCifras = parts.filter { RE_DIGITO.containsMatchIn(it) }
+        val partsWithNumbers = conCifras.filter { !esFraseDeSituacion(normalizarNombre(it)) }
+        if (conCifras.size > 1 && partsWithNumbers.size == 1) textoMovimiento = partsWithNumbers[0]
 
         if (partsWithNumbers.size > 1) {
             val allActions = mutableListOf<ParsedTransaction>()
@@ -211,8 +242,9 @@ fun detectarMovimiento(
 
             var lastKind = "gasto" // Default propagation
             for (part in partsWithNumbers) {
+                val normParte = normalizarNombre(part)
                 val partToParse =
-                    if (part.contains("gaste") || part.contains("pague") || part.contains("me pagaron")) part
+                    if (normParte.contains("gaste") || normParte.contains("pague") || normParte.contains("me pagaron")) part
                     else (if (lastKind == "ingreso") "me pagaron " else "gaste ") + part
 
                 var subIntent = parseTransaction(partToParse, cuentasParaElegir, categorias, lexico, transacciones, hoyParser)
@@ -244,7 +276,7 @@ fun detectarMovimiento(
     }
 
     // Single Transaction
-    var intent = parseTransaction(texto, cuentasParaElegir, categorias, lexico, transacciones, hoyParser)
+    var intent = parseTransaction(textoMovimiento, cuentasParaElegir, categorias, lexico, transacciones, hoyParser)
 
     val montoIntent = intent.amount
     if (montoIntent != null && montoIntent > 0 && intent.category == "otros" && !context.ultimoAsunto.isNullOrEmpty()) {
@@ -539,6 +571,12 @@ fun responderAsesor(
             newContext,
         )
     }
+    if (esFraseDeSituacion(norm) && RE_DIGITO.containsMatchIn(norm)) {
+        return AsesorResponse(
+            "Entendido: me cuentas cómo estás, no algo que ya pasó, así que no registré ningún movimiento. Si quieres comparar ese dinero con tus deudas, escribe «quiero pagar mis deudas». Para registrar algo que ya ocurrió, escribe por ejemplo «Me pagaron la prima de 1.400.000».",
+            newContext,
+        )
+    }
 
     val hoy = bogotaDate(ahora)
     val (anioHoy, mesHoy, diaHoy) = hoy.split("-").map { it.toInt() }
@@ -553,13 +591,15 @@ fun responderAsesor(
         !norm.contains("ayer") &&
         !norm.contains("hoy")
     ) {
-        val parts = norm.split(" y ")
+        // Se parte el texto original: el normalizado ya perdió los puntos de miles.
+        val parts = texto.split(RE_SEPARADOR_PREGUNTAS).map { it.trimJs() }
+        val normParts = parts.map { normalizarNombre(it) }
         // Intentar partir la oración en dos preguntas completas si son suficientemente largas
-        if (parts.size == 2 && parts[0].length > 6 && parts[1].length > 6) {
+        if (parts.size == 2 && normParts[0].length > 6 && normParts[1].length > 6) {
             val p1 = parts[0]
             // Restauramos la intención natural a la segunda parte (ej. si la parte 1 es "dime mi saldo", la 2 es "cuanto gaste en comida")
-            val p2 = if (parts[1].contains("cuanto")) parts[1]
-            else if (parts[0].contains("cuanto")) "cuanto " + parts[1]
+            val p2 = if (normParts[1].contains("cuanto")) parts[1]
+            else if (normParts[0].contains("cuanto")) "cuanto " + parts[1]
             else parts[1]
 
             val r1 = responderAsesor(p1, transacciones, cajitas, cajitasBalances, categorias, lexico, context.copy(esRecursivo = true), disponibleDiarioCop, ahora, azar)
