@@ -43,7 +43,13 @@ data class OpcionesDeuda(val gastoMensualCop: Long? = null)
  * Origen: `conversacionDeuda.ts` (`RespuestaDeuda`). `estado` nulo = la conversación terminó o no
  * empezó; `sugerencias` son los atajos que tienen sentido en este paso.
  */
-data class ResultadoDeuda(val estado: ConversacionDeuda?, val respuesta: String?, val sugerencias: List<String>? = null)
+data class ResultadoDeuda(
+    val estado: ConversacionDeuda?,
+    val respuesta: String?,
+    val sugerencias: List<String>? = null,
+    /** El mensaje no respondió la pregunta pendiente («¿eres una IA?»): con IA disponible lo contesta el modelo. */
+    val noEntendio: Boolean = false,
+)
 
 /**
  * `valor.toLocaleString('es-CO')` de un entero: miles con punto, sin importar el locale del
@@ -73,6 +79,7 @@ private val NO_ENTENDI: Map<CampoDeuda, String> = mapOf(
 )
 
 private val RE_PIDE_AYUDA_RESERVA = js("""\b(no se|ni idea|no tengo idea|no estoy segur[oa]|no sabria|ayudame|tu dime|dime tu|que me recomiendas|cuanto deberia|cuanto me recomiendas|calculalo|calcula tu)\b""")
+private val RE_SEGUIR = js("""^(seguir|sigamos|continuar|continuemos|volvamos|retomemos|seguir con (?:mi|la) consulta|sigamos con (?:mi|la) consulta)$""")
 private val RE_ACEPTA_SUGERENCIA = js("""^(si|dale|ok|okay|listo|de una|claro|me parece|perfecto|esta bien|bueno|va|hagale|si gracias|si porfa|si por favor|si dale)$""")
 private val RE_COMPRA = js("""\b(comprar\w*|compra|regal\w*|cuesta|cuestan|costando|cuestando|sale en|precio)\b""")
 private val RE_OBJETO_COMPRA = js("""\b(?:comprar\w*|regalar\w*)\s+(?:(?:a|para) (?:mis?|tus?|sus?) \w+\s+)?(un|una|unos|unas|el|la|los|las)\s+([a-z0-9]+(?:\s+(?!(?:para|que|de|del|por|en|y|como|a|al)\b)[a-z0-9]+)?)""")
@@ -405,6 +412,8 @@ fun continuarDeuda(
     // Los datos que llegaron en este mensaje y los que ya quedaron explicados con su propia
     // frase: solo se confirma lo nuevo, sin repetir el resumen.
     val cambios = mutableSetOf<CampoDeuda>()
+    // Mensajes que no traen un dato nuevo pero sí se entendieron («sigamos»).
+    var reconocido = false
     val explicados = mutableSetOf<CampoDeuda>()
     var fuente = ""
     // Lo que se guarda para gastos siempre lleva encima los compromisos ya anotados. Una deuda
@@ -459,7 +468,28 @@ fun continuarDeuda(
             }
             null -> Unit
         }
+    } else if (anterior?.pendiente != null && estado.deuda != null) {
+        // La deuda ya está, pero la persona aclara cuál es («son las de mis tarjetas»). Si es la
+        // misma, se le confirma; si es otra, se cambia. Nunca es un «no entendí».
+        val eleccion = elegirDeudasRegistradas(norm, registradas, false)
+        if (eleccion is EleccionDeuda.Elegidas) {
+            val total = eleccion.deudas.sumOf { it.saldo }
+            val ids = eleccion.deudas.map { it.cajita.id }
+            val previas = estado.deudaIds.orEmpty()
+            val mismas = estado.deuda == total && ids.size == previas.size && ids.all { it in previas }
+            reconocido = true
+            if (mismas) {
+                fuente += "Sí, ya estoy usando el saldo de ${eleccion.descripcion}: **${cop(total)}**.\n\n"
+            } else {
+                val detalle = if (eleccion.deudas.size > 1) " (${listarDeudas(eleccion.deudas)})" else ""
+                fijar(CampoDeuda.DEUDA, total)
+                explicados += CampoDeuda.DEUDA
+                estado = estado.copy(deudaIds = ids)
+                fuente += "Listo, ahora tomo solo ${eleccion.descripcion}$detalle: **${cop(total)}**.\n\n"
+            }
+        }
     }
+    if (anterior?.pendiente != null && RE_SEGUIR.containsMatchIn(norm)) reconocido = true
     val correccion = RE_CORRECCION.find(textoImportes)
     if (correccion != null) {
         val montoCorregido = leerMontoConversacion(correccion.groupValues[1].reemplazarPrimero(RE_COLA_PUNTUACION, "").trimJs())
@@ -533,6 +563,7 @@ fun continuarDeuda(
 
     val pidioAyuda = pendiente == CampoDeuda.RESERVA && RE_PIDE_AYUDA_RESERVA.containsMatchIn(norm)
     val partes = mutableListOf<String>()
+    var noEntendio = false
     val ultimo = estado.ultimoCampo
     if (empiezaPorDisponible) {
         partes += "Entendido: no registré ningún movimiento, lo tomo como el dinero con el que cuentas. Revisemos cuánto de eso te conviene usar para pagar lo que debes."
@@ -541,8 +572,11 @@ fun continuarDeuda(
             (if (estado.ingresosInciertos == true) " Como mencionaste tu contrato o algo que puede afectar tus ingresos, vamos a cuidar el dinero que necesitas guardar." else "")
     } else if (correccion != null && cambios.isNotEmpty() && ultimo != null) {
         partes += "Listo, corregí ese dato: ahora es **${cop(valorDe(estado, ultimo)!!)}**."
-    } else if (cambios.isEmpty() && compromiso == null && !pidioAyuda) {
+    } else if (RE_SEGUIR.containsMatchIn(norm)) {
+        partes += "Dale, sigamos."
+    } else if (cambios.isEmpty() && compromiso == null && !pidioAyuda && !reconocido) {
         partes += NO_ENTENDI.getValue(anterior.pendiente ?: CampoDeuda.DEUDA)
+        noEntendio = true
     }
     if (fuente.isNotEmpty()) partes += fuente.trimJs()
     val confirmaciones = listOf(
@@ -559,5 +593,5 @@ fun continuarDeuda(
         }
     }
     if (anterior == null) partes += "Si en algún momento prefieres dejarlo, escribe «cancelar»."
-    return ResultadoDeuda(estado, partes.joinToString("\n\n"), sugerenciasDelPaso(pendiente, estado, registradas))
+    return ResultadoDeuda(estado, partes.joinToString("\n\n"), sugerenciasDelPaso(pendiente, estado, registradas), noEntendio)
 }

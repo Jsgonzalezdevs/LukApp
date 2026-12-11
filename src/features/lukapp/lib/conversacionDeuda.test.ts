@@ -352,3 +352,43 @@ describe('una conversación que suena a persona', () => {
     expect(r.estado?.compromisos).toBeUndefined();
   });
 });
+
+describe('aclaraciones a mitad de la consulta y preguntas aparte', () => {
+  const base = { icon: 'CreditCard', metaCop: null, tasaEaPct: null, archivedAt: null, createdAt: '' };
+  const visa: Cajita = { ...base, id: 'visa', nombre: 'Visa Davivienda', tipo: 'tarjeta' };
+  const master: Cajita = { ...base, id: 'master', nombre: 'Mastercard Bancolombia', tipo: 'tarjeta' };
+  const prestamo: Cajita = { ...base, id: 'prestamo', nombre: 'Préstamo mamá', tipo: 'deuda' };
+  const saldos = { visa: 1172382, master: 800000, prestamo: 500000 };
+  const limpio: AsesorContext = { ultimoAsunto: null, ultimaFecha: null };
+  const primero = 'Mira siento que tengo una deuda muy grande, ya viene diciembre y quiero ver como me puedo cuadrar y quitarme todas mis deudas, hoy me llega mi pago con prima pero no se si pagarlo todo';
+
+  it('«son las de mis tarjetas» después de tomar todas las deudas confirma en vez de no entender', () => {
+    const inicio = responderAsesor(primero, [], [visa, master], saldos, [], LEXICO_VACIO, limpio);
+    expect(inicio.newContext.conversacionDeuda).toMatchObject({ deuda: 1972382, pendiente: 'ahorros' });
+    const r = responderAsesor('Pues el saldo son las de mis tarjetas de credito', [], [visa, master], saldos, [], LEXICO_VACIO, inicio.newContext);
+    expect(r.text).not.toContain('no alcancé a entender');
+    expect(r.text).toContain('Sí, ya estoy usando el saldo de tus tarjetas de crédito: **$1.972.382**');
+    expect(r.text).toContain('¿Con cuánto dinero cuentas');
+    expect(r.sinRespuestaPropia).toBeUndefined();
+    expect(r.newContext.conversacionDeuda).toMatchObject({ deuda: 1972382, pendiente: 'ahorros' });
+  });
+  it('si también había un préstamo, «solo mis tarjetas» cambia la deuda', () => {
+    const inicio = responderAsesor(primero, [], [visa, master, prestamo], saldos, [], LEXICO_VACIO, limpio);
+    expect(inicio.newContext.conversacionDeuda?.deuda).toBe(2472382);
+    const r = responderAsesor('Pues el saldo son las de mis tarjetas de credito', [], [visa, master, prestamo], saldos, [], LEXICO_VACIO, inicio.newContext);
+    expect(r.text).toContain('Listo, ahora tomo solo tus tarjetas de crédito');
+    expect(r.newContext.conversacionDeuda).toMatchObject({ deuda: 1972382, deudaIds: ['visa', 'master'], pendiente: 'ahorros' });
+  });
+  it('una pregunta aparte se le pasa a la IA sin perder la consulta', () => {
+    const contexto: AsesorContext = { ...limpio, conversacionDeuda: { deuda: 1972382, pendiente: 'ahorros' } };
+    const r = responderAsesor('Eres una IA?', [], [visa, master], saldos, [], LEXICO_VACIO, contexto);
+    expect(r.sinRespuestaPropia).toBe(true);
+    // Si no hay IA, esta respuesta queda de respaldo y la consulta sigue esperando.
+    expect(r.text).toContain('¿Con cuánto dinero cuentas');
+    expect(r.newContext.conversacionDeuda).toMatchObject({ deuda: 1972382, pendiente: 'ahorros' });
+    const sigue = responderAsesor('Seguir con mi consulta', [], [visa, master], saldos, [], LEXICO_VACIO, r.newContext);
+    expect(sigue.text).toContain('Dale, sigamos.');
+    expect(sigue.sinRespuestaPropia).toBeUndefined();
+    expect(sigue.newContext.conversacionDeuda?.pendiente).toBe('ahorros');
+  });
+});

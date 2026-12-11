@@ -407,4 +407,44 @@ class ConversacionDeudaTest {
     @Test fun valeNoEsUnaCompra() {
         assertNull(continuarDeuda("vale, 500 mil", ConversacionDeuda(deuda = 900_000, ahorros = 2_000_000, pendiente = CampoDeuda.RESERVA)).estado?.compromisos)
     }
+
+    // ── Aclaraciones a mitad de la consulta y preguntas aparte ───────────────────────
+    private val prestamoAcl = Cajita(id = "prestamo", nombre = "Préstamo mamá", icon = "CreditCard", tipo = "deuda", createdAt = "")
+    private val saldosAcl = mapOf("visa" to 1_172_382L, "master" to 800_000L, "prestamo" to 500_000L)
+    private val primeroAcl = "Mira siento que tengo una deuda muy grande, ya viene diciembre y quiero ver como me puedo cuadrar y quitarme todas mis deudas, hoy me llega mi pago con prima pero no se si pagarlo todo"
+
+    @Test fun sonLasDeMisTarjetasConfirmaEnVezDeNoEntender() {
+        val inicio = responder(primeroAcl, saldosAcl, deudasSit, AsesorContext())
+        assertEquals(1_972_382L, inicio.newContext.conversacionDeuda?.deuda)
+        assertEquals(CampoDeuda.AHORROS, inicio.newContext.conversacionDeuda?.pendiente)
+        val r = responder("Pues el saldo son las de mis tarjetas de credito", saldosAcl, deudasSit, inicio.newContext)
+        assertFalse(r.text.contains("no alcancé a entender"))
+        assertTrue(r.text, r.text.contains("Sí, ya estoy usando el saldo de tus tarjetas de crédito: **\$1.972.382**"))
+        assertTrue(r.text.contains("¿Con cuánto dinero cuentas"))
+        assertFalse(r.sinRespuestaPropia)
+        assertEquals(CampoDeuda.AHORROS, r.newContext.conversacionDeuda?.pendiente)
+    }
+
+    @Test fun soloMisTarjetasCambiaLaDeudaSiHabiaUnPrestamo() {
+        val cajitas = deudasSit + prestamoAcl
+        val inicio = responder(primeroAcl, saldosAcl, cajitas, AsesorContext())
+        assertEquals(2_472_382L, inicio.newContext.conversacionDeuda?.deuda)
+        val r = responder("Pues el saldo son las de mis tarjetas de credito", saldosAcl, cajitas, inicio.newContext)
+        assertTrue(r.text.contains("Listo, ahora tomo solo tus tarjetas de crédito"))
+        assertEquals(1_972_382L, r.newContext.conversacionDeuda?.deuda)
+        assertEquals(listOf("visa", "master"), r.newContext.conversacionDeuda?.deudaIds)
+        assertEquals(CampoDeuda.AHORROS, r.newContext.conversacionDeuda?.pendiente)
+    }
+
+    @Test fun unaPreguntaAparteVaALaIASinPerderLaConsulta() {
+        val contexto = AsesorContext(conversacionDeuda = ConversacionDeuda(deuda = 1_972_382, pendiente = CampoDeuda.AHORROS))
+        val r = responder("Eres una IA?", saldosAcl, deudasSit, contexto)
+        assertTrue(r.sinRespuestaPropia)
+        assertTrue(r.text.contains("¿Con cuánto dinero cuentas"))
+        assertEquals(CampoDeuda.AHORROS, r.newContext.conversacionDeuda?.pendiente)
+        val sigue = responder("Seguir con mi consulta", saldosAcl, deudasSit, r.newContext)
+        assertTrue(sigue.text.contains("Dale, sigamos."))
+        assertFalse(sigue.sinRespuestaPropia)
+        assertEquals(CampoDeuda.AHORROS, sigue.newContext.conversacionDeuda?.pendiente)
+    }
 }

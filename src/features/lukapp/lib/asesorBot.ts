@@ -335,7 +335,9 @@ export function responderAsesor(
   const consulta = continuarDeuda(texto, context.conversacionDeuda, cajitas, cajitasBalances, opcionesDeuda(transacciones));
   newContext.conversacionDeuda = consulta.estado;
   if (consulta.respuesta) {
-    return { text: consulta.respuesta, newContext, suggestions: consulta.sugerencias ?? ['Cancelar'] };
+    // Lo que la consulta no entendió («¿eres una IA?») se le pasa a la IA; si
+    // no hay IA, esta misma respuesta queda de respaldo con la pregunta pendiente.
+    return { text: consulta.respuesta, newContext, suggestions: consulta.sugerencias ?? ['Cancelar'], ...(consulta.noEntendio ? { sinRespuestaPropia: true as const } : {}) };
   }
   if (/^(cancelar|salir|otro tema|terminar|terminar consulta)[.!?]*$/.test(norm)) {
     return { text: 'Cerramos la consulta. Puedes preguntarme por tus cuentas o registrar un movimiento.', newContext, suggestions: SUGERENCIAS_FALLBACK };

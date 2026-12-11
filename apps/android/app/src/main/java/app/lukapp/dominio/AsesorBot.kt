@@ -567,7 +567,9 @@ fun responderAsesor(
     val consulta = continuarDeuda(texto, context.conversacionDeuda, cajitas, cajitasBalances, opcionesDeuda(transacciones, ahora))
     newContext = newContext.copy(conversacionDeuda = consulta.estado)
     if (consulta.respuesta != null) {
-        return AsesorResponse(consulta.respuesta, newContext, suggestions = consulta.sugerencias ?: listOf("Cancelar"))
+        // Lo que la consulta no entendió («¿eres una IA?») se le pasa a la IA; si no hay IA, esta
+        // misma respuesta queda de respaldo con la pregunta pendiente.
+        return AsesorResponse(consulta.respuesta, newContext, suggestions = consulta.sugerencias ?: listOf("Cancelar"), sinRespuestaPropia = consulta.noEntendio)
     }
     if (RE_CANCELAR.containsMatchIn(norm)) {
         return AsesorResponse("Cerramos la consulta. Puedes preguntarme por tus cuentas o registrar un movimiento.", newContext, suggestions = SUGERENCIAS_FALLBACK)

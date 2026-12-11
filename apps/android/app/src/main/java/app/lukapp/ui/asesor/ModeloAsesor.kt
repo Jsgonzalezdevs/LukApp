@@ -312,8 +312,11 @@ class ModeloAsesor(
                         // El modelo redacta, pero lo que se puede guardar lo decide el parser: sin movimiento real no hay botón.
                         val deteccion = withContext(Dispatchers.Default) { detectarMovimiento(t, libro.transacciones, libro.cajitas, libro.categorias, lexico, contexto) }
                         contexto = deteccion.newContext
+                        // Si la IA contestó algo aparte en medio de la consulta de deudas, la consulta
+                        // sigue esperando: se ofrece volver a ella.
+                        val seguimientos = if (deteccion.newContext.conversacionDeuda?.pendiente != null) listOf("Seguir con mi consulta") + r.seguimientos else r.seguimientos
                         agregarBot(
-                            r.texto, r.seguimientos, r.proveedor,
+                            r.texto, seguimientos, r.proveedor,
                             // Lo que la persona escribió manda sobre lo que Luki propone.
                             propuesta = propuesta ?: convertirPropuestaSugerida(r.propuesta, vista.catalogo),
                             accion = if (propuesta != null) null else deteccion.propuesta?.action, acciones = if (propuesta != null) null else deteccion.propuesta?.actions,

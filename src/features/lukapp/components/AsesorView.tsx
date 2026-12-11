@@ -944,7 +944,11 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
                 text: textoRespuesta,
                 bloques: extraerBloquesIA(data),
                 hallazgo: extraerHallazgoIA(data),
-                suggestions: extraerSeguimientosIA(data),
+                // Si la IA contestó algo aparte en medio de la consulta de
+                // deudas, la consulta sigue esperando: se ofrece volver a ella.
+                suggestions: deteccion.newContext.conversacionDeuda?.pendiente
+                  ? ['Seguir con mi consulta', ...extraerSeguimientosIA(data)]
+                  : extraerSeguimientosIA(data),
                 provider: proveedor,
                 action: propuestaFinanciera ? undefined : deteccion.propuesta?.action,
                 actions: propuestaFinanciera ? undefined : deteccion.propuesta?.actions,

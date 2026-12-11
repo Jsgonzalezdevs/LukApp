@@ -35,6 +35,11 @@ export interface RespuestaDeuda {
   respuesta: string | null;
   /** Atajos que tienen sentido en este paso de la conversación. */
   sugerencias?: string[];
+  /**
+   * El mensaje no respondió la pregunta pendiente («¿eres una IA?»). Con IA
+   * disponible lo contesta el modelo y la consulta sigue esperando el dato.
+   */
+  noEntendio?: true;
 }
 
 const PREGUNTAS: Record<'deuda' | 'ahorros', string> = {
@@ -50,6 +55,7 @@ const NO_ENTENDI: Record<CampoDeuda, string> = {
 
 const RE_SALIDA = /^(cancelar|salir|otro tema|terminar|terminar consulta|gracias|muchas gracias|listo gracias|dime mi resumen|resumen|dime mi saldo|cuanto he gastado)[?.!]*$/;
 const RE_PIDE_AYUDA = /\b(no se|ni idea|no tengo idea|no estoy segur[oa]|no sabria|ayudame|tu dime|dime tu|que me recomiendas|cuanto deberia|cuanto me recomiendas|calculalo|calcula tu)\b/;
+const RE_SEGUIR = /^(seguir|sigamos|continuar|continuemos|volvamos|retomemos|seguir con (?:mi|la) consulta|sigamos con (?:mi|la) consulta)$/;
 const RE_ACEPTA = /^(si|dale|ok|okay|listo|de una|claro|me parece|perfecto|esta bien|bueno|va|hagale|si gracias|si porfa|si por favor|si dale)$/;
 const RE_COMPRA = /\b(comprar\w*|compra|regal\w*|cuesta|cuestan|costando|cuestando|sale en|precio)\b/;
 const RE_OBJETO_COMPRA = /\b(?:comprar\w*|regalar\w*)\s+(?:(?:a|para) (?:mis?|tus?|sus?) \w+\s+)?(un|una|unos|unas|el|la|los|las)\s+([a-z0-9]+(?:\s+(?!(?:para|que|de|del|por|en|y|como|a|al)\b)[a-z0-9]+)?)/;
@@ -312,6 +318,8 @@ export function continuarDeuda(
   // Los datos que llegaron en este mensaje y los que ya quedaron explicados
   // con su propia frase: solo se confirma lo nuevo, sin repetir el resumen.
   const cambios = new Set<CampoDeuda>();
+  // Mensajes que no traen un dato nuevo pero sí se entendieron («sigamos»).
+  let reconocido = false;
   const explicados = new Set<CampoDeuda>();
   let fuente = '';
   // Lo que se guarda para gastos siempre lleva encima los compromisos ya anotados.
@@ -363,7 +371,28 @@ export function continuarDeuda(
       estado.deudaIds = eleccion.elegidas.map((d) => d.cajita.id);
       fuente += `Tomé **${cop(total)}** del saldo registrado de ${eleccion.descripcion}${detalle}. Solo lo uso para comparar; no moví dinero.\n\n`;
     }
+  } else if (anterior?.pendiente && estado.deuda !== undefined) {
+    // La deuda ya está, pero la persona aclara cuál es («son las de mis
+    // tarjetas»). Si es la misma, se le confirma; si es otra, se cambia. Nunca
+    // es un «no entendí»: está hablando justo de lo que se está calculando.
+    const eleccion = elegirDeudasRegistradas(norm, registradas, false);
+    if (eleccion && 'elegidas' in eleccion) {
+      const total = eleccion.elegidas.reduce((suma, d) => suma + d.saldo, 0);
+      const ids = eleccion.elegidas.map((d) => d.cajita.id);
+      const mismas = estado.deuda === total && ids.length === (estado.deudaIds ?? []).length && ids.every((id) => estado.deudaIds?.includes(id));
+      reconocido = true;
+      if (mismas) {
+        fuente += `Sí, ya estoy usando el saldo de ${eleccion.descripcion}: **${cop(total)}**.\n\n`;
+      } else {
+        const detalle = eleccion.elegidas.length > 1 ? ` (${listarDeudas(eleccion.elegidas)})` : '';
+        fijar('deuda', total);
+        explicados.add('deuda');
+        estado.deudaIds = ids;
+        fuente += `Listo, ahora tomo solo ${eleccion.descripcion}${detalle}: **${cop(total)}**.\n\n`;
+      }
+    }
   }
+  if (anterior?.pendiente && RE_SEGUIR.test(norm)) reconocido = true;
   const correccion = normalizarImportes(texto).match(/^(?:no\s*[,;]?\s*)?(?:perdon\s*[,;]?\s*(?:eran?|son)?|eran?|corrijo|me equivoque\s*[,;]?\s*(?:eran?|son)?)\s*:?\s*(.+)$/);
   if (correccion) {
     const montoCorregido = leerMontoConversacion(correccion[1].replace(/[.!]$/, '').trim());
@@ -438,6 +467,7 @@ export function continuarDeuda(
 
   const pidioAyuda = pendiente === 'reserva' && RE_PIDE_AYUDA.test(norm);
   const partes: string[] = [];
+  let noEntendio = false;
   if (empiezaPorDisponible) {
     partes.push('Entendido: no registré ningún movimiento, lo tomo como el dinero con el que cuentas. Revisemos cuánto de eso te conviene usar para pagar lo que debes.');
   } else if (!anterior) {
@@ -445,8 +475,11 @@ export function continuarDeuda(
       (estado.ingresosInciertos ? ' Como mencionaste tu contrato o algo que puede afectar tus ingresos, vamos a cuidar el dinero que necesitas guardar.' : ''));
   } else if (correccion && cambios.size > 0 && estado.ultimoCampo) {
     partes.push(`Listo, corregí ese dato: ahora es **${cop(estado[estado.ultimoCampo]!)}**.`);
-  } else if (cambios.size === 0 && !compromiso && !pidioAyuda) {
+  } else if (RE_SEGUIR.test(norm)) {
+    partes.push('Dale, sigamos.');
+  } else if (cambios.size === 0 && !compromiso && !pidioAyuda && !reconocido) {
     partes.push(NO_ENTENDI[anterior.pendiente ?? 'deuda']);
+    noEntendio = true;
   }
   if (fuente) partes.push(fuente.trim());
   const confirmaciones = [
@@ -456,5 +489,5 @@ export function continuarDeuda(
   if (confirmaciones && !correccion) partes.push(confirmaciones);
   partes.push(pendiente === 'deuda' ? preguntaDeuda(registradas) : pendiente === 'ahorros' ? PREGUNTAS.ahorros : preguntaReserva(estado, opciones, pidioAyuda));
   if (!anterior) partes.push('Si en algún momento prefieres dejarlo, escribe «cancelar».');
-  return { estado, respuesta: partes.join('\n\n'), sugerencias: sugerenciasDelPaso(pendiente, estado, registradas) };
+  return { estado, respuesta: partes.join('\n\n'), sugerencias: sugerenciasDelPaso(pendiente, estado, registradas), ...(noEntendio ? { noEntendio: true as const } : {}) };
 }
