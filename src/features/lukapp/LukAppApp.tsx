@@ -776,6 +776,8 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
             mostrarProximosPagos={mostrarProximosPagos}
             onMostrarProximosPagos={setMostrarProximosPagos}
             esAdmin={esAdmin}
+            esPremium={esPremium}
+            onVerPremium={abrirBeneficiosPremium}
             onVolverAVerGuia={
               guiaBasicaAbierta
                 ? undefined

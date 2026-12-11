@@ -149,7 +149,7 @@ Importar extractos sirve para traer movimientos que faltan, no para corregir un 
 - Cambiar nombre: el nombre con el que te ven en el ranking (de 3 a 24 caracteres, único).
 - ID de cuenta con Copiar, Sincronizar y Cerrar sesión.
 - Restablecer contraseña: nueva contraseña (mínimo 6) y Guardar. Si la olvidaste, en la pantalla de entrada usa Recuperar contraseña.
-- Premium: Ver beneficios de Premium y luego Premium mensual o Premium anual. Incluye dictado por voz, respuestas con IA del Asesor, importar extractos, espacios compartidos, consejos con IA en Inicio y el Pulso Premium. Los cupos del plan se renuevan el día 1 de cada mes.
+- Premium: la tarjeta morada «Saca más de LukApp con Premium», arriba de todo en Más, abre los beneficios y los planes. En Cuenta y Premium, la tarjeta «Hazte Premium» va justo debajo del nombre, con Premium mensual o Premium anual y Ver beneficios de Premium. Incluye dictado por voz, respuestas con IA del Asesor, importar extractos, espacios compartidos, consejos con IA en Inicio y el Pulso Premium. Los cupos del plan se renuevan el día 1 de cada mes.
 - Zona de riesgo: Eliminar cuenta > Sí, eliminar mi cuenta. No se puede deshacer.`,
   },
   {

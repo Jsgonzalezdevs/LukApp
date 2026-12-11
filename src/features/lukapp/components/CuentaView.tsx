@@ -11,6 +11,7 @@ import {
   Loader2,
   Pencil,
   RefreshCw,
+  Sparkles,
   Trash2,
   User,
 } from 'lucide-react';
@@ -399,6 +400,27 @@ export const CuentaView: React.FC<CuentaViewProps> = ({
       ? { texto: `${cambiosPendientes} cambio${cambiosPendientes === 1 ? '' : 's'} por subir`, color: '#f59e0b' }
       : { texto: 'Todo bien', color: 'var(--fin-in)' };
 
+  // En Normal la tarjeta deja de ser un dato más y se vuelve la oferta: va de
+  // segunda, con borde morado, y los precios antes que la lista de lo que ya tienes.
+  const ofrecePremium = plan?.codigo === 'normal';
+  const chipsBeneficios = (beneficios: BeneficioPlan[]) => (
+    <div className="mt-2 flex flex-wrap gap-2" aria-label="Prestaciones incluidas">
+      {beneficiosActivos(beneficios).map((beneficio) => (
+        <span key={beneficio.clave} className="rounded-full bg-[var(--fin-soft)] px-3 py-1 text-[13px] font-semibold text-[var(--fin-ink-soft)]">{beneficio.titulo}</span>
+      ))}
+    </div>
+  );
+  const enlaceBeneficios = onVerBeneficios ? (
+    <button
+      type="button"
+      onClick={onVerBeneficios}
+      className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--fin-accent)] underline underline-offset-4"
+    >
+      Ver beneficios de Premium
+      <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+    </button>
+  ) : null;
+
   return (
     <section className={`flex flex-col gap-4 ${soloPlan ? '[&>:not([data-plan-premium])]:hidden' : ''}`}>
       <div className="flex items-center gap-3 rounded-[var(--fin-r-card)] bg-[var(--fin-card)] p-4">
@@ -461,6 +483,89 @@ export const CuentaView: React.FC<CuentaViewProps> = ({
         </form>
       ) : null}
 
+      {cuentaEmail ? (
+        <section
+          data-plan-premium
+          className={`rounded-[var(--fin-r-card)] bg-[var(--fin-card)] p-4 ${ofrecePremium ? 'border-2 border-[#8f32ff]/45 shadow-[0_18px_40px_-28px_rgba(143,50,255,0.8)]' : ''}`}
+          aria-live="polite"
+        >
+          <div className="flex items-start gap-3">
+            {ofrecePremium ? (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--fin-r-pill)] bg-[#261044] text-lime-200">
+                <Sparkles className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+              </span>
+            ) : (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--fin-r-pill)] bg-[var(--fin-soft)] text-[var(--fin-accent)]">
+                <CreditCard className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className={ofrecePremium ? 'text-[19px] font-semibold tracking-[-0.01em] text-[var(--fin-ink)]' : 'text-[15px] font-semibold text-[var(--fin-ink)]'}>
+                {ofrecePremium ? 'Hazte Premium' : 'Tu plan'}
+              </p>
+              {cargandoPlan && !plan ? (
+                <p className="mt-1 text-[13px] text-[var(--fin-ink-soft)]">Consultando tus beneficios…</p>
+              ) : plan ? (
+                plan.codigo === 'premium' ? (
+                  <>
+                    <p className="mt-1 text-[15px] text-[var(--fin-ink-soft)]">
+                      {`Premium${plan.suscripcion ? ` hasta ${fechaCorta(plan.suscripcion.venceEn)}` : ''}`}
+                    </p>
+                    <p className="mt-2 text-[13px] leading-relaxed text-[var(--fin-ink-faint)]">
+                      Estas son las prestaciones activas de tu Premium ahora mismo.
+                    </p>
+                    {chipsBeneficios(plan.beneficios)}
+                    {enlaceBeneficios}
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-1 text-[15px] leading-relaxed text-[var(--fin-ink-soft)]">
+                      Premium incluye {beneficiosActivos(plan.beneficiosPremium).length} prestaciones. Tu plan Normal sigue siendo gratis para siempre.
+                    </p>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => void iniciarCheckoutWompi('mensual')}
+                        disabled={pagandoCiclo !== null}
+                        className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--fin-r-control)] bg-[var(--fin-accent)] px-3 py-3 text-[15px] font-semibold text-[var(--fin-on-accent)] disabled:opacity-60"
+                      >
+                        {pagandoCiclo === 'mensual' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                        Premium mensual · {pesos(plan.preciosPremium.mensualCop)}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void iniciarCheckoutWompi('anual')}
+                        disabled={pagandoCiclo !== null}
+                        className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--fin-r-control)] bg-[var(--fin-soft)] px-3 py-3 text-[15px] font-semibold text-[var(--fin-ink)] disabled:opacity-60"
+                      >
+                        {pagandoCiclo === 'anual' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                        Premium anual · {pesos(plan.preciosPremium.anualCop)}
+                      </button>
+                    </div>
+                    {enlaceBeneficios}
+                    <p className="mt-4 text-[13px] leading-relaxed text-[var(--fin-ink-faint)]">
+                      Hoy tienes el plan Normal, con estas prestaciones:
+                    </p>
+                    {chipsBeneficios(plan.beneficios)}
+                  </>
+                )
+              ) : null}
+              {verificandoPago && plan?.codigo !== 'premium' ? (
+                <p className="mt-3 text-[13px] font-semibold text-[var(--fin-accent)]">
+                  Estamos verificando tu pago con Wompi. Esto puede tardar unos segundos.
+                </p>
+              ) : null}
+              {errorPlan ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <p className="text-[13px] font-semibold text-[var(--fin-out-ink)]">{errorPlan}</p>
+                  <button type="button" onClick={() => void cargarPlan()} className="text-[13px] font-semibold text-[var(--fin-accent)] underline">Reintentar</button>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <div className="rounded-[var(--fin-r-card)] bg-[var(--fin-card)] p-4">
         <p className="mb-2 text-[13px] font-semibold text-[var(--fin-ink-soft)]">ID de cuenta</p>
         <div className="flex items-center gap-2">
@@ -483,90 +588,6 @@ export const CuentaView: React.FC<CuentaViewProps> = ({
           </button>
         </div>
       </div>
-
-      {cuentaEmail ? (
-        <section data-plan-premium className="rounded-[var(--fin-r-card)] bg-[var(--fin-card)] p-4" aria-live="polite">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--fin-r-pill)] bg-[var(--fin-soft)] text-[var(--fin-accent)]">
-              <CreditCard className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-semibold text-[var(--fin-ink)]">Tu plan</p>
-              {cargandoPlan && !plan ? (
-                <p className="mt-1 text-[13px] text-[var(--fin-ink-soft)]">Consultando tus beneficios…</p>
-              ) : plan ? (
-                <>
-                  <p className="mt-1 text-[15px] text-[var(--fin-ink-soft)]">
-                    {plan.codigo === 'premium'
-                      ? `Premium${plan.suscripcion ? ` hasta ${fechaCorta(plan.suscripcion.venceEn)}` : ''}`
-                      : 'Normal — gratis para siempre'}
-                  </p>
-                  <div className="mt-2">
-                    <p className="text-[13px] leading-relaxed text-[var(--fin-ink-faint)]">
-                      {plan.codigo === 'premium'
-                        ? 'Estas son las prestaciones activas de tu Premium ahora mismo.'
-                        : 'Estas son las prestaciones activas de tu plan Normal.'}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2" aria-label="Prestaciones incluidas">
-                      {beneficiosActivos(plan.beneficios).map((beneficio) => (
-                        <span key={beneficio.clave} className="rounded-full bg-[var(--fin-soft)] px-3 py-1 text-[13px] font-semibold text-[var(--fin-ink-soft)]">{beneficio.titulo}</span>
-                      ))}
-                    </div>
-                    {onVerBeneficios ? (
-                      <button
-                        type="button"
-                        onClick={onVerBeneficios}
-                        className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--fin-accent)] underline underline-offset-4"
-                      >
-                        Ver beneficios de Premium
-                        <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
-                      </button>
-                    ) : null}
-                  </div>
-                  {plan.codigo === 'premium' ? null : (
-                    <>
-                      <p className="mt-2 text-[13px] leading-relaxed text-[var(--fin-ink-faint)]">
-                        Premium incluye {beneficiosActivos(plan.beneficiosPremium).length} prestaciones configuradas actualmente, con los precios que ves abajo.
-                      </p>
-                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                        <button
-                          type="button"
-                          onClick={() => void iniciarCheckoutWompi('mensual')}
-                          disabled={pagandoCiclo !== null}
-                          className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--fin-r-control)] bg-[var(--fin-accent)] px-3 py-3 text-[15px] font-semibold text-[var(--fin-on-accent)] disabled:opacity-60"
-                        >
-                          {pagandoCiclo === 'mensual' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                          Premium mensual · {pesos(plan.preciosPremium.mensualCop)}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void iniciarCheckoutWompi('anual')}
-                          disabled={pagandoCiclo !== null}
-                          className="flex min-h-11 items-center justify-center gap-2 rounded-[var(--fin-r-control)] bg-[var(--fin-soft)] px-3 py-3 text-[15px] font-semibold text-[var(--fin-ink)] disabled:opacity-60"
-                        >
-                          {pagandoCiclo === 'anual' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                          Premium anual · {pesos(plan.preciosPremium.anualCop)}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </>
-              ) : null}
-              {verificandoPago && plan?.codigo !== 'premium' ? (
-                <p className="mt-3 text-[13px] font-semibold text-[var(--fin-accent)]">
-                  Estamos verificando tu pago con Wompi. Esto puede tardar unos segundos.
-                </p>
-              ) : null}
-              {errorPlan ? (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <p className="text-[13px] font-semibold text-[var(--fin-out-ink)]">{errorPlan}</p>
-                  <button type="button" onClick={() => void cargarPlan()} className="text-[13px] font-semibold text-[var(--fin-accent)] underline">Reintentar</button>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </section>
-      ) : null}
 
       <div
         className="flex items-center justify-between gap-3 rounded-[var(--fin-r-card)] bg-[var(--fin-card)] p-4"

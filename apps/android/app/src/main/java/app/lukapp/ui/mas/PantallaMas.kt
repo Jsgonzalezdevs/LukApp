@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -24,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lukapp.ui.acceso.SelectorTema
@@ -68,10 +71,13 @@ fun PantallaMas(
     alCambiarDesbloqueo: (Boolean) -> Unit,
     correo: String?,
     alCerrarSesion: () -> Unit,
+    esPremium: Boolean = false,
+    alAbrirPremium: (() -> Unit)? = null,
 ) {
     val c = LukApp.colores
     Column(Modifier.fillMaxWidth().padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         Text("Ajustes", Modifier.padding(horizontal = 4.dp), style = LukApp.tipo.tituloXl, color = c.ink)
+        if (correo != null && alAbrirPremium != null) TarjetaPremium(esPremium, alAbrirPremium)
         Column {
             Text("Preferencias", Modifier.padding(horizontal = 4.dp).padding(bottom = 8.dp), style = LukApp.tipo.xs, color = c.inkFaint)
             Column(Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card)) {
@@ -142,6 +148,68 @@ fun PantallaMas(
                     Icono(Lucide.ChevronRight, tamano = 16.dp, grosor = 2.5f, color = c.inkGhost)
                 }
                 Fila("👋", "Cerrar sesión", null, linea = false, colorTitulo = c.salio, alPulsar = alCerrarSesion) {}
+            }
+        }
+    }
+}
+
+private val FondoPremium = Color(0xFF261044)
+private val BotonPremium = Color(0xFF8F32FF)
+
+
+/**
+ * TarjetaPremium.tsx: la puerta a Premium arriba de Ajustes. Antes solo se llegaba por la penúltima fila de
+ * «La app» y, ya en Cuenta, bajando hasta la tarjeta del plan. Mientras el plan no se conoce se ofrece Premium.
+ */
+@Composable
+private fun TarjetaPremium(esPremium: Boolean, alAbrir: () -> Unit) {
+    val c = LukApp.colores
+    if (esPremium) {
+        Row(
+            Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card).border(1.dp, BotonPremium.copy(alpha = 0.3f), Medidas.formaCard)
+                .semantics { contentDescription = "Tienes Premium. Ver tus beneficios" }
+                .pulsable(escala = 0.99f, alPulsar = alAbrir).padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(FondoPremium), contentAlignment = Alignment.Center) {
+                Icono(Lucide.Sparkles, tamano = 20.dp, grosor = 2.25f, color = Lima)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Tienes Premium 💜", style = LukApp.tipo.cuerpoB, color = c.ink)
+                Text("Mira todo lo que incluye tu plan", Modifier.padding(top = 2.dp), style = LukApp.tipo.de(15, 400, 1.35f), color = c.inkSoft)
+            }
+            Icono(Lucide.ChevronRight, tamano = 16.dp, grosor = 2.5f, color = c.inkGhost)
+        }
+        return
+    }
+    Box(
+        Modifier.fillMaxWidth().clip(Medidas.formaCard)
+            .background(Brush.linearGradient(0f to Color(0xFF3A1766), 0.6f to FondoPremium, 1f to Color(0xFF1C0B33)))
+            .border(1.dp, Color.White.copy(alpha = 0.15f), Medidas.formaCard)
+            .pulsable(escala = 0.99f, alPulsar = alAbrir),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icono(Lucide.Sparkles, tamano = 14.dp, grosor = 2.35f, color = Lima)
+                Text("PREMIUM", style = LukApp.tipo.de(12, 700, 1.2f, 0.08f), color = Color.White.copy(alpha = 0.85f))
+            }
+            Column {
+                Text("Saca más de LukApp con Premium", style = LukApp.tipo.de(22, 600, 1.2f, -0.03f), color = Color.White)
+                Text(
+                    "Más cupo para dictar por voz, el Asesor IA y los extractos PDF, y extras que el plan Normal no tiene.",
+                    Modifier.padding(top = 6.dp), style = LukApp.tipo.de(15, 400, 1.4f), color = Color.White.copy(alpha = 0.75f),
+                )
+            }
+            Row(
+                Modifier.heightIn(min = 44.dp).clip(Medidas.formaControl).background(BotonPremium).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Ver beneficios y precios", style = LukApp.tipo.de(15, 600, 1.3f), color = Color.White)
+                Icono(Lucide.ArrowRight, tamano = 16.dp, grosor = 2.4f, color = Color.White)
             }
         }
     }

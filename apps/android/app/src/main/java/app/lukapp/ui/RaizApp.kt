@@ -171,24 +171,30 @@ fun ShellLukApp(
                                     topes = app.lukapp.ui.mes.AccionesTopes(modelo::fijarPresupuesto, modelo::quitarPresupuesto, modelo::alertasPresupuesto, modelo::umbralAlerta),
                                     alAbrirPagosFijos = { modelo.pagosFijosAbierto.value = true }, alAbrirProyeccion = { modelo.proyeccionAbierta.value = true },
                                     alAbrirResumen = { modelo.resumenMes.value = it }, alAbrirResumenAnual = { modelo.resumenAnio.value = it })
-                                Seccion.AJUSTES -> app.lukapp.ui.mas.PantallaMas(
-                                    contarAhorros = actual.ajustes.contarAhorros, alContarAhorros = modelo::contarAhorros,
-                                    proximosPagos = actual.ajustes.proximosPagos, alProximosPagos = modelo::proximosPagos,
-                                    decisiones = actual.ajustes.decisiones, alDecisiones = modelo::decisiones,
-                                    alAbrirPeriodo = { modelo.periodoAbierto.value = true },
-                                    alAbrirCategorias = { modelo.categoriasAbierto.value = true },
-                                    alAbrirRevisiones = { modelo.revisionesAbierto.value = true },
-                                    alAbrirNombres = { modelo.nombresAbierto.value = true },
-                                    alAbrirRespaldo = { modelo.respaldoAbierto.value = true },
-                                    alAbrirFunciones = { modelo.funcionesAbierto.value = true },
-                                    alAbrirCuenta = { modelo.cuentaAbiertaPanel.value = true },
-                                    alVolverAVerGuia = { modelo.reiniciarGuia(); modelo.seccion.value = Seccion.INICIO },
-                                    recordatorioActivo = actual.ajustes.recordatorioActivo, recordatorioHora = actual.ajustes.recordatorioHora,
-                                    alRecordatorio = modelo::recordatorioActivo, alHoraRecordatorio = modelo::recordatorioHora,
-                                    tema = tema, alCambiarTema = alCambiarTema,
-                                    desbloqueoActivo = desbloqueoActivo, biometriaDisponible = biometriaDisponible, alCambiarDesbloqueo = alCambiarDesbloqueo,
-                                    correo = correo, alCerrarSesion = pedirSalida,
-                                )
+                                Seccion.AJUSTES -> {
+                                    val planCuenta by cuenta.plan.collectAsState()
+                                    // La tarjeta de Premium de arriba necesita saber el plan sin esperar a que se abra Cuenta.
+                                    LaunchedEffect(correo) { if (correo != null && cuenta.plan.value == null) cuenta.cargarPlan() }
+                                    app.lukapp.ui.mas.PantallaMas(
+                                        contarAhorros = actual.ajustes.contarAhorros, alContarAhorros = modelo::contarAhorros,
+                                        proximosPagos = actual.ajustes.proximosPagos, alProximosPagos = modelo::proximosPagos,
+                                        decisiones = actual.ajustes.decisiones, alDecisiones = modelo::decisiones,
+                                        alAbrirPeriodo = { modelo.periodoAbierto.value = true },
+                                        alAbrirCategorias = { modelo.categoriasAbierto.value = true },
+                                        alAbrirRevisiones = { modelo.revisionesAbierto.value = true },
+                                        alAbrirNombres = { modelo.nombresAbierto.value = true },
+                                        alAbrirRespaldo = { modelo.respaldoAbierto.value = true },
+                                        alAbrirFunciones = { modelo.funcionesAbierto.value = true },
+                                        alAbrirCuenta = { modelo.cuentaAbiertaPanel.value = true },
+                                        alVolverAVerGuia = { modelo.reiniciarGuia(); modelo.seccion.value = Seccion.INICIO },
+                                        recordatorioActivo = actual.ajustes.recordatorioActivo, recordatorioHora = actual.ajustes.recordatorioHora,
+                                        alRecordatorio = modelo::recordatorioActivo, alHoraRecordatorio = modelo::recordatorioHora,
+                                        tema = tema, alCambiarTema = alCambiarTema,
+                                        desbloqueoActivo = desbloqueoActivo, biometriaDisponible = biometriaDisponible, alCambiarDesbloqueo = alCambiarDesbloqueo,
+                                        correo = correo, alCerrarSesion = pedirSalida,
+                                        esPremium = planCuenta?.esPremium == true, alAbrirPremium = cuenta::abrirBeneficios,
+                                    )
+                                }
                                 Seccion.ASESOR -> app.lukapp.ui.asesor.PantallaAsesor(asesor, actual, modelo::fijarPresupuesto, modelo::crearMeta, { tx -> modelo.seccion.value = Seccion.INICIO; anotar.abrirMovimiento(tx) }, Modifier.weight(1f), alIrASeccion = { destino -> modelo.seccion.value = when (destino) { app.lukapp.dominio.SeccionAccionAsesor.INICIO -> Seccion.INICIO; app.lukapp.dominio.SeccionAccionAsesor.DINERO -> Seccion.DINERO; app.lukapp.dominio.SeccionAccionAsesor.MES -> Seccion.MES } })
                                 else -> PantallaSinMigrar(s)
                             }

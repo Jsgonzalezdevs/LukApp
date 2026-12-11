@@ -4,6 +4,7 @@ import { ChevronRight, Clock } from 'lucide-react';
 import { PANELES_AJUSTES } from '../sections';
 import type { PanelAjustes } from '../sections';
 import { useRecordatorioRacha } from '../data/usePreferencias';
+import { TarjetaPremium } from './TarjetaPremium';
 
 interface AjustesViewProps {
   onBuscarFunciones?: () => void;
@@ -21,6 +22,10 @@ interface AjustesViewProps {
   /** Ausente mientras la guía ya está visible: no hay nada que volver a abrir. */
   onVolverAVerGuia?: () => void;
   esAdmin?: boolean;
+  /** Falso mientras el plan carga: la tarjeta ofrece Premium hasta saber que ya lo tienes. */
+  esPremium?: boolean;
+  /** Abre la página de beneficios de Premium, que lleva a los planes y precios. */
+  onVerPremium?: () => void;
 }
 
 const ICONOS: Record<PanelAjustes, string> = {
@@ -119,6 +124,8 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
   onMostrarProximosPagos,
   onVolverAVerGuia,
   esAdmin,
+  esPremium = false,
+  onVerPremium,
 }) => {
   const recordatorio = useRecordatorioRacha();
 
@@ -130,6 +137,8 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
       >
         Ajustes
       </h1>
+
+    {cuenta && onVerPremium ? <TarjetaPremium esPremium={esPremium} onAbrir={onVerPremium} /> : null}
 
     {onBuscarFunciones ? <button type="button" onClick={onBuscarFunciones} className="rounded-[var(--fin-r-control)] border border-[var(--fin-line)] bg-[var(--fin-card)] px-4 py-3 text-left text-[var(--fin-ink)]">Buscar una función de LukApp</button> : null}
     {BLOQUES.map((bloque) => (
