@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.9.3', fecha: '2026-12-11', texto: 'Por dentro: ahora sabemos de un vistazo si a la base de datos de LukApp le falta algún cambio, y el proyecto vive en una carpeta que ya no se duplica sola. Por fuera todo sigue igual. 🗂️' },
   { version: '12.9.2', fecha: '2026-12-10', texto: 'Por dentro: limpiamos código e imágenes que ya nadie usaba y pusimos al día la documentación. Por fuera todo sigue igual, pero es más fácil seguir mejorando LukApp. 🧹' },
   { version: '12.9.1', fecha: '2026-12-10', texto: 'Gastas menos datos: cuando sale una versión nueva, LukApp ya no descarga todo el historial de novedades para enseñarte solo la última. Son unos 40 KB menos cada vez que actualiza. 📉' },
   { version: '12.9.0', fecha: '2026-12-10', texto: 'Más seguridad por dentro. Si algo falla de nuestro lado, ahora ves un mensaje claro en vez de un texto técnico de la base de datos. El registro de actividad solo le atribuye una acción a quien de verdad inició sesión, y empezamos a vigilar que la web cargue únicamente lo que debe cargar. 🔒' },

@@ -19,7 +19,9 @@ BASE="$HOME/Library/Application Support/LukApp/renovar-firma"
 CLON="$BASE/LukApp"
 REMOTO=https://github.com/Jsgonzalezdevs/LukApp.git
 RAMA=android-nativo
-TRABAJO="$HOME/Documents/LukApp-repo"
+# Fuera de ~/Documents a propósito: iCloud sincroniza esa carpeta y duplicaba
+# archivos del repo («… 2.ts») que rompían la compilación.
+TRABAJO="$HOME/Developer/LukApp"
 COPIA="$HOME/Documents/LukApp/LukApp"
 
 log() { print -r -- "$(date '+%Y-%m-%d %H:%M:%S') $*"; }

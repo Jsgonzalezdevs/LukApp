@@ -39,7 +39,7 @@ zsh scripts/atajos/instalar_renovacion.sh                                       
 zsh "$HOME/Library/Application Support/LukApp/renovar-firma/renovar_firma.sh" --probar   # probar firma y push
 ```
 
-Después de una renovación, `git pull` antes de publicar desde otro clon. La tarea ya pone al día `~/Documents/LukApp-repo` si está limpio.
+Después de una renovación, `git pull` antes de publicar desde otro clon. La tarea ya pone al día `~/Developer/LukApp` si está limpio.
 
 ## Evitar el doble registro
 
