@@ -11,7 +11,7 @@ import { type CategoriaPropia, type CuerpoAtajo, type MovimientoPrevio, type Mov
 import { randomUUID } from 'node:crypto';
 import { validarApodo } from '../../src/lib/apodo.ts';
 import { validarFirmaWebhookResend } from '../firmaWebhookResend.ts';
-import { NOTA_REGISTRO, QUIEN_REGISTRO } from '../registroEventos.ts';
+import { NOTA_REGISTRO, QUIEN_REGISTRO, responderFalloInterno } from '../registroEventos.ts';
 
 export const rutasCuenta = Router();
 
@@ -259,7 +259,7 @@ rutasCuenta.post('/api/mi-cuenta/eliminar', async (req, res) => {
     return res.status(200).json({ success: true });
   } catch (error: any) {
     console.error('Error eliminando cuenta propia:', error);
-    return res.status(500).json({ error: error.message || 'Error interno del servidor' });
+    return responderFalloInterno(res, error, 'No se pudo eliminar tu cuenta. Intenta de nuevo en un momento.');
   }
 });
 
@@ -365,7 +365,7 @@ rutasCuenta.post('/api/atajos/llave', async (req, res) => {
     return res.status(200).json({ llave, pista: pistaDeLlave(llave), etiqueta });
   } catch (error: any) {
     console.error('Error creando llave de atajo:', error);
-    return res.status(500).json({ error: error.message || 'Error interno del servidor' });
+    return responderFalloInterno(res, error, 'No se pudo crear la llave del atajo. Intenta de nuevo en un momento.');
   }
 });
 
@@ -390,7 +390,7 @@ rutasCuenta.get('/api/atajos/llave', async (req, res) => {
     return res.status(200).json({ llaves: data ?? [] });
   } catch (error: any) {
     console.error('Error listando llaves de atajo:', error);
-    return res.status(500).json({ error: error.message || 'Error interno del servidor' });
+    return responderFalloInterno(res, error, 'No se pudo consultar la llave del atajo. Intenta de nuevo en un momento.');
   }
 });
 
@@ -422,7 +422,7 @@ rutasCuenta.post('/api/atajos/revocar', async (req, res) => {
     return res.status(200).json({ success: true });
   } catch (error: any) {
     console.error('Error revocando llave de atajo:', error);
-    return res.status(500).json({ error: error.message || 'Error interno del servidor' });
+    return responderFalloInterno(res, error, 'No se pudo revocar la llave del atajo. Intenta de nuevo en un momento.');
   }
 });
 

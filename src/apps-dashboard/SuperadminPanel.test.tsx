@@ -182,7 +182,9 @@ afterEach(() => {
 });
 
 describe('SuperadminPanel', () => {
-  it('admin: usuarios, roles, términos, planes, IA, tráfico y auditoría', async () => {
+  // Recorre siete pestañas: aislada tarda ~1,5 s, pero con toda la suite en
+  // paralelo pasaba de los 5 s por defecto sin que nada estuviera roto.
+  it('admin: usuarios, roles, términos, planes, IA, tráfico y auditoría', { timeout: 15_000 }, async () => {
     const { container } = render(<SuperadminPanel rol="admin" permisos={[]} {...props} />);
     await screen.findByText('ana@correo.co');
     await screen.findByText('Soporte', { selector: 'span' });

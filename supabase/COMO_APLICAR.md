@@ -5,6 +5,23 @@ orden.
 
 ---
 
+## 0. Permisos de perfiles y funciones de mantenimiento (v12.9.0)
+
+**Archivo:** `supabase/migrations/20261210120000_cerrar_permisos_perfiles_y_mantenimiento.sql`
+
+**Dónde:** Supabase → SQL Editor → *New query*. Pega el archivo y dale *Run*.
+Es seguro repetirla.
+
+**Qué cierra:** que alguien con la clave pública cambie su nombre de usuario a
+uno reservado («soporte», «lukapp») con un UPDATE directo, y que llame las
+funciones que purgan o resumen la analítica. La app no usa ninguna de las dos
+cosas desde el navegador, así que nada deja de funcionar.
+
+**Comprobar:** al final del archivo hay dos consultas comentadas. Córrelas
+aparte; las dos deben devolver 0 filas.
+
+---
+
 ## 1. Migraciones pendientes: `0007` a `0012`, y la `0017`
 
 **Dónde:** Supabase → tu proyecto → **SQL Editor** → *New query*.

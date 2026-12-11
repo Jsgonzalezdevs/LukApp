@@ -7,6 +7,7 @@ import { type CodigoPlan, fechaPremiumValida, validarConfiguracionPlan } from '.
 import { type EventoWompi, centavosWompi, checksumEsperadoWompi, coincideChecksum, firmaIntegridadWompi } from '../wompi.ts';
 import { type FilaBeneficioPlan, type IntentoPagoWompi, beneficiosCompatiblesConVersionAnterior, beneficiosDePlan, configuracionWompiLista, esColumnaRegaloPendiente, esMigracionCatalogoPendiente, estadoIntentoDesdeWompi, estadoPlanDe, leerTransaccionWompi, limitesDePlan, vencimientoPremium } from '../planes.ts';
 import { clienteAdmin, esRegistro, exigirAdmin, exigirPermiso, exigirUsuario, registrarAuditoria } from '../nucleo.ts';
+import { responderFalloInterno } from '../registroEventos.ts';
 import { diasDeRegalo } from '../../src/features/lukapp/lib/regaloPremium.ts';
 import { randomBytes } from 'node:crypto';
 
@@ -146,8 +147,9 @@ rutasPagos.post('/api/pagos/wompi/checkout', async (req, res) => {
       .select('precio_mensual_cop,precio_anual_cop,activo')
       .eq('codigo', 'premium')
       .single();
-    if (errorPlan || !premium || !premium.activo) {
-      throw new Error(errorPlan?.message || 'Premium no está disponible para cobrar.');
+    if (errorPlan) throw errorPlan;
+    if (!premium || !premium.activo) {
+      return res.status(503).json({ error: 'Premium no está disponible para cobrar en este momento.' });
     }
 
     const montoCop = Number(ciclo === 'mensual' ? premium.precio_mensual_cop : premium.precio_anual_cop);
@@ -161,7 +163,8 @@ rutasPagos.post('/api/pagos/wompi/checkout', async (req, res) => {
       p_referencia: referenciaNueva,
       p_checkout_vence_en: venceCheckout,
     });
-    if (errorIntento || !resultadoIntento) throw new Error(errorIntento?.message || 'No se pudo preparar el pago.');
+    if (errorIntento) throw errorIntento;
+    if (!resultadoIntento) throw new Error('La base no devolvió la intención de pago.');
 
     const intento = (Array.isArray(resultadoIntento) ? resultadoIntento[0] : resultadoIntento) as IntentoPagoWompi;
     if (intento.ciclo !== ciclo) {
@@ -195,7 +198,7 @@ rutasPagos.post('/api/pagos/wompi/checkout', async (req, res) => {
     });
   } catch (error: any) {
     console.error('Error preparando checkout Wompi:', error);
-    return res.status(400).json({ error: error.message || 'No se pudo iniciar el checkout de Wompi.' });
+    return responderFalloInterno(res, error, 'No se pudo iniciar el pago. Intenta de nuevo en un momento.');
   }
 });
 

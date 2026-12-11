@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.9.0', fecha: '2026-12-10', texto: 'Más seguridad por dentro. Si algo falla de nuestro lado, ahora ves un mensaje claro en vez de un texto técnico de la base de datos. El registro de actividad solo le atribuye una acción a quien de verdad inició sesión, y empezamos a vigilar que la web cargue únicamente lo que debe cargar. 🔒' },
   { version: '12.8.1', fecha: '2026-12-10', texto: 'Por dentro: dejamos en lukapp.app las imágenes del correo con el que invitamos a más gente a usar LukApp, con Luki bailando incluido. En la app todo sigue igual. 💌' },
   { version: '12.8.0', fecha: '2026-12-10', texto: 'Si un cambio que hiciste sin señal no logra subir porque el servidor lo rechaza, ahora te decimos cuál es y por qué, y puedes descartarlo para que lo demás siga subiendo. Además, el asesor ya lee todo tu historial aunque tengas más de mil movimientos, y deja de esperar a tiempo cuando la IA está lenta en vez de quedarse cargando. 🔄' },
   { version: '12.7.2', fecha: '2026-12-10', texto: 'Por dentro: ahora cada cambio de LukApp pasa solo por todas sus pruebas antes de llegarte, en la web y en la app de Android. Por fuera todo sigue igual, pero es más difícil que se cuele un error. ✅' },

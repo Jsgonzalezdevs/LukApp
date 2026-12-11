@@ -14,6 +14,7 @@
  */
 import type express from 'express';
 import { clienteAdmin } from './nucleo.ts';
+import { identidadVerificada } from './identidadesVerificadas.ts';
 import {
   CABECERA_CLIENTE,
   CABECERA_VERSION,
@@ -92,23 +93,6 @@ export const nombreDeAccion = (metodo: string, ruta: string): string => {
   const clave = `${metodo} ${ruta}`;
   for (const [patron, nombre] of NOMBRES) if (patron.test(clave)) return nombre;
   return clave;
-};
-
-/**
- * Quién llamó, leído del JWT sin verificar. Es solo para mostrar: cuando la
- * ruta devuelve 401/403 el token no era bueno y no se le atribuye a nadie.
- */
-export const identidadDeToken = (cabecera: string | undefined): { id: string; email: string | null } | null => {
-  const token = cabecera?.replace(/^Bearer\s+/i, '');
-  const carga = token?.split('.')[1];
-  if (!carga) return null;
-  try {
-    const json = JSON.parse(Buffer.from(carga, 'base64url').toString('utf8')) as { sub?: unknown; email?: unknown; role?: unknown };
-    if (json.role !== 'authenticated' || typeof json.sub !== 'string') return null;
-    return { id: json.sub, email: typeof json.email === 'string' ? json.email : null };
-  } catch {
-    return null;
-  }
 };
 
 let cola: FilaEventoServidor[] = [];
@@ -249,9 +233,10 @@ export const middlewareRegistroEventos = (version: string | null) =>
       if (!fallo && req.method === 'GET') return;
       const ruta = normalizarRuta(rutaOriginal);
       // Lo que diga la ruta va primero: ella ya validó a quién pertenece la
-      // petición. El JWT se lee sin verificar, así que en un 401/403 no cuenta.
+      // petición. Si no, solo cuenta un token que Supabase confirmó; uno
+      // inventado no le deja nada a nombre de otra persona.
       const propia = res.locals[QUIEN_REGISTRO] as { id: string; email: string | null } | undefined;
-      const identidad = propia ?? (estado === 401 || estado === 403 ? null : identidadDeToken(req.headers.authorization));
+      const identidad = propia ?? identidadVerificada(req.headers.authorization);
       const partes = [res.locals[MOTIVO_ERROR], res.locals[NOTA_REGISTRO]]
         .filter((texto): texto is string => typeof texto === 'string' && texto.length > 0);
       anotarEventoServidor({
@@ -272,15 +257,65 @@ export const middlewareRegistroEventos = (version: string | null) =>
     return next();
   };
 
-/** Va después de las rutas: deja el mensaje de una excepción y sigue al manejador de Express. */
+const textoDeFallo = (error: unknown): string => {
+  if (error instanceof Error) return `${error.name}: ${error.message}`;
+  if (error && typeof error === 'object' && 'message' in error) {
+    const { message, code } = error as { message?: unknown; code?: unknown };
+    return typeof code === 'string' ? `${code}: ${String(message)}` : String(message);
+  }
+  return String(error);
+};
+
+const sumarNota = (res: express.Response, texto: string) => {
+  const previa = res.locals[NOTA_REGISTRO];
+  res.locals[NOTA_REGISTRO] = typeof previa === 'string' && previa.length > 0 ? `${previa}\n${texto}` : texto;
+};
+
+/**
+ * Contesta un fallo inesperado con un mensaje para personas. El texto de
+ * Postgres, Supabase o un proveedor nombra tablas, columnas y restricciones, y
+ * las dos apps lo mostraban tal cual en pantalla. Ese detalle sigue llegando a
+ * la Auditoría, como nota, y al log del servidor.
+ */
+export const responderFalloInterno = (
+  res: express.Response,
+  error: unknown,
+  mensaje: string,
+  estado = 500,
+) => {
+  sumarNota(res, textoDeFallo(error));
+  return res.status(estado).json({ error: mensaje });
+};
+
+/** El estado que trae un error de Express (cuerpo mal formado, por ejemplo), si es de la petición. */
+const estadoDeLaPeticion = (error: unknown): number | null => {
+  const estado = error && typeof error === 'object'
+    ? (error as { status?: unknown; statusCode?: unknown }).status ?? (error as { statusCode?: unknown }).statusCode
+    : undefined;
+  return typeof estado === 'number' && estado >= 400 && estado < 500 ? estado : null;
+};
+
+/**
+ * Va al final, después de las rutas. Sin esto, una excepción que se escapa
+ * llega al manejador de Express, que contesta HTML con la pila completa cuando
+ * NODE_ENV no es «production». Aquí la app recibe JSON con un mensaje claro y
+ * la Auditoría el motivo real.
+ */
 export const capturarExcepcionRuta = (
   error: unknown,
   _req: express.Request,
   res: express.Response,
   next: express.NextFunction,
 ) => {
-  res.locals[MOTIVO_ERROR] = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-  next(error);
+  if (res.headersSent) return next(error);
+  const estado = estadoDeLaPeticion(error);
+  if (estado === null) console.error('[api] Excepción sin manejar:', error);
+  return responderFalloInterno(
+    res,
+    error,
+    estado === null ? 'Algo falló de nuestro lado. Intenta de nuevo en un momento.' : 'La solicitud no es válida.',
+    estado ?? 500,
+  );
 };
 
 /** Solo para pruebas. */

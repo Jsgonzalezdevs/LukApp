@@ -122,8 +122,8 @@ app.use(rutasPagosGoogle);
 app.use(rutasExtractosVoz);
 app.use(rutasRendimiento);
 app.use(rutasEventos);
-// Va al final: deja el mensaje de una excepción para el registro de fallos y
-// le pasa el error intacto al manejador de Express.
+// Va al final: contesta JSON sin el texto interno y deja el motivo real en la
+// Auditoría. Sin esto Express respondía HTML con la pila del error.
 app.use(capturarExcepcionRuta);
 
 /**

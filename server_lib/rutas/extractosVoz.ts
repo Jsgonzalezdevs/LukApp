@@ -349,9 +349,8 @@ rutasExtractosVoz.post('/api/transcribir', async (req, res) => {
   } catch (error: unknown) {
     console.error('Error en transcripción:', error);
     if (cliente && userId && cupoConsumido) await devolverCupo(cliente, userId, 'dictado');
-    return res.status(200).json({
-      offline: true,
-      error: error instanceof Error ? error.message : 'No se pudo transcribir',
-    });
+    // Las apps traducen este texto por palabras clave («Falta», «llave»): uno
+    // del proveedor que dijera «key» hacía creer que faltaba configurar la llave.
+    return res.status(200).json({ offline: true, error: 'No se pudo transcribir' });
   }
 });

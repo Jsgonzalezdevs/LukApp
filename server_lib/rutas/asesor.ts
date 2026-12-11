@@ -632,7 +632,8 @@ ${INSTRUCCIONES_BLOQUES_ASESOR}`;
       }, cliente, userId, identificadorConsulta);
     }
     if (cliente && cupoConsumido) await devolverCupo(cliente, userId, 'asesor_ia');
-    return res.status(200).json({ offline: true, error: error.message });
+    // Ninguna app muestra este texto; el motivo real ya quedó en la telemetría.
+    return res.status(200).json({ offline: true, error: 'La IA no está disponible en este momento.' });
   }
 });
 
@@ -937,6 +938,6 @@ Reglas obligatorias:
     return res.status(200).json({ success: false, offline: true, fallos });
   } catch (error: any) {
     console.error('Error generando insights con IA:', error);
-    return res.status(200).json({ success: false, offline: true, error: error.message });
+    return res.status(200).json({ success: false, offline: true, error: 'La IA no está disponible en este momento.' });
   }
 });

@@ -6,6 +6,7 @@
 import { createClient } from '@supabase/supabase-js';
 import express from 'express';
 import { urlSupabaseDelServidor } from './configuracionSupabase.ts';
+import { recordarIdentidadVerificada } from './identidadesVerificadas.ts';
 
 export const MAX_BYTES_AUDIO = 8 * 1024 * 1024; // 8 MB
 
@@ -152,24 +153,36 @@ export const enteroPositivoSeguro = (valor: unknown): number | null =>
  */
 export const CUENTA_DEMO = 'demofestech@lukapp.app';
 
+/**
+ * El usuario dueño del token, si Supabase lo acepta. Todos los guardias pasan
+ * por aquí, y lo que se confirma queda para que la Auditoría sepa a quién
+ * atribuir la petición sin creerle al token.
+ */
+const usuarioDelToken = async (cliente: ClienteAdmin, token: string) => {
+  const { data, error } = await cliente.auth.getUser(token);
+  if (error || !data.user) return null;
+  recordarIdentidadVerificada(token, { id: data.user.id, email: data.user.email ?? null });
+  return data.user;
+};
+
 /** El id y correo del que llama si es admin; si no, el estado y mensaje a devolver. */
 export const exigirAdmin = async (
   cliente: ClienteAdmin,
   token: string,
 ): Promise<{ userId: string; email: string } | { status: number; error: string }> => {
-  const { data: llamador, error } = await cliente.auth.getUser(token);
-  if (error || !llamador.user) return { status: 401, error: 'Token inválido' };
+  const usuario = await usuarioDelToken(cliente, token);
+  if (!usuario) return { status: 401, error: 'Token inválido' };
 
   const { data: perfil, error: errorPerfil } = await cliente
     .from('perfiles')
     .select('rol')
-    .eq('id', llamador.user.id)
+    .eq('id', usuario.id)
     .maybeSingle();
 
   if (errorPerfil) return { status: 503, error: 'No se pudieron verificar los permisos.' };
 
   if (perfil?.rol !== 'admin') return { status: 403, error: 'No tienes permisos de administrador' };
-  return { userId: llamador.user.id, email: llamador.user.email ?? '' };
+  return { userId: usuario.id, email: usuario.email ?? '' };
 };
 
 /**
@@ -184,9 +197,9 @@ export const exigirUsuario = async (
   cliente: ClienteAdmin,
   token: string,
 ): Promise<{ userId: string; email: string } | { status: number; error: string }> => {
-  const { data: llamador, error } = await cliente.auth.getUser(token);
-  if (error || !llamador.user) return { status: 401, error: 'Token inválido' };
-  return { userId: llamador.user.id, email: llamador.user.email ?? '' };
+  const usuario = await usuarioDelToken(cliente, token);
+  if (!usuario) return { status: 401, error: 'Token inválido' };
+  return { userId: usuario.id, email: usuario.email ?? '' };
 };
 
 /**
@@ -203,19 +216,19 @@ export const exigirPermiso = async (
   token: string,
   permiso: string,
 ): Promise<{ userId: string; email: string } | { status: number; error: string }> => {
-  const { data: llamador, error } = await cliente.auth.getUser(token);
-  if (error || !llamador.user) return { status: 401, error: 'Token inválido' };
+  const usuario = await usuarioDelToken(cliente, token);
+  if (!usuario) return { status: 401, error: 'Token inválido' };
 
   const { data: perfil, error: errorPerfil } = await cliente
     .from('perfiles')
     .select('rol, rol_personalizado_id')
-    .eq('id', llamador.user.id)
+    .eq('id', usuario.id)
     .maybeSingle();
 
   if (errorPerfil) return { status: 503, error: 'No se pudieron verificar los permisos.' };
 
   if (perfil?.rol === 'admin') {
-    return { userId: llamador.user.id, email: llamador.user.email ?? '' };
+    return { userId: usuario.id, email: usuario.email ?? '' };
   }
 
   if (perfil?.rol_personalizado_id) {
@@ -226,7 +239,7 @@ export const exigirPermiso = async (
       .eq('permiso', permiso)
       .maybeSingle();
     if (errorPermiso) return { status: 503, error: 'No se pudieron verificar los permisos.' };
-    if (concedido) return { userId: llamador.user.id, email: llamador.user.email ?? '' };
+    if (concedido) return { userId: usuario.id, email: usuario.email ?? '' };
   }
 
   return { status: 403, error: 'No tienes permiso para esta acción.' };
@@ -239,18 +252,18 @@ export const exigirGestionUsuarios = async (
   cliente: ClienteAdmin,
   token: string,
 ): Promise<{ userId: string; email: string } | { status: number; error: string }> => {
-  const { data: llamador, error } = await cliente.auth.getUser(token);
-  if (error || !llamador.user) return { status: 401, error: 'Token inválido' };
+  const usuario = await usuarioDelToken(cliente, token);
+  if (!usuario) return { status: 401, error: 'Token inválido' };
 
   const { data: perfil, error: errorPerfil } = await cliente
     .from('perfiles')
     .select('rol, rol_personalizado_id')
-    .eq('id', llamador.user.id)
+    .eq('id', usuario.id)
     .maybeSingle();
 
   if (errorPerfil) return { status: 503, error: 'No se pudieron verificar los permisos.' };
 
-  if (perfil?.rol === 'admin') return { userId: llamador.user.id, email: llamador.user.email ?? '' };
+  if (perfil?.rol === 'admin') return { userId: usuario.id, email: usuario.email ?? '' };
   if (!perfil?.rol_personalizado_id) return { status: 403, error: 'No tienes permiso para esta acción.' };
 
   const { data: concedido, error: errorPermiso } = await cliente
@@ -264,7 +277,7 @@ export const exigirGestionUsuarios = async (
   if (errorPermiso) return { status: 503, error: 'No se pudieron verificar los permisos.' };
 
   return concedido
-    ? { userId: llamador.user.id, email: llamador.user.email ?? '' }
+    ? { userId: usuario.id, email: usuario.email ?? '' }
     : { status: 403, error: 'No tienes permiso para esta acción.' };
 };
 
