@@ -17,6 +17,41 @@ const PREGUNTAS: Record<CampoDeuda, string> = {
   reserva: '¿Cuánto de esos ahorros necesitas conservar para tus gastos básicos y próximos compromisos? Ese será el dinero que excluyamos del pago.',
 };
 
+const EJEMPLOS: Record<CampoDeuda, string> = {
+  deuda: '«900 mil» o «el saldo total es 900000»',
+  ahorros: '«2 millones» o «600 mil en ahorros y 1,4 millones de prima»',
+  reserva: '«500 mil» o «necesito conservar 500 mil»',
+};
+
+// «millones» va antes que «mil»: si no, «2 millones» se leería como «2 mil».
+const MONTO_SUELTO = String.raw`\$?\s*\d+(?:[.,]\d+)*(?:\s*(?:millones|millon|mil)\b)?`;
+// El sueldo queda fuera a propósito: sostiene los gastos del mes, no es dinero libre para abonar.
+const FUENTE_DINERO = String.raw`(ahorros?|ahorrados?|prima|cesantias|liquidacion|bonificacion|bono)`;
+const RE_MONTO_Y_FUENTE = new RegExp(`(${MONTO_SUELTO})\\s*(?:pesos|cop)?\\s*(?:en|de)?\\s*(?:mis |mi |los |las |la |el )?${FUENTE_DINERO}\\b`, 'g');
+const RE_FUENTE_Y_MONTO = new RegExp(`\\b${FUENTE_DINERO}\\s*(?:es|son|de|:)\\s*(${MONTO_SUELTO})(?:\\s*(?:pesos|cop))?`, 'g');
+const NOMBRE_FUENTE: Record<string, string> = {
+  ahorro: 'ahorros', ahorros: 'ahorros', ahorrado: 'ahorros', ahorrados: 'ahorros',
+  cesantias: 'cesantías', liquidacion: 'liquidación', bonificacion: 'bonificación',
+};
+
+/**
+ * El dinero disponible suele llegar en una frase con varias fuentes («tengo
+ * 600 mil en ahorros y espero 1,4 millones de prima»). Solo cuentan los montos
+ * pegados a una palabra de dinero propio: así una cuota, una fecha o un interés
+ * en la misma frase no se cuelan en la suma.
+ */
+export function leerDineroDisponible(textoNormalizado: string): { monto: number; fuente: string }[] {
+  const encontrados: { inicio: number; fin: number; monto: number; fuente: string }[] = [];
+  const agregar = (inicio: number, fin: number, cifra: string, palabra: string) => {
+    if (encontrados.some((e) => inicio < e.fin && fin > e.inicio)) return;
+    const monto = leerMontoConversacion(cifra.trim());
+    if (monto !== null) encontrados.push({ inicio, fin, monto, fuente: NOMBRE_FUENTE[palabra] ?? palabra });
+  };
+  for (const m of textoNormalizado.matchAll(RE_MONTO_Y_FUENTE)) agregar(m.index, m.index + m[0].length, m[1], m[2]);
+  for (const m of textoNormalizado.matchAll(RE_FUENTE_Y_MONTO)) agregar(m.index, m.index + m[0].length, m[2], m[1]);
+  return encontrados.sort((a, b) => a.inicio - b.inicio).map(({ monto, fuente }) => ({ monto, fuente }));
+}
+
 const cop = (valor: number) => `$${valor.toLocaleString('es-CO')}`;
 
 type DeudaRegistrada = { cajita: Cajita; saldo: number };
@@ -161,7 +196,21 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
       recibidos++;
     }
   }
+  const fuentesDinero = leerDineroDisponible(normalizarImportes(texto));
+  if (fuentesDinero.length > 0) {
+    const total = fuentesDinero.reduce((suma, f) => suma + f.monto, 0);
+    estado.ahorros = total;
+    estado.ultimoCampo = 'ahorros';
+    recibidos++;
+    if (fuentesDinero.length > 1) {
+      fuente += `Sumé ${fuentesDinero.map((f) => `**${cop(f.monto)}** de ${f.fuente}`).join(' y ')}: **${cop(total)}** disponibles para esta decisión.\n\n`;
+    }
+    if (fuentesDinero.some((f) => f.fuente !== 'ahorros') && /\b(espero|esperando|me llegue|me llega|me va a llegar|me van a pagar|me pagan)\b/.test(norm)) {
+      fuente += 'Cuento ese pago aunque todavía no te llega: si se demora o llega menos, cambia el resultado.\n\n';
+    }
+  }
   for (const campo of ['deuda', 'ahorros', 'reserva'] as const) {
+    if (campo === 'ahorros' && fuentesDinero.length > 0) continue;
     const etiqueta = {
       deuda: '(?:(?:el |mi |la )?(?:deuda|saldo(?: total)?(?: pendiente)?)|debo)',
       ahorros: '(?:(?:mis |los )?ahorros|tengo ahorrados?|he ahorrado|(?:mi |la )?prima|tengo disponibles?)',
@@ -194,7 +243,7 @@ export function continuarDeuda(texto: string, anterior?: ConversacionDeuda, caji
     const inicio = !anterior
       ? 'Podemos comparar pagar la deuda con tus ahorros y conservar dinero para tus compromisos.'
       : recibidos > 0 ? (correccion ? 'Listo, corregí el dato anterior.' : 'Gracias, ya tengo ese dato.')
-        : 'No pude identificar con seguridad ese monto. Puedes responder, por ejemplo, «900 mil» o «el saldo total es 900000».';
+        : `No pude identificar con seguridad ese monto. Puedes responder, por ejemplo, ${EJEMPLOS[anterior.pendiente ?? 'deuda']}.`;
     return { estado, respuesta: `${inicio}${contexto}\n\n${fuente}${resumen ? resumen + '\n\n' : ''}${pendiente === 'deuda' ? preguntaDeuda(registradas) : PREGUNTAS[pendiente]}${anterior ? '' : '\n\nPuedes escribir «cancelar» para salir de esta consulta.'}` };
   }
   const deuda = estado.deuda!;

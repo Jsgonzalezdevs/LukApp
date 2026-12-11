@@ -114,6 +114,45 @@ private val RE_DATO_ETIQUETADO: List<Pair<CampoDeuda, Regex>> = ETIQUETAS_CAMPO.
 
 private fun cop(valor: Long): String = "\$" + milesEsCo(valor)
 
+private val EJEMPLOS: Map<CampoDeuda, String> = mapOf(
+    CampoDeuda.DEUDA to "«900 mil» o «el saldo total es 900000»",
+    CampoDeuda.AHORROS to "«2 millones» o «600 mil en ahorros y 1,4 millones de prima»",
+    CampoDeuda.RESERVA to "«500 mil» o «necesito conservar 500 mil»",
+)
+
+// «millones» va antes que «mil»: si no, «2 millones» se leería como «2 mil».
+private const val MONTO_SUELTO = """\$?\s*\d+(?:[.,]\d+)*(?:\s*(?:millones|millon|mil)\b)?"""
+// El sueldo queda fuera a propósito: sostiene los gastos del mes, no es dinero libre para abonar.
+private const val FUENTE_DINERO = """(ahorros?|ahorrados?|prima|cesantias|liquidacion|bonificacion|bono)"""
+private val RE_MONTO_Y_FUENTE = js("""(""" + MONTO_SUELTO + """)\s*(?:pesos|cop)?\s*(?:en|de)?\s*(?:mis |mi |los |las |la |el )?""" + FUENTE_DINERO + """\b""")
+private val RE_FUENTE_Y_MONTO = js("""\b""" + FUENTE_DINERO + """\s*(?:es|son|de|:)\s*(""" + MONTO_SUELTO + """)(?:\s*(?:pesos|cop))?""")
+private val RE_PAGO_POR_LLEGAR = js("""\b(espero|esperando|me llegue|me llega|me va a llegar|me van a pagar|me pagan)\b""")
+private val NOMBRE_FUENTE: Map<String, String> = mapOf(
+    "ahorro" to "ahorros", "ahorros" to "ahorros", "ahorrado" to "ahorros", "ahorrados" to "ahorros",
+    "cesantias" to "cesantías", "liquidacion" to "liquidación", "bonificacion" to "bonificación",
+)
+
+/** Origen: `conversacionDeuda.ts` (retorno de `leerDineroDisponible`). */
+data class DineroDisponible(val monto: Long, val fuente: String)
+
+/**
+ * Origen: `conversacionDeuda.ts` (`leerDineroDisponible`). Suma las fuentes de una misma frase
+ * («600 mil en ahorros y 1,4 millones de prima»); solo cuentan los montos pegados a una
+ * palabra de dinero propio, para que una cuota o un interés no se cuelen.
+ */
+fun leerDineroDisponible(textoNormalizado: String): List<DineroDisponible> {
+    data class Hallazgo(val inicio: Int, val fin: Int, val dinero: DineroDisponible)
+    val encontrados = mutableListOf<Hallazgo>()
+    fun agregar(inicio: Int, fin: Int, cifra: String, palabra: String) {
+        if (encontrados.any { inicio < it.fin && fin > it.inicio }) return
+        val monto = leerMontoConversacion(cifra.trimJs()) ?: return
+        encontrados += Hallazgo(inicio, fin, DineroDisponible(monto, NOMBRE_FUENTE[palabra] ?: palabra))
+    }
+    for (m in RE_MONTO_Y_FUENTE.findAll(textoNormalizado)) agregar(m.range.first, m.range.last + 1, m.groupValues[1], m.groupValues[2])
+    for (m in RE_FUENTE_Y_MONTO.findAll(textoNormalizado)) agregar(m.range.first, m.range.last + 1, m.groupValues[2], m.groupValues[1])
+    return encontrados.sortedBy { it.inicio }.map { it.dinero }
+}
+
 /** Origen: `conversacionDeuda.ts` (`DeudaRegistrada`). */
 data class DeudaRegistrada(val cajita: Cajita, val saldo: Long)
 
@@ -244,7 +283,20 @@ fun continuarDeuda(
             recibidos++
         }
     }
+    val fuentesDinero = leerDineroDisponible(textoImportes)
+    if (fuentesDinero.isNotEmpty()) {
+        val total = fuentesDinero.sumOf { it.monto }
+        estado = estado.copy(ahorros = total, ultimoCampo = CampoDeuda.AHORROS)
+        recibidos++
+        if (fuentesDinero.size > 1) {
+            fuente += "Sumé ${fuentesDinero.joinToString(" y ") { "**${cop(it.monto)}** de ${it.fuente}" }}: **${cop(total)}** disponibles para esta decisión.\n\n"
+        }
+        if (fuentesDinero.any { it.fuente != "ahorros" } && RE_PAGO_POR_LLEGAR.containsMatchIn(norm)) {
+            fuente += "Cuento ese pago aunque todavía no te llega: si se demora o llega menos, cambia el resultado.\n\n"
+        }
+    }
     for ((campo, regex) in RE_DATO_ETIQUETADO) {
+        if (campo == CampoDeuda.AHORROS && fuentesDinero.isNotEmpty()) continue
         val valor = regex.find(textoImportes)?.groupValues?.get(1)
         val monto = if (valor == null) null else leerMontoConversacion(valor.reemplazarPrimero(RE_COLA_PUNTUACION, "").trimJs())
         if (monto != null && (campo != CampoDeuda.DEUDA || monto > 0)) {
@@ -274,7 +326,7 @@ fun continuarDeuda(
     if (pendiente != null) {
         val inicio = if (anterior == null) "Podemos comparar pagar la deuda con tus ahorros y conservar dinero para tus compromisos."
         else if (recibidos > 0) (if (correccion != null) "Listo, corregí el dato anterior." else "Gracias, ya tengo ese dato.")
-        else "No pude identificar con seguridad ese monto. Puedes responder, por ejemplo, «900 mil» o «el saldo total es 900000»."
+        else "No pude identificar con seguridad ese monto. Puedes responder, por ejemplo, ${EJEMPLOS.getValue(anterior.pendiente ?: CampoDeuda.DEUDA)}."
         return ResultadoDeuda(
             estado,
             "$inicio$contexto\n\n$fuente${if (resumen.isNotEmpty()) "$resumen\n\n" else ""}${if (pendiente == CampoDeuda.DEUDA) preguntaDeuda(registradas) else PREGUNTAS.getValue(pendiente)}${if (anterior != null) "" else "\n\nPuedes escribir «cancelar» para salir de esta consulta."}",

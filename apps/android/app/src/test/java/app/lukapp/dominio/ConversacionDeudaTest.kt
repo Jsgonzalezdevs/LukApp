@@ -192,6 +192,31 @@ class ConversacionDeudaTest {
         assertEquals(2_000_000L, continuarDeuda("La prima es 2 millones", ConversacionDeuda(deuda = 900_000, pendiente = CampoDeuda.AHORROS)).estado?.ahorros)
     }
 
+    @Test fun sumaAhorrosYPrimaDichosEnLaMismaFrase() {
+        val r = continuarDeuda("Tengo 600.000 en ahorros y espero que me llegue 1.400.000 en prima", ConversacionDeuda(deuda = 1_972_382, pendiente = CampoDeuda.AHORROS), registradas, saldos)
+        assertEquals(2_000_000L, r.estado?.ahorros)
+        assertEquals(CampoDeuda.RESERVA, r.estado?.pendiente)
+        assertTrue(r.respuesta!!.contains("Sumé **\$600.000** de ahorros y **\$1.400.000** de prima: **\$2.000.000**"))
+        assertTrue(r.respuesta!!.contains("todavía no te llega"))
+        assertFalse(r.respuesta!!.contains("No pude identificar"))
+    }
+
+    @Test fun leeElDineroDisponibleEnFrasesNaturales() {
+        for ((texto, esperado) in listOf(
+            "Tengo 600 mil ahorrados y una prima de 1,4 millones" to 2_000_000L,
+            "Mis ahorros son 600 mil" to 600_000L,
+            "Ahorros: 600 mil, prima: 1 millón" to 1_600_000L,
+            "Tengo 2 millones en cesantías" to 2_000_000L,
+        )) {
+            assertEquals(texto, esperado, continuarDeuda(texto, ConversacionDeuda(deuda = 900_000, pendiente = CampoDeuda.AHORROS)).estado?.ahorros)
+        }
+        for (texto in listOf("Mi sueldo es 2 millones", "La cuota es 70000 y la tasa 2%")) {
+            val r = continuarDeuda(texto, ConversacionDeuda(deuda = 900_000, pendiente = CampoDeuda.AHORROS))
+            assertNull(texto, r.estado?.ahorros)
+            assertTrue(texto, r.respuesta!!.contains("600 mil en ahorros y 1,4 millones de prima"))
+        }
+    }
+
     @Test fun responderAsesorLePasaLasDeudasRegistradas() {
         val r = responder("Pues el saldo son las de mis tarjetas de credito", saldos, registradas, AsesorContext(conversacionDeuda = ConversacionDeuda(pendiente = CampoDeuda.DEUDA)))
         assertEquals(2_000_000L, r.newContext.conversacionDeuda?.deuda)

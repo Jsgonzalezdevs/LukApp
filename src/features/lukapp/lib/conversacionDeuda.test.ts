@@ -151,6 +151,28 @@ describe('conversación guiada de deuda', () => {
     it('la prima cuenta como dinero disponible', () => {
       expect(continuarDeuda('La prima es 2 millones', { deuda: 900000, pendiente: 'ahorros' }).estado?.ahorros).toBe(2000000);
     });
+    it('suma ahorros y prima dichos en la misma frase', () => {
+      const r = continuarDeuda('Tengo 600.000 en ahorros y espero que me llegue 1.400.000 en prima', { deuda: 1972382, pendiente: 'ahorros' }, cajitas, balances);
+      expect(r.estado).toMatchObject({ deuda: 1972382, ahorros: 2000000, pendiente: 'reserva' });
+      expect(r.respuesta).toContain('Sumé **$600.000** de ahorros y **$1.400.000** de prima: **$2.000.000**');
+      expect(r.respuesta).toContain('todavía no te llega');
+      expect(r.respuesta).not.toContain('No pude identificar');
+    });
+    it.each([
+      ['Tengo 600 mil ahorrados y una prima de 1,4 millones', 2000000],
+      ['Mis ahorros son 600 mil', 600000],
+      ['Ahorros: 600 mil, prima: 1 millón', 1600000],
+      ['Tengo 2 millones en cesantías', 2000000],
+    ])('lee el dinero disponible en «%s»', (texto, esperado) => {
+      expect(continuarDeuda(texto, { deuda: 900000, pendiente: 'ahorros' }).estado?.ahorros).toBe(esperado);
+    });
+    it('no cuenta el sueldo, una cuota ni un interés como dinero disponible', () => {
+      for (const texto of ['Mi sueldo es 2 millones', 'La cuota es 70000 y la tasa 2%']) {
+        const r = continuarDeuda(texto, { deuda: 900000, pendiente: 'ahorros' });
+        expect(r.estado?.ahorros).toBeUndefined();
+        expect(r.respuesta).toContain('600 mil en ahorros y 1,4 millones de prima');
+      }
+    });
     it('responderAsesor le pasa las deudas registradas a la consulta', () => {
       const contexto: AsesorContext = { ultimoAsunto: null, ultimaFecha: null, conversacionDeuda: { pendiente: 'deuda' } };
       const r = responderAsesor('Pues el saldo son las de mis tarjetas de credito', [], cajitas, balances, [], LEXICO_VACIO, contexto);
