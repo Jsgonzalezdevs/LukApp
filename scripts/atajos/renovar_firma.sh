@@ -22,7 +22,6 @@ RAMA=android-nativo
 # Fuera de ~/Documents a propósito: iCloud sincroniza esa carpeta y duplicaba
 # archivos del repo («… 2.ts») que rompían la compilación.
 TRABAJO="$HOME/Developer/LukApp"
-COPIA="$HOME/Documents/LukApp/LukApp"
 
 log() { print -r -- "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 fallar() {
@@ -68,11 +67,10 @@ else
   fallar "La firma nueva está en $RAMA; main iba distinto y hay que publicarla a mano"
 fi
 
-# Al día el clon de trabajo (si está limpio) y la copia, para que el próximo
-# push no choque con este commit.
+# Al día el clon de trabajo (si está limpio), para que el próximo push no
+# choque con este commit.
 if [[ -d "$TRABAJO/.git" && "$(git -C "$TRABAJO" branch --show-current)" == "$RAMA" ]] \
    && git -C "$TRABAJO" diff --quiet && git -C "$TRABAJO" diff --cached --quiet; then
   git -C "$TRABAJO" pull -q --ff-only origin "$RAMA" && log "clon de trabajo al día"
 fi
-[[ -d "$COPIA/public/atajos" ]] && cp public/atajos/*.shortcut "$COPIA/public/atajos/"
 exit 0
