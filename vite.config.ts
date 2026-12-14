@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { configDefaults, defineConfig } from 'vitest/config'
 import { pluginPesoInicial } from './scripts/rendimiento/pesoInicial.ts'
 import { pluginNovedadActual } from './scripts/novedades/novedadActual.ts'
+import { pluginPaginasSeo } from './scripts/seo/paginasSeo.ts'
 import { VERSION } from './src/version.ts'
 
 // https://vite.dev/config/
@@ -17,6 +18,10 @@ export default defineConfig({
     // La app solo muestra la novedad de arriba: este plugin se la entrega sola,
     // sin el historial completo de versiones.
     pluginNovedadActual(fileURLToPath(new URL('./src/features/lukapp/novedades.ts', import.meta.url))),
+    // Cada ruta del blog sale como HTML propio, con su texto y metadatos, para
+    // que buscadores y rastreadores de IA lo lean sin ejecutar JavaScript.
+    // También genera sitemap.xml y llms.txt.
+    pluginPaginasSeo(),
   ],
   build: {
     sourcemap: false,

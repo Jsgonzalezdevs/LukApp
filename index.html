@@ -289,7 +289,12 @@
             "name": "LukApp",
             "url": "https://lukapp.app/",
             "logo": "https://lukapp.app/lukapp-icon-512.png",
-            "areaServed": "CO"
+            "description": "LukApp es una app colombiana de finanzas personales: registro de gastos por voz, asesor con IA, finanzas compartidas y extractos bancarios.",
+            "areaServed": "CO",
+            "sameAs": [
+              "https://play.google.com/store/apps/details?id=lukApp.App",
+              "https://www.instagram.com/lukapp.app/"
+            ]
           },
           {
             "@type": "WebSite",
@@ -305,13 +310,34 @@
             "@id": "https://lukapp.app/#application",
             "name": "LukApp",
             "url": "https://lukapp.app/",
-            "description": "Registra gastos por voz, organiza presupuestos e importa extractos bancarios con LukApp, la app de finanzas personales para Colombia.",
+            "alternateName": "Luk App",
+            "description": "App de finanzas personales para Colombia: registra gastos por voz, consulta a un asesor con IA, lleva finanzas compartidas en pareja o en grupo, organiza presupuestos e importa extractos bancarios en PDF. Plan gratis para siempre y Premium desde $9.900 COP al mes.",
             "applicationCategory": "FinanceApplication",
-            "operatingSystem": "Web, Android",
+            "applicationSubCategory": "Finanzas personales",
+            "operatingSystem": "Android, Web",
             "downloadUrl": "https://play.google.com/store/apps/details?id=lukApp.App",
+            "installUrl": "https://play.google.com/store/apps/details?id=lukApp.App",
+            "image": "https://lukapp.app/lukapp-og.png",
             "inLanguage": "es-CO",
+            "countriesSupported": "CO",
             "isAccessibleForFree": true,
-            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "COP" },
+            "featureList": [
+              "Registro de gastos e ingresos por voz",
+              "Asesor de finanzas personales con inteligencia artificial",
+              "Finanzas compartidas en pareja, familia o grupo",
+              "Importación de extractos bancarios PDF de bancos colombianos",
+              "Registro por texto y por foto del recibo",
+              "Presupuestos por categoría y metas de ahorro",
+              "Tarjetas de crédito, deudas y pagos recurrentes",
+              "Dinero disponible por día",
+              "Funciona sin conexión",
+              "No se conecta a tu banco ni pide sus claves"
+            ],
+            "offers": [
+              { "@type": "Offer", "name": "Plan Gratis", "price": "0", "priceCurrency": "COP" },
+              { "@type": "Offer", "name": "Premium mensual", "price": "9900", "priceCurrency": "COP", "priceSpecification": { "@type": "UnitPriceSpecification", "price": "9900", "priceCurrency": "COP", "billingDuration": "P1M" } },
+              { "@type": "Offer", "name": "Premium anual", "price": "79900", "priceCurrency": "COP", "priceSpecification": { "@type": "UnitPriceSpecification", "price": "79900", "priceCurrency": "COP", "billingDuration": "P1Y" } }
+            ],
             "publisher": { "@id": "https://lukapp.app/#organization" }
           },
           {
@@ -339,7 +365,9 @@
       // Google permite construir el canonical con JavaScript cuando no se
       // puede variar el HTML de entrada por ruta; así /blog no hereda la URL de
       // la portada.
+      // Las páginas del blog ya traen su canonical en el HTML generado.
       (function () {
+        if (document.querySelector('link[rel="canonical"]')) return;
         var ruta = window.location.pathname.replace(/\/+$/, '') || '/';
         var enlace = document.createElement('link');
         enlace.rel = 'canonical';
@@ -397,7 +425,7 @@
     <!-- El primer fotograma repite el marcado del hero real, con sus mismas
          clases: así la hoja de la portada lo dibuja igual que a React y el
          cambio no se nota. Sigue siendo útil sin JavaScript. -->
-    <div id="root">
+    <div id="root"><!--raiz-inicio-->
       <div class="landing-finanzas seo-shell">
         <a class="saltar-contenido" href="#contenido-principal">Saltar al contenido principal</a>
         <header class="nav">
@@ -564,7 +592,7 @@
           <a href="https://www.instagram.com/lukapp.app/" target="_blank" rel="noopener noreferrer">Instagram: @Lukapp.app</a>
         </footer>
       </div>
-    </div>
+    <!--raiz-fin--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
