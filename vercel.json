@@ -14,7 +14,11 @@
     },
     { "source": "/index", "destination": "/", "permanent": true },
     { "source": "/index.html", "destination": "/", "permanent": true },
-    { "source": "/finanzas", "destination": "/", "permanent": true }
+    { "source": "/finanzas", "destination": "/", "permanent": true },
+    { "source": "/blog", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/blog", "permanent": true },
+    { "source": "/blog/:path*", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/blog/:path*", "permanent": true },
+    { "source": "/sitemap.xml", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/sitemap.xml", "permanent": true },
+    { "source": "/llms.txt", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/llms.txt", "permanent": true }
   ],
   "rewrites": [
     { "source": "/", "destination": "/index.html" },

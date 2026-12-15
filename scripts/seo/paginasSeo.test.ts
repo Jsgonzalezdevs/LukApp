@@ -103,4 +103,13 @@ describe('vercel.json entrega el HTML de cada ruta del blog', () => {
     const general = vercel.rewrites.find((r) => r.source.startsWith('/(app|'));
     expect(general?.source).not.toMatch(/\bblog\b/);
   });
+
+  it('www.lukapp.app manda a lukapp.app solo el contenido público, no la app instalada', () => {
+    // Las PWA instaladas antes del cambio de dominio viven en www: si /, /app o
+    // /entrar salieran de www, abrirían con la barra del navegador.
+    const conRedirects = JSON.parse(leer('vercel.json')) as { redirects: { source: string; has?: { type: string; value: string }[]; destination: string }[] };
+    const desdeWww = conRedirects.redirects.filter((r) => r.has?.some((h) => h.type === 'host' && h.value === 'www.lukapp.app'));
+    expect(desdeWww.map((r) => r.source).sort()).toEqual(['/blog', '/blog/:path*', '/llms.txt', '/sitemap.xml']);
+    for (const r of desdeWww) expect(r.destination.startsWith(`${URL_BASE}/`)).toBe(true);
+  });
 });
