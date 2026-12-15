@@ -27,6 +27,9 @@
     { "source": "/pago/confirmado", "destination": "/index.html" },
     { "source": "/blog", "destination": "/blog.html" },
     { "source": "/blog/:slug", "destination": "/blog/:slug.html" },
+    { "source": "/legal", "destination": "/legal.html" },
+    { "source": "/terminos", "destination": "/legal.html" },
+    { "source": "/eliminar-datos", "destination": "/eliminar-datos.html" },
     {
       "source": "/(app|entrar|registro|superadmin|estadisticas|dinero|mes|asesor|ajustes|calendario|premium|ecosistema|legal|terminos|eliminar-datos)(/.*)?",
       "destination": "/index.html"

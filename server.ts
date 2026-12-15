@@ -161,9 +161,11 @@ app.get('/api/salud', (_req, res) => {
 // ----------------------------------------------------------------------
 // RENDER STATICS (PRODUCCIÓN)
 // ----------------------------------------------------------------------
-// El blog tiene un HTML propio por ruta (scripts/seo/paginasSeo.ts), igual que en Vercel. Va antes de
+// El blog y las páginas legales tienen un HTML propio por ruta (scripts/seo/paginasSeo.ts), igual que en Vercel. Va antes de
 // express.static: dist/blog es una carpeta y static redirigiría /blog a /blog/.
 app.get('/blog', (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'blog.html')));
+app.get(['/legal', '/terminos'], (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'legal.html')));
+app.get('/eliminar-datos', (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'eliminar-datos.html')));
 app.get('/blog/:slug', (req, res, next) => {
   if (!/^[a-z0-9-]+$/.test(req.params.slug)) return next();
   res.sendFile(path.join(__dirname, 'dist', 'blog', `${req.params.slug}.html`), (error) => { if (error) next(); });

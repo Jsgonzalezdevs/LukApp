@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.13.0', fecha: '2026-12-15', texto: 'La página de LukApp ahora cuenta todo lo que puedes hacer: finanzas compartidas en pareja o en familia, Luki como tu asesor con IA, los planes Gratis y Premium con sus precios, y respuestas a las preguntas más comunes. Compártela con quien todavía anota sus gastos en un cuaderno. 🦦' },
   { version: '12.12.4', fecha: '2026-12-15', texto: 'Si tenías LukApp instalada en tu celular desde la página web y empezó a abrirse como una página normal, con la barra del navegador, ya vuelve a abrir como app. 🦦' },
   { version: '12.12.3', fecha: '2026-12-14', texto: 'Las guías del blog de LukApp ahora abren con el texto listo desde el primer instante y Google las puede leer completas, para que más personas encuentren LukApp cuando buscan cómo organizar su plata. 🦦' },
   { version: '12.12.2', fecha: '2026-12-11', texto: 'Si en medio de la consulta de deudas le preguntas a Luki otra cosa, como «¿eres una IA?», ahora te contesta la IA en vez de decirte que no entendió, y tu consulta queda esperando: toca «Seguir con mi consulta» para retomarla. Además, si aclaras «son las de mis tarjetas» después de que Luki ya tomó tus deudas, te confirma cuáles está usando o cambia a solo tus tarjetas. 🦦' },

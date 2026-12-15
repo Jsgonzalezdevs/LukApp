@@ -64,6 +64,53 @@ export const ARTICULOS_SEO: readonly ArticuloSeo[] = [
   ], faq: [{ pregunta: '¿Se puede ahorrar con ingresos variables?', respuesta: 'Sí. Define un mínimo fijo y agrega una proporción de cada ingreso extraordinario.' }] },
 ];
 
+/**
+ * Los planes tal como se publican en la portada, llms.txt y los datos
+ * estructurados. Son los valores de docs/FREEMIUM_Y_PAGOS.md: si el superadmin
+ * cambia precios o cupos en el panel, hay que actualizarlos aquí también.
+ */
+export const PLANES_PUBLICOS = {
+  gratis: {
+    nombre: 'Gratis',
+    precio: 'Gratis para siempre',
+    incluye: [
+      'Registro manual, por texto y por foto del recibo, sin límite',
+      '1 espacio compartido de hasta 4 personas',
+      '60 registros por voz al mes',
+      '5 consultas al asesor con IA al mes',
+      '1 extracto bancario PDF al mes',
+    ],
+  },
+  premium: {
+    nombre: 'Premium',
+    precio: '$9.900 COP al mes o $79.900 COP al año',
+    incluye: [
+      'Espacios compartidos e integrantes ilimitados',
+      '300 registros por voz al mes',
+      '60 consultas al asesor con IA al mes',
+      '12 extractos bancarios PDF al mes',
+      'Recomendaciones mensuales con IA',
+    ],
+  },
+} as const;
+
+/**
+ * Las preguntas frecuentes de la portada. Se muestran en la portada (React),
+ * en el HTML estático de index.html y en su FAQPage: una prueba exige que los
+ * tres digan exactamente lo mismo. Solo afirman lo que la app hace hoy.
+ */
+export const PREGUNTAS_PORTADA: readonly { pregunta: string; respuesta: string }[] = [
+  { pregunta: '¿Qué es LukApp?', respuesta: 'LukApp es una app de finanzas personales hecha para Colombia. Registras gastos e ingresos por voz, texto o foto; organizas presupuestos, metas, tarjetas y deudas; consultas a un asesor con IA y llevas finanzas compartidas en pareja o en familia.' },
+  { pregunta: '¿LukApp es gratis?', respuesta: 'Sí. El plan Gratis es para siempre e incluye registro manual, por texto y por foto sin límite, 60 registros por voz y 5 consultas al asesor con IA al mes, 1 extracto PDF al mes y un espacio compartido de hasta 4 personas.' },
+  { pregunta: '¿Cuánto cuesta LukApp Premium?', respuesta: 'Premium cuesta $9.900 COP al mes o $79.900 COP al año. Suma espacios compartidos ilimitados, 300 registros por voz, 60 consultas al asesor con IA y 12 extractos PDF al mes, además de recomendaciones mensuales con IA. Se paga con Wompi y no se renueva solo.' },
+  { pregunta: '¿Puedo registrar gastos por voz?', respuesta: 'Sí. Dices algo como «almuerzo de 45 mil con la tarjeta» y LukApp identifica el monto, la categoría y la cuenta del movimiento. Siempre puedes revisarlo antes de guardarlo.' },
+  { pregunta: '¿Puedo llevar las finanzas en pareja o con mi familia?', respuesta: 'Sí. Creas un espacio compartido e invitas a tu pareja, tu familia o tus roomies, cada uno con su cuenta. Anotan juntos los gastos comunes, ven quién pagó y quién le debe a quién, y cada persona puede pasar su parte a sus finanzas personales.' },
+  { pregunta: '¿Qué hace el asesor con IA?', respuesta: 'Luki, el asesor de LukApp, responde preguntas en español sobre tus propias finanzas: cuánto puedes gastar hoy, cómo vas con tus deudas o en qué se te está yendo la plata.' },
+  { pregunta: '¿LukApp se conecta a mi banco?', respuesta: 'No. LukApp no se conecta directamente a tu banco ni te pide sus claves. Tú registras tus movimientos o importas el extracto PDF que eliges cargar.' },
+  { pregunta: '¿Necesito una cuenta?', respuesta: 'Sí. Creas una cuenta gratis para proteger tu información y sincronizarla entre tus dispositivos. La app también funciona sin conexión.' },
+  { pregunta: '¿Puedo usar LukApp en el celular?', respuesta: 'Sí. En Android la descargas desde Google Play. En iPhone, por ahora, la usas desde el navegador y puedes instalarla en tu pantalla de inicio como una app.' },
+];
+
 export const TITULO_BLOG = 'Blog de finanzas personales en Colombia | LukApp';
 export const DESCRIPCION_BLOG = 'Consejos prácticos para controlar gastos, ahorrar y organizar tus finanzas personales en Colombia.';
 
@@ -123,6 +170,10 @@ export interface PaginaSeo {
   descripcion: string;
   interiorHtml: string;
   datos: Record<string, unknown>;
+  /** og:type; por defecto article. */
+  tipoOg?: 'article' | 'website';
+  /** Si el <body> lleva la clase del blog (fondo claro de pagina-seo). Por defecto sí. */
+  cuerpoSeo?: boolean;
 }
 
 /** Cada ruta del blog que se escribe como HTML propio al compilar. */
@@ -137,6 +188,45 @@ export const paginasBlog = (): PaginaSeo[] => [
   })),
 ];
 
+const paginaWeb = (ruta: string, nombre: string, descripcion: string): Record<string, unknown> => ({
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: nombre,
+  description: descripcion,
+  url: `${URL_BASE}${ruta}`,
+  inLanguage: 'es-CO',
+  isPartOf: { '@type': 'WebSite', '@id': `${URL_BASE}/#website` },
+});
+
+/**
+ * Las páginas legales también se escriben como HTML propio: antes devolvían la
+ * portada. Llevan su título, canonical y el encabezado que pinta React
+ * (LegalLukApp y SolicitudEliminacionDatos), que reemplaza el contenido al
+ * montar; los términos completos siguen llegando de la API.
+ */
+export const paginasLegales = (): PaginaSeo[] => {
+  const legal = {
+    titulo: 'Términos, privacidad y uso de datos | LukApp',
+    descripcion: 'Términos y condiciones, política de privacidad y uso de datos de LukApp, la app de finanzas personales para Colombia.',
+  };
+  const eliminar = {
+    titulo: 'Solicita eliminar tus datos | LukApp',
+    descripcion: 'Pide que eliminemos una parte o todos tus datos de LukApp sin borrar tu cuenta. No necesitas iniciar sesión.',
+  };
+  return [
+    {
+      ruta: '/legal', ...legal, tipoOg: 'website', cuerpoSeo: false,
+      interiorHtml: '<h1>Términos, privacidad y uso de datos</h1><p class="seo-resumen">Estas son las reglas claras para usar LukApp y entender qué información se guarda, cuándo se usa, como se usa y sobre el ejercicio de tus derechos como usuario.</p>',
+      datos: paginaWeb('/legal', legal.titulo, legal.descripcion),
+    },
+    {
+      ruta: '/eliminar-datos', ...eliminar, tipoOg: 'website', cuerpoSeo: false,
+      interiorHtml: '<h1>Solicita eliminar tus datos</h1><p class="seo-resumen">Puedes pedir que eliminemos una parte o todos tus datos de LukApp sin borrar tu cuenta. Esta página es pública: no necesitas iniciar sesión para usarla.</p>',
+      datos: paginaWeb('/eliminar-datos', eliminar.titulo, eliminar.descripcion),
+    },
+  ];
+};
+
 /**
  * El sitemap. La portada toma la fecha de la compilación; el blog y los
  * artículos, la de su última revisión, para no anunciar cambios que no hubo.
@@ -146,6 +236,7 @@ export const sitemapXml = (fechaPortada: string): string => {
     { ruta: '/', fecha: fechaPortada, prioridad: '1.0', frecuencia: 'weekly' },
     { ruta: RUTA_BLOG, fecha: FECHA_ARTICULOS, prioridad: '0.9', frecuencia: 'weekly' },
     ...ARTICULOS_SEO.map((a) => ({ ruta: rutaArticulo(a), fecha: FECHA_ARTICULOS, prioridad: '0.8' })),
+    { ruta: '/legal', fecha: '2026-11-06', prioridad: '0.4', frecuencia: 'monthly' },
     { ruta: '/eliminar-datos', fecha: '2026-11-06', prioridad: '0.5', frecuencia: 'monthly' },
   ];
   const urls = entradas.map((e) => `  <url><loc>${URL_BASE}${e.ruta === '/' ? '/' : e.ruta}</loc><lastmod>${e.fecha}</lastmod>${e.frecuencia ? `<changefreq>${e.frecuencia}</changefreq>` : ''}<priority>${e.prioridad}</priority></url>`).join('\n');

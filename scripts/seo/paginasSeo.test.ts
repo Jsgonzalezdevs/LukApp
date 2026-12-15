@@ -12,10 +12,14 @@ import {
   interiorBlogHtml,
   llmsTxt,
   normalizarRuta,
+  PREGUNTAS_PORTADA,
+  PLANES_PUBLICOS,
   paginasBlog,
+  paginasLegales,
   sitemapXml,
 } from '../../src/features/lukapp/seo/contenidoSeo.ts';
 import { SeoContenido } from '../../src/features/lukapp/components/SeoContenido.tsx';
+import { PlanesYPreguntas } from '../../src/features/lukapp/components/landing/PlanesYPreguntas.tsx';
 
 const leer = (ruta: string) => readFileSync(resolve(process.cwd(), ruta), 'utf8');
 const plantilla = leer('index.html');
@@ -111,5 +115,76 @@ describe('vercel.json entrega el HTML de cada ruta del blog', () => {
     const desdeWww = conRedirects.redirects.filter((r) => r.has?.some((h) => h.type === 'host' && h.value === 'www.lukapp.app'));
     expect(desdeWww.map((r) => r.source).sort()).toEqual(['/blog', '/blog/:path*', '/llms.txt', '/sitemap.xml']);
     for (const r of desdeWww) expect(r.destination.startsWith(`${URL_BASE}/`)).toBe(true);
+  });
+});
+
+const desescapar = (texto: string) => texto.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+
+describe('preguntas frecuentes y planes de la portada', () => {
+  it('el HTML estático de index.html trae exactamente las mismas preguntas', () => {
+    const bloque = plantilla.slice(plantilla.indexOf('<h2>Preguntas frecuentes sobre LukApp</h2>'), plantilla.indexOf('<h2 id="finanzas-personales">'));
+    const pares = [...bloque.matchAll(/<h3>([^<]*)<\/h3>\s*<p>([^<]*)<\/p>/g)].map(([, pregunta, respuesta]) => ({ pregunta: desescapar(pregunta!), respuesta: desescapar(respuesta!) }));
+    expect(pares).toEqual(PREGUNTAS_PORTADA);
+  });
+
+  it('el FAQPage de index.html dice lo mismo que la portada', () => {
+    const datos = JSON.parse(plantilla.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]!) as { '@graph': { '@type': string; mainEntity?: { name: string; acceptedAnswer: { text: string } }[] }[] };
+    const faq = datos['@graph'].find((nodo) => nodo['@type'] === 'FAQPage')!;
+    expect(faq.mainEntity!.map((q) => ({ pregunta: q.name, respuesta: q.acceptedAnswer.text }))).toEqual(PREGUNTAS_PORTADA);
+  });
+
+  it('la portada de React muestra cada pregunta, los planes y sus precios', () => {
+    const html = desescapar(renderToStaticMarkup(createElement(PlanesYPreguntas)));
+    for (const { pregunta, respuesta } of PREGUNTAS_PORTADA) {
+      expect(html).toContain(pregunta);
+      expect(html).toContain(respuesta);
+    }
+    for (const plan of [PLANES_PUBLICOS.gratis, PLANES_PUBLICOS.premium]) {
+      expect(html).toContain(plan.precio);
+      for (const linea of plan.incluye) expect(html).toContain(linea);
+    }
+    expect(html).toContain('Finanzas compartidas');
+    expect(html).toContain('asesor con IA');
+  });
+
+  it('los precios del FAQ, llms.txt y los datos estructurados coinciden', () => {
+    expect(PLANES_PUBLICOS.premium.precio).toBe('$9.900 COP al mes o $79.900 COP al año');
+    expect(llmsTxt()).toContain('$9.900 COP al mes o $79.900 COP al año');
+    expect(plantilla).toContain('"price": "9900"');
+    expect(plantilla).toContain('"price": "79900"');
+  });
+});
+
+describe('páginas legales con HTML propio', () => {
+  for (const pagina of paginasLegales()) {
+    it(`${pagina.ruta} trae su título, canonical y encabezado`, () => {
+      const html = htmlDePagina(plantilla, pagina);
+      expect(html).toContain(`<title>${pagina.titulo}</title>`);
+      expect(html).toContain(`<link rel="canonical" href="${URL_BASE}${pagina.ruta}" />`);
+      expect(html).toContain('<meta property="og:type" content="website" />');
+      expect(html).toContain(`<div id="root"><main class="seo-pagina">${pagina.interiorHtml}</main></div>`);
+      // No hereda el fondo del blog: la página de React tiene su propio diseño.
+      expect(html).toContain('<body class="fin-page">');
+    });
+  }
+
+  it('vercel.json entrega /legal, /terminos y /eliminar-datos desde su archivo', () => {
+    const vercel = JSON.parse(leer('vercel.json')) as { rewrites: { source: string; destination: string }[] };
+    const destino = (source: string) => vercel.rewrites.find((r) => r.source === source)?.destination;
+    expect(destino('/legal')).toBe('/legal.html');
+    expect(destino('/terminos')).toBe('/legal.html');
+    expect(destino('/eliminar-datos')).toBe('/eliminar-datos.html');
+    const indiceGeneral = vercel.rewrites.findIndex((r) => r.source.startsWith('/(app|'));
+    expect(vercel.rewrites.findIndex((r) => r.source === '/legal')).toBeLessThan(indiceGeneral);
+  });
+
+  it('la página legal de React pone el mismo título que su HTML generado', () => {
+    const [legal] = paginasLegales();
+    expect(leer('src/features/lukapp/components/LegalLukApp.tsx')).toContain(`document.title = '${legal!.titulo}'`);
+    expect(leer('src/apps-dashboard/AppsRoot.tsx')).toContain("RUTAS_CON_TITULO_PROPIO = new Set(['/legal', '/terminos'])");
+  });
+
+  it('el sitemap incluye /legal', () => {
+    expect(sitemapXml('2026-12-15')).toContain(`<loc>${URL_BASE}/legal</loc>`);
   });
 });

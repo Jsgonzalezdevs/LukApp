@@ -4583,3 +4583,62 @@
   .pwa-cerrar,
   .pwa-progreso-barras span { transition: none; }
 }
+
+/* ── Compartidas, asesor, planes y preguntas (PlanesYPreguntas.tsx) ─────
+   Usan las variables de la portada, así siguen el tema claro y oscuro. */
+.landing-finanzas .juntos-rejilla,
+.landing-finanzas .planes-rejilla {
+  display: grid;
+  gap: clamp(1rem, 0.6rem + 1.5vw, 1.5rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  max-width: 980px;
+  margin: 0 auto;
+}
+.landing-finanzas .juntos-tarjeta,
+.landing-finanzas .plan-tarjeta {
+  border-radius: 28px;
+  padding: clamp(1.5rem, 1.1rem + 1.4vw, 2.25rem);
+  background: var(--lp-tarjeta);
+  color: var(--lp-ink);
+}
+.landing-finanzas .seccion-gris .plan-tarjeta { background: var(--lp-tarjeta-en-gris); box-shadow: var(--lp-sombra-tarjeta); }
+.landing-finanzas .juntos-icono {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--lp-relleno);
+  color: var(--lp-acento);
+}
+.landing-finanzas .juntos-tarjeta h3,
+.landing-finanzas .plan-tarjeta h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.landing-finanzas .plan-tarjeta h3 { margin-top: 0; }
+.landing-finanzas .juntos-tarjeta p { margin: 0; color: var(--lp-ink-soft); line-height: 1.6; }
+.landing-finanzas .plan-tarjeta.destacado { outline: 2px solid var(--lp-acento); }
+.landing-finanzas .plan-precio { margin: 0 0 1.25rem; color: var(--lp-acento); font-size: 1.125rem; font-weight: 700; }
+.landing-finanzas .plan-tarjeta ul { display: grid; gap: 0.7rem; margin: 0; padding: 0; list-style: none; }
+.landing-finanzas .plan-tarjeta li { display: flex; gap: 0.6rem; align-items: flex-start; color: var(--lp-ink-soft); line-height: 1.45; }
+.landing-finanzas .plan-tarjeta li svg { flex: none; margin-top: 0.15rem; color: var(--lp-in); }
+.landing-finanzas .planes-accion { display: flex; justify-content: center; margin-top: clamp(2rem, 1.5rem + 2vw, 3rem); }
+.landing-finanzas .preguntas-lista { max-width: 840px; margin: 0 auto; border-top: 1px solid var(--lp-linea); }
+.landing-finanzas .pregunta { border-bottom: 1px solid var(--lp-linea); }
+.landing-finanzas .pregunta summary {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+.landing-finanzas .pregunta summary::-webkit-details-marker { display: none; }
+.landing-finanzas .pregunta summary h3 { margin: 0; color: var(--lp-ink); font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem); font-weight: 600; letter-spacing: -0.015em; }
+.landing-finanzas .pregunta summary svg { flex: none; color: var(--lp-ink-soft); transition: transform 0.25s var(--lp-curva); }
+.landing-finanzas .pregunta[open] summary svg { transform: rotate(180deg); }
+.landing-finanzas .pregunta p { margin: 0 0 1.25rem; max-width: 70ch; color: var(--lp-ink-soft); line-height: 1.65; }

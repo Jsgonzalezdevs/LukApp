@@ -82,6 +82,8 @@ const routeFor = (app: AppId): string => {
   }
 };
 
+const RUTAS_CON_TITULO_PROPIO = new Set(['/legal', '/terminos']);
+
 const titleFor = (app: AppId): string => {
   switch (app) {
     case 'finanzas':
@@ -344,7 +346,9 @@ export const AppsRoot: React.FC = () => {
     if (path && !window.location.pathname.startsWith(path)) {
       window.history.pushState(null, '', path);
     }
-    document.title = titleFor(activeApp);
+    // Las páginas legales ponen su propio título (LegalLukApp), igual al del HTML
+    // generado para buscadores; este efecto corre después y lo pisaba.
+    if (!RUTAS_CON_TITULO_PROPIO.has(window.location.pathname.replace(/\/+$/, ''))) document.title = titleFor(activeApp);
     // Cada vista principal empieza arriba. El navegador puede conservar el
     // offset anterior al cambiar con history.pushState, y en móvil eso se
     // ve como una carga incompleta o un salto de scroll.

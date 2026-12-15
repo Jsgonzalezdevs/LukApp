@@ -22,6 +22,7 @@ const Destacados = lazy(() => import('./landing/Destacados').then(({ Destacados 
 const Funciones = lazy(() => import('./landing/Funciones').then(({ Funciones }) => ({ default: Funciones })));
 const SeccionApplePay = lazy(() => import('./landing/SeccionApplePay').then(({ SeccionApplePay }) => ({ default: SeccionApplePay })));
 const Cupo4x1000 = lazy(() => import('./landing/Cupo4x1000').then(({ Cupo4x1000 }) => ({ default: Cupo4x1000 })));
+const PlanesYPreguntas = lazy(() => import('./landing/PlanesYPreguntas').then(({ PlanesYPreguntas }) => ({ default: PlanesYPreguntas })));
 
 /** Descarga cada sección cuando está cerca de ser visible, no al montar la
  * portada. Así el primer viewport no compite con el resto de la landing por
@@ -155,6 +156,13 @@ export const LandingLukApp: React.FC<LandingProps> = ({
         <SeccionDiferida>
           <Cupo4x1000 />
         </SeccionDiferida>
+
+        {/* Se carga aparte pero no espera al scroll, como las secciones
+            diferidas: es texto que los buscadores deben leer aunque nadie baje
+            hasta aquí. */}
+        <Suspense fallback={null}>
+          <PlanesYPreguntas onGetStarted={handleGetStarted} />
+        </Suspense>
 
         {/* El cierre no se difiere: es una imagen y dos botones, y diferirlo
             dejaba un hueco en blanco justo donde el visitante decide. */}

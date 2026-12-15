@@ -5,7 +5,8 @@
  * blog no existía.
  *
  * Este plugin, al terminar el build, toma dist/index.html y escribe un HTML
- * propio por cada ruta del blog (dist/blog.html y dist/blog/<slug>.html) con su
+ * propio por cada ruta del blog (dist/blog.html y dist/blog/<slug>.html) y las
+ * páginas legales (dist/legal.html, dist/eliminar-datos.html) con su
  * título, descripción, canonical, Open Graph, datos estructurados y el texto
  * completo dentro de #root. React monta encima y pinta el mismo marcado.
  * También genera dist/sitemap.xml y dist/llms.txt desde el mismo contenido.
@@ -15,7 +16,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
-import { URL_BASE, llmsTxt, paginasBlog, sitemapXml, type PaginaSeo } from '../../src/features/lukapp/seo/contenidoSeo.ts';
+import { URL_BASE, llmsTxt, paginasBlog, paginasLegales, sitemapXml, type PaginaSeo } from '../../src/features/lukapp/seo/contenidoSeo.ts';
 
 const escaparAtributo = (texto: string): string =>
   texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -43,7 +44,7 @@ export const htmlDePagina = (plantilla: string, pagina: PaginaSeo): string => {
     `<meta name="description" content="${descripcion}" />\n    <link rel="canonical" href="${url}" />`,
     'la meta description',
   );
-  html = reemplazarUna(html, metaContenido('property', 'og:type'), '<meta property="og:type" content="article" />', 'og:type');
+  html = reemplazarUna(html, metaContenido('property', 'og:type'), `<meta property="og:type" content="${pagina.tipoOg ?? 'article'}" />`, 'og:type');
   html = reemplazarUna(html, metaContenido('property', 'og:url'), `<meta property="og:url" content="${url}" />`, 'og:url');
   html = reemplazarUna(html, metaContenido('property', 'og:title'), `<meta property="og:title" content="${titulo}" />`, 'og:title');
   html = reemplazarUna(html, metaContenido('property', 'og:description'), `<meta property="og:description" content="${descripcion}" />`, 'og:description');
@@ -65,7 +66,7 @@ export const htmlDePagina = (plantilla: string, pagina: PaginaSeo): string => {
     `<main class="seo-pagina">${pagina.interiorHtml}</main>`,
     'el contenido de #root',
   );
-  html = reemplazarUna(html, /<body class="fin-page">/, '<body class="fin-page pagina-seo">', '<body>');
+  if (pagina.cuerpoSeo !== false) html = reemplazarUna(html, /<body class="fin-page">/, '<body class="fin-page pagina-seo">', '<body>');
   return html;
 };
 
@@ -82,7 +83,7 @@ export function pluginPaginasSeo(): Plugin {
     },
     closeBundle() {
       const plantilla = readFileSync(path.join(dirSalida, 'index.html'), 'utf8');
-      for (const pagina of paginasBlog()) {
+      for (const pagina of [...paginasBlog(), ...paginasLegales()]) {
         const destino = path.join(dirSalida, archivoDeRuta(pagina.ruta));
         mkdirSync(path.dirname(destino), { recursive: true });
         writeFileSync(destino, htmlDePagina(plantilla, pagina));

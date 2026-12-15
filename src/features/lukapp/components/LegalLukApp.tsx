@@ -147,7 +147,7 @@ export const TerminosCondiciones: React.FC = () => <>
 export const LegalLukApp: React.FC<Props> = ({ onVolver }) => {
   const [terminosPublicados, setTerminosPublicados] = useState<{ contenido: string; actualizadoEn: string | null } | null>(null);
 
-  useEffect(() => { document.title = 'Términos, privacidad y datos | LukApp'; window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
+  useEffect(() => { document.title = 'Términos, privacidad y uso de datos | LukApp'; window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
   useEffect(() => {
     let activo = true;
     const cargarTerminos = async () => {
