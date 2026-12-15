@@ -11,6 +11,7 @@
  */
 
 import { ARTICULOS_LARGOS } from './articulosLargos.ts';
+import { ARTICULOS_AHORRO } from './articulosAhorro.ts';
 import { PAGINAS_PRODUCTO } from './paginasProducto.ts';
 
 export interface SeccionSeo {
@@ -110,7 +111,7 @@ const escapar = (texto: string): string =>
  * Los artículos del blog: los largos primero (son los que apuntan a las
  * búsquedas más disputadas) y después las guías cortas.
  */
-export const ARTICULOS_SEO: readonly ArticuloSeo[] = [...ARTICULOS_LARGOS, ...ARTICULOS_BASE];
+export const ARTICULOS_SEO: readonly ArticuloSeo[] = [...ARTICULOS_AHORRO, ...ARTICULOS_LARGOS, ...ARTICULOS_BASE];
 
 export const rutaArticulo = (articulo: ArticuloSeo): string => articulo.ruta ?? `${RUTA_BLOG}/${articulo.slug}`;
 export const fechaDe = (articulo: ArticuloSeo): string => articulo.fecha ?? FECHA_ARTICULOS;
