@@ -166,6 +166,7 @@ app.get('/api/salud', (_req, res) => {
 app.get('/blog', (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'blog.html')));
 app.get(['/legal', '/terminos'], (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'legal.html')));
 app.get('/eliminar-datos', (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'eliminar-datos.html')));
+app.get(['/precios', '/funciones', '/comparar-apps-de-finanzas'], (req, res) => res.sendFile(path.join(__dirname, 'dist', `${req.path.replace(/^\/+|\/+$/g, '')}.html`)));
 app.get('/blog/:slug', (req, res, next) => {
   if (!/^[a-z0-9-]+$/.test(req.params.slug)) return next();
   res.sendFile(path.join(__dirname, 'dist', 'blog', `${req.params.slug}.html`), (error) => { if (error) next(); });

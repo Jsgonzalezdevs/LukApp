@@ -17,6 +17,9 @@
     { "source": "/finanzas", "destination": "/", "permanent": true },
     { "source": "/blog", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/blog", "permanent": true },
     { "source": "/blog/:path*", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/blog/:path*", "permanent": true },
+    { "source": "/precios", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/precios", "permanent": true },
+    { "source": "/funciones", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/funciones", "permanent": true },
+    { "source": "/comparar-apps-de-finanzas", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/comparar-apps-de-finanzas", "permanent": true },
     { "source": "/sitemap.xml", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/sitemap.xml", "permanent": true },
     { "source": "/llms.txt", "has": [{ "type": "host", "value": "www.lukapp.app" }], "destination": "https://lukapp.app/llms.txt", "permanent": true }
   ],
@@ -30,6 +33,9 @@
     { "source": "/legal", "destination": "/legal.html" },
     { "source": "/terminos", "destination": "/legal.html" },
     { "source": "/eliminar-datos", "destination": "/eliminar-datos.html" },
+    { "source": "/precios", "destination": "/precios.html" },
+    { "source": "/funciones", "destination": "/funciones.html" },
+    { "source": "/comparar-apps-de-finanzas", "destination": "/comparar-apps-de-finanzas.html" },
     {
       "source": "/(app|entrar|registro|superadmin|estadisticas|dinero|mes|asesor|ajustes|calendario|premium|ecosistema|legal|terminos|eliminar-datos)(/.*)?",
       "destination": "/index.html"

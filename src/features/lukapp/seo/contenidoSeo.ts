@@ -10,13 +10,35 @@
  * Así el HTML que lee Google y lo que ve la persona no pueden separarse.
  */
 
+import { ARTICULOS_LARGOS } from './articulosLargos.ts';
+import { PAGINAS_PRODUCTO } from './paginasProducto.ts';
+
+export interface SeccionSeo {
+  titulo: string;
+  /** Uno o varios párrafos separados por una línea en blanco. */
+  texto: string;
+  /** Una lista opcional después del texto. */
+  lista?: readonly string[];
+}
+
 export interface ArticuloSeo {
   slug: string;
   titulo: string;
   descripcion: string;
   resumen: string;
-  secciones: { titulo: string; texto: string }[];
-  faq: { pregunta: string; respuesta: string }[];
+  secciones: readonly SeccionSeo[];
+  faq: readonly { pregunta: string; respuesta: string }[];
+  /** Última revisión del texto (AAAA-MM-DD); por defecto FECHA_ARTICULOS. */
+  fecha?: string;
+  /** Slugs o rutas que se recomiendan al final; por defecto los primeros artículos. */
+  relacionados?: readonly string[];
+  /**
+   * Solo las páginas de producto (/precios, /funciones…): su ruta pública en la
+   * raíz del sitio. Los artículos viven en /blog/<slug>.
+   */
+  ruta?: string;
+  /** El antetítulo; por defecto «Finanzas personales · Colombia». */
+  etiqueta?: string;
 }
 
 export const URL_BASE = 'https://lukapp.app';
@@ -26,7 +48,7 @@ export const URL_INSTAGRAM = 'https://www.instagram.com/lukapp.app/';
 /** Fecha de publicación y última revisión del texto de los artículos. */
 export const FECHA_ARTICULOS = '2026-09-06';
 
-export const ARTICULOS_SEO: readonly ArticuloSeo[] = [
+const ARTICULOS_BASE: readonly ArticuloSeo[] = [
   { slug: 'presupuesto-mensual-colombia', titulo: 'Cómo hacer un presupuesto mensual en Colombia', descripcion: 'Aprende a organizar tus ingresos, gastos fijos, gastos variables y metas de ahorro con un presupuesto mensual práctico.', resumen: 'Un presupuesto mensual te permite saber cuánto dinero entra, cuánto sale y qué puedes reservar para tus metas. No necesitas una hoja de cálculo complicada: necesitas un método que puedas revisar cada semana.', secciones: [
     { titulo: '1. Calcula tus ingresos reales', texto: 'Anota el dinero que recibes después de descuentos: salario, honorarios, ventas y otros ingresos. Si varían, usa un promedio conservador de los últimos tres meses.' },
     { titulo: '2. Separa gastos fijos y variables', texto: 'Arriendo, servicios, deudas y suscripciones son gastos fijos. Mercado, transporte, comidas fuera y entretenimiento suelen variar. Separarlos muestra dónde tienes margen para ajustar.' },
@@ -47,11 +69,6 @@ export const ARTICULOS_SEO: readonly ArticuloSeo[] = [
     { titulo: 'Privacidad y control de datos', texto: 'Lee si la aplicación se conecta al banco, qué información almacena y cómo puedes eliminarla. LukApp no se conecta directamente a tu banco: tú decides qué registrar o qué extracto importar.' },
     { titulo: 'Una opción hecha para Colombia', texto: 'Una herramienta local debe manejar pesos colombianos, referencias a bancos del país y cálculos como el 4x1000. También debe funcionar bien desde el celular.' },
   ], faq: [{ pregunta: '¿LukApp tiene un plan gratuito?', respuesta: 'Puedes crear una cuenta y comenzar a organizar tus finanzas personales sin tarjeta.' }] },
-  { slug: 'organizar-gastos-en-pareja', titulo: 'Cómo organizar los gastos en pareja', descripcion: 'Guía para dividir gastos, conversar sobre dinero y organizar finanzas personales y compartidas en pareja.', resumen: 'Organizar las finanzas en pareja requiere acuerdos claros, no necesariamente una sola cuenta. Definan qué comparten, qué conserva cada persona y cómo revisarán el avance.', secciones: [
-    { titulo: 'Acuerden reglas sencillas', texto: 'Decidan cómo dividir vivienda, servicios, mercado y metas. Puede ser 50/50 o proporcional a los ingresos; lo importante es que ambos entiendan el acuerdo.' },
-    { titulo: 'Mantengan espacios personales', texto: 'Compartir algunos gastos no obliga a renunciar a la privacidad. Una buena organización permite ver lo común y conservar autonomía sobre los gastos personales.' },
-    { titulo: 'Revisen juntos una vez al mes', texto: 'Una conversación breve sobre lo gastado evita que los problemas se acumulen. Usen categorías y metas visibles para hablar de decisiones, no de reproches.' },
-  ], faq: [{ pregunta: '¿Hay que mezclar todo el dinero?', respuesta: 'No. Pueden compartir solo los gastos y metas que acuerden, manteniendo cuentas personales separadas.' }] },
   { slug: 'importar-extractos-bancarios', titulo: 'Cómo importar extractos bancarios PDF', descripcion: 'Pasos para organizar tus movimientos a partir de un extracto bancario PDF y revisar tus finanzas con más claridad.', resumen: 'Los extractos bancarios contienen información valiosa sobre tus hábitos. Importarlos evita digitar cada movimiento y te permite analizar un periodo completo.', secciones: [
     { titulo: 'Descarga el extracto oficial', texto: 'Entra al canal digital de tu banco, selecciona la cuenta y el periodo, y descarga el documento PDF original. Evita compartirlo públicamente: contiene información sensible.' },
     { titulo: 'Revisa antes de importar', texto: 'Confirma que el periodo y la cuenta sean correctos. Después de importar, compara algunos movimientos y corrige categorías o descripciones que necesiten contexto.' },
@@ -64,35 +81,7 @@ export const ARTICULOS_SEO: readonly ArticuloSeo[] = [
   ], faq: [{ pregunta: '¿Se puede ahorrar con ingresos variables?', respuesta: 'Sí. Define un mínimo fijo y agrega una proporción de cada ingreso extraordinario.' }] },
 ];
 
-/**
- * Los planes tal como se publican en la portada, llms.txt y los datos
- * estructurados. Son los valores de docs/FREEMIUM_Y_PAGOS.md: si el superadmin
- * cambia precios o cupos en el panel, hay que actualizarlos aquí también.
- */
-export const PLANES_PUBLICOS = {
-  gratis: {
-    nombre: 'Gratis',
-    precio: 'Gratis para siempre',
-    incluye: [
-      'Registro manual, por texto y por foto del recibo, sin límite',
-      '1 espacio compartido de hasta 4 personas',
-      '60 registros por voz al mes',
-      '5 consultas al asesor con IA al mes',
-      '1 extracto bancario PDF al mes',
-    ],
-  },
-  premium: {
-    nombre: 'Premium',
-    precio: '$9.900 COP al mes o $79.900 COP al año',
-    incluye: [
-      'Espacios compartidos e integrantes ilimitados',
-      '300 registros por voz al mes',
-      '60 consultas al asesor con IA al mes',
-      '12 extractos bancarios PDF al mes',
-      'Recomendaciones mensuales con IA',
-    ],
-  },
-} as const;
+export { PLANES_PUBLICOS } from './planes.ts';
 
 /**
  * Las preguntas frecuentes de la portada. Se muestran en la portada (React),
@@ -117,29 +106,61 @@ export const DESCRIPCION_BLOG = 'Consejos prácticos para controlar gastos, ahor
 const escapar = (texto: string): string =>
   texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export const rutaArticulo = (articulo: ArticuloSeo): string => `${RUTA_BLOG}/${articulo.slug}`;
+/**
+ * Los artículos del blog: los largos primero (son los que apuntan a las
+ * búsquedas más disputadas) y después las guías cortas.
+ */
+export const ARTICULOS_SEO: readonly ArticuloSeo[] = [...ARTICULOS_LARGOS, ...ARTICULOS_BASE];
+
+export const rutaArticulo = (articulo: ArticuloSeo): string => articulo.ruta ?? `${RUTA_BLOG}/${articulo.slug}`;
+export const fechaDe = (articulo: ArticuloSeo): string => articulo.fecha ?? FECHA_ARTICULOS;
+/** La revisión más reciente del blog: la fecha del artículo más nuevo. */
+export const fechaBlog = (): string => ARTICULOS_SEO.map(fechaDe).sort().at(-1) ?? FECHA_ARTICULOS;
 
 /** La ruta pública sin barra final ni `.html`: /blog/x.html y /blog/x/ son /blog/x. */
 export const normalizarRuta = (ruta: string): string =>
   ruta.replace(/\.html$/, '').replace(/\/+$/, '') || '/';
 
 export const buscarArticulo = (ruta: string): ArticuloSeo | undefined =>
-  ARTICULOS_SEO.find((articulo) => rutaArticulo(articulo) === ruta);
+  [...ARTICULOS_SEO, ...PAGINAS_PRODUCTO].find((articulo) => rutaArticulo(articulo) === ruta);
+
+export { PAGINAS_PRODUCTO };
+
+const parrafos = (texto: string): string =>
+  texto.split(/\n\s*\n/).map((p) => `<p>${escapar(p.trim())}</p>`).join('');
+
+const seccionHtml = (s: SeccionSeo): string =>
+  `<section><h2>${escapar(s.titulo)}</h2>${parrafos(s.texto)}${s.lista ? `<ul>${s.lista.map((l) => `<li>${escapar(l)}</li>`).join('')}</ul>` : ''}</section>`;
+
+const relacionadosDe = (articulo: ArticuloSeo): ArticuloSeo[] => {
+  const todos = [...PAGINAS_PRODUCTO, ...ARTICULOS_SEO].filter((a) => a !== articulo);
+  const elegidos = (articulo.relacionados ?? [])
+    .map((clave) => todos.find((a) => a.slug === clave || rutaArticulo(a) === clave))
+    .filter((a): a is ArticuloSeo => Boolean(a));
+  for (const a of ARTICULOS_SEO) {
+    if (elegidos.length >= 3) break;
+    if (a !== articulo && !elegidos.includes(a)) elegidos.push(a);
+  }
+  return elegidos;
+};
 
 /**
  * El interior de `<main class="seo-pagina">` del blog o de un artículo. Es el
  * mismo texto que se escribe en el HTML estático y que React vuelve a pintar.
  */
 export const interiorBlogHtml = (articulo?: ArticuloSeo): string => {
-  const migas = `<nav aria-label="Migas de pan"><a href="/">LukApp</a> / <a href="${RUTA_BLOG}">Blog</a>${articulo ? ` / ${escapar(articulo.titulo)}` : ''}</nav>`;
+  const migas = articulo?.ruta
+    ? `<nav aria-label="Migas de pan"><a href="/">LukApp</a> / ${escapar(articulo.titulo)}</nav>`
+    : `<nav aria-label="Migas de pan"><a href="/">LukApp</a> / <a href="${RUTA_BLOG}">Blog</a>${articulo ? ` / ${escapar(articulo.titulo)}` : ''}</nav>`;
   if (!articulo) {
     const lista = ARTICULOS_SEO.map((a) => `<article><p class="seo-etiqueta">Guía práctica</p><h2><a href="${rutaArticulo(a)}">${escapar(a.titulo)}</a></h2><p>${escapar(a.descripcion)}</p><a href="${rutaArticulo(a)}">Leer la guía</a></article>`).join('');
-    return `${migas}<h1>Blog de finanzas personales en Colombia</h1><p class="seo-resumen">Guías claras para controlar gastos, crear presupuestos, ahorrar y entender tus movimientos financieros.</p><section class="seo-lista">${lista}</section>`;
+    const producto = PAGINAS_PRODUCTO.map((a) => `<a href="${rutaArticulo(a)}">${escapar(a.titulo)}</a>`).join('');
+    return `${migas}<h1>Blog de finanzas personales en Colombia</h1><p class="seo-resumen">Guías claras para controlar gastos, crear presupuestos, ahorrar y entender tus movimientos financieros.</p><section class="seo-lista">${lista}</section><nav aria-label="Conoce LukApp"><h2>Conoce LukApp</h2>${producto}</nav>`;
   }
-  const secciones = articulo.secciones.map((s) => `<section><h2>${escapar(s.titulo)}</h2><p>${escapar(s.texto)}</p></section>`).join('');
+  const secciones = articulo.secciones.map(seccionHtml).join('');
   const faq = articulo.faq.map((f) => `<div><h3>${escapar(f.pregunta)}</h3><p>${escapar(f.respuesta)}</p></div>`).join('');
-  const mas = ARTICULOS_SEO.filter((a) => a.slug !== articulo.slug).slice(0, 3).map((a) => `<a href="${rutaArticulo(a)}">${escapar(a.titulo)}</a>`).join('');
-  return `${migas}<article><p class="seo-etiqueta">Finanzas personales · Colombia</p><h1>${escapar(articulo.titulo)}</h1><p class="seo-resumen">${escapar(articulo.resumen)}</p>${secciones}<section><h2>Preguntas frecuentes</h2>${faq}</section><nav aria-label="Más guías"><h2>Continúa aprendiendo</h2>${mas}</nav><a class="seo-cta" href="/entrar">Crear cuenta gratis en LukApp</a></article>`;
+  const mas = relacionadosDe(articulo).map((a) => `<a href="${rutaArticulo(a)}">${escapar(a.titulo)}</a>`).join('');
+  return `${migas}<article><p class="seo-etiqueta">${escapar(articulo.etiqueta ?? 'Finanzas personales · Colombia')}</p><h1>${escapar(articulo.titulo)}</h1><p class="seo-resumen">${escapar(articulo.resumen)}</p>${secciones}<section><h2>Preguntas frecuentes</h2>${faq}</section><nav aria-label="Más guías"><h2>${articulo.ruta ? 'Sigue conociendo LukApp' : 'Continúa aprendiendo'}</h2>${mas}</nav><a class="seo-cta" href="/registro">Crear cuenta gratis en LukApp</a></article>`;
 };
 
 /** Los datos estructurados de la página del blog o de un artículo. */
@@ -150,15 +171,17 @@ export const datosEstructurados = (articulo?: ArticuloSeo): Record<string, unkno
   }
   const url = `${URL_BASE}${rutaArticulo(articulo)}`;
   const organizacion = { '@type': 'Organization', '@id': `${URL_BASE}/#organization`, name: 'LukApp', url: `${URL_BASE}/` };
+  const principal = articulo.ruta
+    ? { '@type': 'WebPage', name: articulo.titulo, description: articulo.descripcion, url, inLanguage: 'es-CO', dateModified: fechaDe(articulo), isPartOf: sitio, about: { '@id': `${URL_BASE}/#app` } }
+    : { '@type': 'Article', headline: articulo.titulo, description: articulo.descripcion, author: organizacion, publisher: organizacion, mainEntityOfPage: url, url, inLanguage: 'es-CO', datePublished: articulo.fecha && articulo.fecha !== FECHA_ARTICULOS ? articulo.fecha : FECHA_ARTICULOS, dateModified: fechaDe(articulo), image: `${URL_BASE}/lukapp-og.png`, isPartOf: sitio };
+  const migas = articulo.ruta
+    ? [{ name: 'Inicio', item: `${URL_BASE}/` }, { name: articulo.titulo, item: url }]
+    : [{ name: 'Inicio', item: `${URL_BASE}/` }, { name: 'Blog', item: `${URL_BASE}${RUTA_BLOG}` }, { name: articulo.titulo, item: url }];
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Article', headline: articulo.titulo, description: articulo.descripcion, author: organizacion, publisher: organizacion, mainEntityOfPage: url, url, inLanguage: 'es-CO', datePublished: FECHA_ARTICULOS, dateModified: FECHA_ARTICULOS, image: `${URL_BASE}/lukapp-og.png`, isPartOf: sitio },
-      { '@type': 'BreadcrumbList', itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Inicio', item: `${URL_BASE}/` },
-        { '@type': 'ListItem', position: 2, name: 'Blog', item: `${URL_BASE}${RUTA_BLOG}` },
-        { '@type': 'ListItem', position: 3, name: articulo.titulo, item: url },
-      ] },
+      principal,
+      { '@type': 'BreadcrumbList', itemListElement: migas.map((m, i) => ({ '@type': 'ListItem', position: i + 1, ...m })) },
       { '@type': 'FAQPage', mainEntity: articulo.faq.map((f) => ({ '@type': 'Question', name: f.pregunta, acceptedAnswer: { '@type': 'Answer', text: f.respuesta } })) },
     ],
   };
@@ -176,7 +199,7 @@ export interface PaginaSeo {
   cuerpoSeo?: boolean;
 }
 
-/** Cada ruta del blog que se escribe como HTML propio al compilar. */
+/** Cada ruta del blog y de producto que se escribe como HTML propio al compilar. */
 export const paginasBlog = (): PaginaSeo[] => [
   { ruta: RUTA_BLOG, titulo: TITULO_BLOG, descripcion: DESCRIPCION_BLOG, interiorHtml: interiorBlogHtml(), datos: datosEstructurados() },
   ...ARTICULOS_SEO.map((articulo) => ({
@@ -185,6 +208,14 @@ export const paginasBlog = (): PaginaSeo[] => [
     descripcion: articulo.descripcion,
     interiorHtml: interiorBlogHtml(articulo),
     datos: datosEstructurados(articulo),
+  })),
+  ...PAGINAS_PRODUCTO.map((pagina) => ({
+    ruta: rutaArticulo(pagina),
+    titulo: `${pagina.titulo} | LukApp`,
+    descripcion: pagina.descripcion,
+    interiorHtml: interiorBlogHtml(pagina),
+    datos: datosEstructurados(pagina),
+    tipoOg: 'website' as const,
   })),
 ];
 
@@ -234,8 +265,9 @@ export const paginasLegales = (): PaginaSeo[] => {
 export const sitemapXml = (fechaPortada: string): string => {
   const entradas: { ruta: string; fecha: string; prioridad: string; frecuencia?: string }[] = [
     { ruta: '/', fecha: fechaPortada, prioridad: '1.0', frecuencia: 'weekly' },
-    { ruta: RUTA_BLOG, fecha: FECHA_ARTICULOS, prioridad: '0.9', frecuencia: 'weekly' },
-    ...ARTICULOS_SEO.map((a) => ({ ruta: rutaArticulo(a), fecha: FECHA_ARTICULOS, prioridad: '0.8' })),
+    ...PAGINAS_PRODUCTO.map((a) => ({ ruta: rutaArticulo(a), fecha: fechaDe(a), prioridad: '0.9', frecuencia: 'monthly' })),
+    { ruta: RUTA_BLOG, fecha: fechaBlog(), prioridad: '0.9', frecuencia: 'weekly' },
+    ...ARTICULOS_SEO.map((a) => ({ ruta: rutaArticulo(a), fecha: fechaDe(a), prioridad: '0.8' })),
     { ruta: '/legal', fecha: '2026-11-06', prioridad: '0.4', frecuencia: 'monthly' },
     { ruta: '/eliminar-datos', fecha: '2026-11-06', prioridad: '0.5', frecuencia: 'monthly' },
   ];
@@ -276,6 +308,10 @@ export const llmsTxt = (): string => `# LukApp
 
 - Gratis (para siempre): registro manual, por texto y por foto ilimitado; 1 espacio compartido de hasta 4 personas; 60 registros por voz al mes; 5 consultas al asesor IA al mes; 1 extracto PDF al mes.
 - Premium: $9.900 COP al mes o $79.900 COP al año. Espacios compartidos e integrantes ilimitados, 300 registros por voz al mes, 60 consultas al asesor IA al mes, 12 extractos PDF al mes, recomendaciones mensuales con IA y Pulso Premium. Se paga con Wompi y no se renueva solo.
+
+## Páginas
+
+${PAGINAS_PRODUCTO.map((a) => `- [${a.titulo}](${URL_BASE}${rutaArticulo(a)}): ${a.descripcion}`).join('\n')}
 
 ## Guías
 

@@ -4,6 +4,7 @@ import { BarreraErrores } from './components/BarreraErrores'
 import { LandingLukApp } from './features/lukapp/components/LandingLukApp'
 import { useMovimientoReducido } from './features/lukapp/lib/useMovimientoReducido'
 import { esDominioAppPrincipal, urlAppPrincipal } from './features/lukapp/lib/dominios'
+import { RUTAS_PRODUCTO } from './features/lukapp/seo/rutasProducto'
 
 const SeoContenido = lazy(() => import('./features/lukapp/components/SeoContenido'))
 const SolicitudEliminacionDatos = lazy(() => import('./features/lukapp/components/SolicitudEliminacionDatos').then(({ SolicitudEliminacionDatos: Pagina }) => ({ default: Pagina })))
@@ -66,7 +67,7 @@ export const RaizAplicacion = () => {
 
 const ContenidoAplicacion = () => {
   const rutaPublica = window.location.pathname.replace(/\/+$/, '') || '/'
-  if (rutaPublica === '/blog' || rutaPublica.startsWith('/blog/')) {
+  if (rutaPublica === '/blog' || rutaPublica.startsWith('/blog/') || RUTAS_PRODUCTO.includes(rutaPublica)) {
     return <Suspense fallback={<CargandoAplicacion />}><SeoContenido /></Suspense>
   }
 

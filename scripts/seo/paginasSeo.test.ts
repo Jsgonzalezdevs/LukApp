@@ -16,9 +16,12 @@ import {
   PLANES_PUBLICOS,
   paginasBlog,
   paginasLegales,
+  PAGINAS_PRODUCTO,
+  rutaArticulo,
   sitemapXml,
 } from '../../src/features/lukapp/seo/contenidoSeo.ts';
 import { SeoContenido } from '../../src/features/lukapp/components/SeoContenido.tsx';
+import { RUTAS_PRODUCTO } from '../../src/features/lukapp/seo/rutasProducto.ts';
 import { PlanesYPreguntas } from '../../src/features/lukapp/components/landing/PlanesYPreguntas.tsx';
 
 const leer = (ruta: string) => readFileSync(resolve(process.cwd(), ruta), 'utf8');
@@ -28,8 +31,8 @@ const contar = (texto: string, patron: RegExp) => texto.match(new RegExp(patron.
 describe('páginas del blog generadas al compilar', () => {
   const paginas = paginasBlog();
 
-  it('genera el blog y un HTML por artículo', () => {
-    expect(paginas.map((p) => p.ruta)).toEqual(['/blog', ...ARTICULOS_SEO.map((a) => `/blog/${a.slug}`)]);
+  it('genera el blog, un HTML por artículo y las páginas de producto', () => {
+    expect(paginas.map((p) => p.ruta)).toEqual(['/blog', ...ARTICULOS_SEO.map((a) => `/blog/${a.slug}`), ...RUTAS_PRODUCTO]);
     expect(archivoDeRuta('/blog')).toBe('blog.html');
     expect(archivoDeRuta('/blog/calcular-4x1000')).toBe('blog/calcular-4x1000.html');
   });
@@ -113,7 +116,7 @@ describe('vercel.json entrega el HTML de cada ruta del blog', () => {
     // /entrar salieran de www, abrirían con la barra del navegador.
     const conRedirects = JSON.parse(leer('vercel.json')) as { redirects: { source: string; has?: { type: string; value: string }[]; destination: string }[] };
     const desdeWww = conRedirects.redirects.filter((r) => r.has?.some((h) => h.type === 'host' && h.value === 'www.lukapp.app'));
-    expect(desdeWww.map((r) => r.source).sort()).toEqual(['/blog', '/blog/:path*', '/llms.txt', '/sitemap.xml']);
+    expect(desdeWww.map((r) => r.source).sort()).toEqual(['/blog', '/blog/:path*', '/llms.txt', '/sitemap.xml', ...RUTAS_PRODUCTO].sort());
     for (const r of desdeWww) expect(r.destination.startsWith(`${URL_BASE}/`)).toBe(true);
   });
 });
@@ -186,5 +189,93 @@ describe('páginas legales con HTML propio', () => {
 
   it('el sitemap incluye /legal', () => {
     expect(sitemapXml('2026-12-15')).toContain(`<loc>${URL_BASE}/legal</loc>`);
+  });
+});
+
+const textoPlano = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+describe('guías largas y páginas de producto', () => {
+  it('las rutas de producto de la app coinciden con las páginas', () => {
+    expect(PAGINAS_PRODUCTO.map((p) => p.ruta)).toEqual([...RUTAS_PRODUCTO]);
+  });
+
+  it('cada página de producto se sirve desde su archivo en Vercel y en Express', () => {
+    const vercel = JSON.parse(leer('vercel.json')) as { rewrites: { source: string; destination: string }[] };
+    const servidor = leer('server.ts');
+    for (const ruta of RUTAS_PRODUCTO) {
+      expect(vercel.rewrites.find((r) => r.source === ruta)?.destination).toBe(`${ruta}.html`);
+      expect(archivoDeRuta(ruta)).toBe(`${ruta.slice(1)}.html`);
+      expect(servidor).toContain(`'${ruta}'`);
+    }
+  });
+
+  it('los slugs y las rutas no se repiten', () => {
+    const rutas = [...ARTICULOS_SEO, ...PAGINAS_PRODUCTO].map(rutaArticulo);
+    expect(new Set(rutas).size).toBe(rutas.length);
+  });
+
+  it('las guías largas tienen al menos 700 palabras', () => {
+    const largas = ARTICULOS_SEO.filter((a) => a.fecha === '2026-12-15');
+    expect(largas.length).toBeGreaterThanOrEqual(5);
+    for (const articulo of largas) {
+      const palabras = textoPlano(interiorBlogHtml(articulo)).split(' ').length;
+      expect(palabras, articulo.slug).toBeGreaterThanOrEqual(700);
+    }
+  });
+
+  it('cada artículo relacionado existe', () => {
+    const claves = new Set([...ARTICULOS_SEO.map((a) => a.slug), ...PAGINAS_PRODUCTO.map(rutaArticulo)]);
+    for (const a of [...ARTICULOS_SEO, ...PAGINAS_PRODUCTO]) {
+      for (const r of a.relacionados ?? []) expect(claves.has(r), `${a.slug} → ${r}`).toBe(true);
+    }
+  });
+
+  it('las páginas de producto usan migas a la portada y WebPage, no Article', () => {
+    for (const pagina of PAGINAS_PRODUCTO) {
+      const html = interiorBlogHtml(pagina);
+      expect(html).toContain(`<nav aria-label="Migas de pan"><a href="/">LukApp</a> / `);
+      expect(html).not.toContain(`href="/blog">Blog</a> /`);
+      const generada = paginasBlog().find((p) => p.ruta === pagina.ruta)!;
+      expect(JSON.stringify(generada.datos)).toContain('"@type":"WebPage"');
+      expect(generada.tipoOg).toBe('website');
+    }
+  });
+
+  it('los precios publicados salen de los planes', () => {
+    const precios = textoPlano(interiorBlogHtml(PAGINAS_PRODUCTO.find((p) => p.ruta === '/precios')));
+    expect(precios).toContain(PLANES_PUBLICOS.premium.precio);
+    for (const linea of PLANES_PUBLICOS.gratis.incluye) expect(precios).toContain(linea);
+  });
+
+  it('ninguna página afirma lo que la app no hace', () => {
+    for (const a of [...ARTICULOS_SEO, ...PAGINAS_PRODUCTO]) {
+      const texto = textoPlano(interiorBlogHtml(a)).toLowerCase();
+      expect(texto, a.slug).not.toMatch(/disponible en (el )?app store|descárgala en (el )?app store|lee (tus )?notificaciones|se conecta (automáticamente )?a tu banco y/);
+    }
+  });
+
+  it('el sitemap, el blog y llms.txt enlazan las páginas de producto', () => {
+    const xml = sitemapXml('2026-12-15');
+    for (const ruta of RUTAS_PRODUCTO) {
+      expect(xml).toContain(`<loc>${URL_BASE}${ruta}</loc>`);
+      expect(interiorBlogHtml()).toContain(`href="${ruta}"`);
+      expect(llmsTxt()).toContain(`${URL_BASE}${ruta}`);
+    }
+    expect(xml).toContain(`<loc>${URL_BASE}/blog</loc><lastmod>2026-12-15</lastmod>`);
+  });
+
+  it('la portada enlaza las páginas de producto en React y en el HTML estático', () => {
+    const landing = leer('src/features/lukapp/components/LandingLukApp.tsx');
+    for (const ruta of RUTAS_PRODUCTO) {
+      expect(landing).toContain(`href="${ruta}"`);
+      expect(plantilla).toContain(`href="${ruta}"`);
+    }
+  });
+
+  it('React pinta cada página de producto igual que el HTML estático', () => {
+    for (const pagina of PAGINAS_PRODUCTO) {
+      const html = renderToStaticMarkup(createElement(SeoContenido, { articulo: pagina }));
+      expect(html).toContain(interiorBlogHtml(pagina));
+    }
   });
 });

@@ -215,6 +215,9 @@ export const LandingLukApp: React.FC<LandingProps> = ({
               <a href="#funciones">Funciones</a>
               <a href="#apple-pay">Apple Pay</a>
               <a href="#cuatro-por-mil">4×1000</a>
+              <a href="/funciones">Todas las funciones</a>
+              <a href="/precios">Precios</a>
+              <a href="/comparar-apps-de-finanzas">Comparar apps</a>
               <a href="/blog">Blog</a>
             </div>
             <div className="pie-columna">
