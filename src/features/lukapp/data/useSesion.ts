@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { obtenerSupabase } from './supabase';
 import { sincronizarDesdeSupabase } from './usePreferencias';
@@ -19,6 +19,12 @@ export interface Sesion {
   entrar: (email: string, password: string) => Promise<void>;
   entrarConGoogle: () => Promise<void>;
   registrarse: (email: string, password: string, usuario?: string) => Promise<void>;
+  /** Confirma la cuenta nueva con el código del correo. La sesión queda en espera: ver `soltarSesion`. */
+  verificarCodigo: (email: string, codigo: string) => Promise<ResultadoCodigo>;
+  /** Devuelve el error en español, o null si el correo salió. */
+  reenviarCodigo: (email: string) => Promise<string | null>;
+  /** Deja entrar a la app con la sesión que abrió `verificarCodigo`. */
+  soltarSesion: () => void;
   recuperarPassword: (email: string) => Promise<boolean>;
   actualizarPassword: (nuevaPassword: string) => Promise<boolean>;
   /** True cuando el apodo está libre. Ver la implementación para el caso de fallo. */
@@ -26,6 +32,10 @@ export interface Sesion {
   salir: () => Promise<void>;
   limpiarError: () => void;
 }
+
+export type ResultadoCodigo =
+  | { ok: true }
+  | { ok: false; motivo: 'codigo' | 'otro'; mensaje: string };
 
 const aEstado = (sesion: Session | null): EstadoSesion =>
   sesion?.user
@@ -54,6 +64,11 @@ export const useSesion = (): Sesion => {
   );
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  // Al acertar el código Supabase abre la sesión en el acto, y eso desmontaría
+  // la pantalla de verificación antes de que se vea el chulo. Mientras `retener`
+  // está activo, la sesión nueva espera aquí hasta que la persona toque «Entrar».
+  const retener = useRef(false);
+  const pendiente = useRef<Session | null>(null);
   const [enRecuperacion, setEnRecuperacion] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const hash = window.location.hash;
@@ -103,6 +118,10 @@ export const useSesion = (): Sesion => {
     // expires elsewhere does not leave this tab writing into a dead client.
     const { data: sub } = cliente.auth.onAuthStateChange((evento, sesion) => {
       if (sesion?.user) void precalentarApi();
+      if (retener.current && sesion?.user) {
+        pendiente.current = sesion;
+        return;
+      }
       setEstado(aEstado(sesion));
       if (evento === 'PASSWORD_RECOVERY') {
         setEnRecuperacion(true);
@@ -203,6 +222,55 @@ export const useSesion = (): Sesion => {
         ),
       [cliente, ejecutar],
     ),
+
+    verificarCodigo: useCallback(
+      async (email: string, codigo: string): Promise<ResultadoCodigo> => {
+        if (!cliente) return { ok: false, motivo: 'otro', mensaje: traducir('failed to fetch') };
+        retener.current = true;
+        try {
+          const { data, error: fallo } = await conTiempoLimite(
+            cliente.auth.verifyOtp({ email: email.trim(), token: codigo, type: 'signup' }),
+          );
+          if (fallo) {
+            retener.current = false;
+            return { ok: false, motivo: esCodigoInvalido(fallo) ? 'codigo' : 'otro', mensaje: traducir(fallo.message) };
+          }
+          if (data.session) pendiente.current = data.session;
+          return { ok: true };
+        } catch (e) {
+          retener.current = false;
+          return { ok: false, motivo: 'otro', mensaje: traducir(e instanceof Error ? e.message : '') };
+        }
+      },
+      [cliente],
+    ),
+
+    reenviarCodigo: useCallback(
+      async (email: string) => {
+        if (!cliente) return traducir('failed to fetch');
+        try {
+          const { error: fallo } = await conTiempoLimite(
+            cliente.auth.resend({ type: 'signup', email: email.trim() }),
+          );
+          return fallo ? traducir(fallo.message) : null;
+        } catch (e) {
+          return traducir(e instanceof Error ? e.message : '');
+        }
+      },
+      [cliente],
+    ),
+
+    soltarSesion: useCallback(() => {
+      retener.current = false;
+      const sesion = pendiente.current;
+      pendiente.current = null;
+      const aplicar = (s: Session | null) => {
+        setEstado(aEstado(s));
+        if (s?.user?.user_metadata) sincronizarDesdeSupabase(s.user.user_metadata);
+      };
+      if (sesion) aplicar(sesion);
+      else void cliente?.auth.getSession().then(({ data }) => aplicar(data.session));
+    }, [cliente]),
 
     recuperarPassword: useCallback(
       async (email: string) => {
@@ -341,6 +409,10 @@ const esSesionGuardadaInvalida = (fallo: unknown): boolean => {
     /(invalid refresh token|refresh token.*(?:not found|already used|revoked|expired)|session.*expired)/i.test(message);
 };
 
+/** Supabase usa el mismo error para un código equivocado y uno vencido. */
+const esCodigoInvalido = (fallo: { message: string; code?: string; status?: number }): boolean =>
+  fallo.code === 'otp_expired' || /token has expired or is invalid/i.test(fallo.message);
+
 /** Adonde vuelve Google cuando el acceso empezó dentro de la app Android. */
 export const REDIRECCION_NATIVA = 'lukapp://auth/callback';
 
@@ -397,6 +469,10 @@ const traducir = (mensaje: string): string => {
     return 'La contraseña debe tener al menos 6 caracteres.';
   }
   if (m.includes('unable to validate email address')) return 'Ese correo no parece válido.';
+  if (m.includes('token has expired or is invalid')) return 'Ese código no coincide o ya venció.';
+  if (m.includes('for security purposes')) {
+    return 'Por seguridad, espera un minuto antes de pedir otro código.';
+  }
   if (m.includes('rate limit') || m.includes('too many')) {
     return 'Demasiados intentos. Espera un momento.';
   }

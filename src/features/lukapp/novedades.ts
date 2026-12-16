@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.16.0', fecha: '2026-12-16', texto: 'Crear tu cuenta ahora es más rápido: en vez de buscar el enlace en el correo, escribes ahí mismo el código de 6 dígitos que te mandamos (o lo pegas, o tu celular te lo sugiere) y entras de una. Si te equivocas te lo decimos al instante, y si no te llega puedes pedir otro en un minuto. El enlace del correo sigue funcionando. ✉️' },
   { version: '12.15.2', fecha: '2026-12-28', texto: 'En el panel de superadmin, la tabla de Usuarios ya se ordena como en Excel: toca el título de una columna (Usuario, Rol, Registro o Último acceso) para ordenar de más a menos, y tócalo otra vez para invertirlo. «Exportar a Excel» descarga la lista en ese mismo orden. 📊' },
   { version: '12.15.1', fecha: '2026-12-22', texto: 'LukApp abre más rápido, sobre todo en celular, y la app instalada ya abre sin internet incluso recién actualizada. Arreglamos que «Dinero disponible» restara los pagos fijos de tres meses en vez de uno, borrar un movimiento ahora pregunta antes, los extractos de Nu de diciembre y enero quedan en el año correcto y el modo oscuro se lee mejor. El blog también estrena diseño. 🦦' },
   { version: '12.15.0', fecha: '2026-12-15', texto: '¿Te llegó la prima? En el blog de LukApp hay tres guías nuevas: cómo calcular la prima de diciembre y repartirla sin arrepentirte en enero, cómo usar la regla 50/30/20 con un sueldo colombiano y cuánto ahorrar para tu fondo de emergencia. 🎁' },

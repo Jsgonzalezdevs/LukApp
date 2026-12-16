@@ -22,6 +22,9 @@ const auth = {
     vi.fn<(datos: unknown) => Promise<{ data?: { url: string | null }; error: Fallo | null }>>(),
   signUp: vi.fn<(datos: unknown) => Promise<{ error: Fallo | null }>>(),
   signOut: vi.fn<(opciones?: { scope?: string }) => Promise<{ error: Fallo | null }>>(),
+  verifyOtp:
+    vi.fn<(datos: unknown) => Promise<{ data: { session: unknown }; error: Fallo | null }>>(),
+  resend: vi.fn<(datos: unknown) => Promise<{ error: Fallo | null }>>(),
 };
 const rpc =
   vi.fn<(nombre: string, args: unknown) => Promise<{ data: unknown; error: Fallo | null }>>();
@@ -59,6 +62,8 @@ beforeEach(() => {
   auth.signInWithOAuth.mockResolvedValue({ error: null });
   auth.signUp.mockResolvedValue({ error: null });
   auth.signOut.mockResolvedValue({ error: null });
+  auth.verifyOtp.mockResolvedValue({ data: { session: null }, error: null });
+  auth.resend.mockResolvedValue({ error: null });
   rpc.mockResolvedValue({ data: null, error: null });
 });
 
@@ -409,5 +414,90 @@ describe('useSesion — estado', () => {
     unmount();
 
     expect(unsubscribe).toHaveBeenCalled();
+  });
+});
+
+describe('useSesion — código de verificación del registro', () => {
+  const SESION_NUEVA = { user: { id: 'nuevo', email: 'ana@correo.com', user_metadata: {} } };
+
+  it('confirma la cuenta con el correo y el código que escribió la persona', async () => {
+    const { result } = await montar();
+
+    await act(() => result.current.verificarCodigo(' ana@correo.com ', '482916'));
+
+    expect(auth.verifyOtp).toHaveBeenCalledWith({
+      email: 'ana@correo.com',
+      token: '482916',
+      type: 'signup',
+    });
+  });
+
+  it('retiene la sesión nueva hasta que la persona toca «Entrar»', async () => {
+    // Si la sesión pasara en el acto, la app desmontaría la pantalla antes del chulo.
+    auth.verifyOtp.mockImplementation(async () => {
+      avisar('SIGNED_IN', SESION_NUEVA);
+      return { data: { session: SESION_NUEVA }, error: null };
+    });
+    const { result } = await montar();
+    const avisar = auth.onAuthStateChange.mock.calls[0][0];
+
+    let resultado: Awaited<ReturnType<typeof result.current.verificarCodigo>> | undefined;
+    await act(async () => {
+      resultado = await result.current.verificarCodigo('ana@correo.com', '482916');
+    });
+
+    expect(resultado).toEqual({ ok: true });
+    expect(result.current.estado.modo).toBe('anonimo');
+
+    act(() => result.current.soltarSesion());
+
+    expect(result.current.estado).toEqual({
+      modo: 'autenticado',
+      userId: 'nuevo',
+      email: 'ana@correo.com',
+    });
+  });
+
+  it('distingue un código equivocado de un fallo de red', async () => {
+    const { result } = await montar();
+
+    auth.verifyOtp.mockResolvedValueOnce({
+      data: { session: null },
+      error: { message: 'Token has expired or is invalid', status: 403, code: 'otp_expired' },
+    });
+    const malo = await result.current.verificarCodigo('ana@correo.com', '111111');
+    expect(malo).toEqual({ ok: false, motivo: 'codigo', mensaje: 'Ese código no coincide o ya venció.' });
+
+    auth.verifyOtp.mockRejectedValueOnce(new Error('Failed to fetch'));
+    const sinRed = await result.current.verificarCodigo('ana@correo.com', '111111');
+    expect(sinRed).toMatchObject({ ok: false, motivo: 'otro' });
+  });
+
+  it('tras un código equivocado deja de retener: un inicio de sesión normal entra directo', async () => {
+    auth.verifyOtp.mockResolvedValue({
+      data: { session: null },
+      error: { message: 'Token has expired or is invalid', code: 'otp_expired' },
+    });
+    const { result } = await montar();
+    const avisar = auth.onAuthStateChange.mock.calls[0][0];
+
+    await act(() => result.current.verificarCodigo('ana@correo.com', '111111'));
+    act(() => avisar('SIGNED_IN', SESION_NUEVA));
+
+    expect(result.current.estado.modo).toBe('autenticado');
+  });
+
+  it('reenvía el código del registro y traduce la espera obligatoria', async () => {
+    const { result } = await montar();
+
+    expect(await result.current.reenviarCodigo('ana@correo.com')).toBeNull();
+    expect(auth.resend).toHaveBeenCalledWith({ type: 'signup', email: 'ana@correo.com' });
+
+    auth.resend.mockResolvedValueOnce({
+      error: { message: 'For security purposes, you can only request this after 42 seconds.', status: 429 },
+    });
+    expect(await result.current.reenviarCodigo('ana@correo.com')).toBe(
+      'Por seguridad, espera un minuto antes de pedir otro código.',
+    );
   });
 });

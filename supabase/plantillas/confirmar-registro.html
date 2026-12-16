@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<!--
+  Correo de «Confirm signup» de Supabase (Authentication → Emails).
+  Asunto: Tu código para entrar a LukApp 🦦
+  Trae el código de 6 dígitos que pide la pantalla de VerificarCorreo y, debajo,
+  el enlace de siempre: quien confirma desde otro dispositivo o con una versión
+  vieja de la app sigue pudiendo entrar con un clic.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tu código para entrar a LukApp</title>
+<style>
+  html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; background: #0E0626; }
+  table, td { border-collapse: collapse; }
+  img { border: 0; outline: none; text-decoration: none; }
+  a { text-decoration: none; }
+  @media screen and (max-width: 520px) {
+    .lk-contenedor { width: 100% !important; }
+    .lk-px { padding-left: 20px !important; padding-right: 20px !important; }
+    .lk-codigo { font-size: 34px !important; letter-spacing: 8px !important; padding: 16px 18px 16px 26px !important; }
+  }
+</style>
+</head>
+<body style="margin:0; padding:0; background:#0E0626;">
+
+<!-- Lo que se lee junto al asunto: con el código ahí, muchas veces ni hace falta abrir el correo. -->
+<div style="display:none; font-size:1px; color:#0E0626; line-height:1px; max-height:0; max-width:0; opacity:0; overflow:hidden;">
+  Tu código es {{ .Token }}. Escríbelo en LukApp para activar tu cuenta.
+</div>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#0E0626" style="background:#0E0626;">
+<tr><td align="center" style="padding:0;">
+<table role="presentation" class="lk-contenedor" width="520" cellpadding="0" cellspacing="0" border="0" align="center" style="width:520px; max-width:520px; margin:0 auto;">
+
+  <tr>
+    <td align="center" style="padding:32px 24px 8px;">
+      <img src="https://www.lukapp.app/correo/lukapp-logo.png" width="104" height="49" alt="LukApp" style="display:block; width:104px; height:auto; font-family:Arial,sans-serif; font-size:26px; font-weight:bold; color:#B39BFF;">
+    </td>
+  </tr>
+
+  <tr>
+    <td class="lk-px" align="center" style="padding:22px 40px 0;">
+      <h1 style="margin:0; font-family:Poppins,Arial,Helvetica,sans-serif; font-size:28px; line-height:34px; font-weight:800; letter-spacing:-.5px; color:#FFFFFF;">
+        Tu código para entrar
+      </h1>
+    </td>
+  </tr>
+  <tr>
+    <td class="lk-px" align="center" style="padding:12px 44px 0; font-family:Poppins,Arial,Helvetica,sans-serif; font-size:16px; line-height:24px; color:#E4DCFF;">
+      Escríbelo en LukApp, en la pantalla de <strong style="color:#FFFFFF;">Revisa tu correo</strong>, y tu cuenta queda activa.
+    </td>
+  </tr>
+
+  <tr>
+    <td align="center" style="padding:26px 24px 0;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td class="lk-codigo" align="center" bgcolor="#B6F246" style="border-radius:999px; background:#B6F246; padding:18px 26px 18px 38px; font-family:'SF Mono',Menlo,Consolas,'Courier New',monospace; font-size:40px; line-height:44px; font-weight:800; letter-spacing:12px; color:#1A0B3D;">{{ .Token }}</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <tr>
+    <td class="lk-px" align="center" style="padding:30px 44px 0; font-family:Poppins,Arial,Helvetica,sans-serif; font-size:14px; line-height:22px; color:#C9BCF5;">
+      ¿Prefieres un clic? También puedes confirmar con este botón.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" style="padding:14px 24px 0;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;">
+        <tr>
+          <td align="center" style="border-radius:999px; border:1px solid #6B52C9;">
+            <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block; padding:13px 28px; font-family:Poppins,Arial,Helvetica,sans-serif; font-size:15px; line-height:20px; font-weight:700; color:#FFFFFF; border-radius:999px;">Confirmar mi cuenta</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <tr>
+    <td class="lk-px" align="center" style="padding:36px 44px 40px; font-family:Poppins,Arial,Helvetica,sans-serif; font-size:12px; line-height:19px; color:#8E82BF;">
+      Si no creaste una cuenta en LukApp, ignora este correo: sin él nadie puede activarla.<br>
+      LukApp · <a href="https://www.lukapp.app" target="_blank" style="color:#B39BFF;">lukapp.app</a>
+    </td>
+  </tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>

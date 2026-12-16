@@ -22,6 +22,7 @@ import type { Tema } from '../data/useTema';
 import { BrandMark } from './BrandMark';
 import { TemaToggle } from './TemaToggle';
 import { ChecklistContrasena } from './ChecklistContrasena';
+import { VerificarCorreo } from './VerificarCorreo';
 import { BotonGoogle } from './BotonGoogle';
 import { LARGO_MINIMO_CONTRASENA, validarContrasenaSegura } from '../../../lib/seguridad';
 import { useMovimientoReducido } from '../lib/useMovimientoReducido';
@@ -253,29 +254,13 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
         {/* Form Card Container */}
         <div className="login-nativo-tarjeta relative overflow-hidden rounded-[var(--fin-r-sheet)] border border-[var(--fin-line)]/90 bg-[var(--fin-card)]/90 p-6 shadow-[0_8px_32px_-4px_rgb(0_0_0/0.16),0_24px_64px_-16px_rgb(0_0_0/0.3)] backdrop-blur-2xl sm:p-8 before:absolute before:inset-x-0 before:top-0 before:h-[1px] before:bg-gradient-to-r before:from-transparent before:via-amber-400/40 before:to-transparent">
           {exito ? (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="flex flex-col items-center py-2 text-center"
-            >
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-[var(--fin-r-card)] bg-[var(--fin-in-bg)] text-[var(--fin-in)] shadow-inner">
-                <MailCheck size={32} strokeWidth={2} />
-              </div>
-              <h2 className="text-[20px] font-bold text-[var(--fin-ink)]">¡Revisa tu correo!</h2>
-              <p className="mt-3 text-[15px] leading-relaxed text-[var(--fin-ink-soft)]">
-                Te enviamos un enlace de confirmación a{' '}
-                <strong className="text-[var(--fin-ink)]">{identidad.trim()}</strong>. Ábrelo para
-                activar tu cuenta y empezar.
-              </p>
-              <button
-                type="button"
-                onClick={() => cambiarModo('entrar')}
-                className="mt-6 flex w-full items-center justify-center gap-2 rounded-[var(--fin-r-card)] bg-[var(--fin-accent)] px-6 py-4 text-[15px] font-bold text-[var(--fin-on-accent)] shadow-lg shadow-amber-500/20 transition-all hover:bg-[var(--fin-accent-hover)]"
-              >
-                Ya lo confirmé, quiero entrar
-                <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
-              </button>
-            </motion.div>
+            <VerificarCorreo
+              correo={identidad.trim()}
+              onVerificar={(codigo) => sesion.verificarCodigo(identidad.trim(), codigo)}
+              onReenviar={() => sesion.reenviarCodigo(identidad.trim())}
+              onContinuar={sesion.soltarSesion}
+              onIrAEntrar={() => cambiarModo('entrar')}
+            />
           ) : modo === 'recuperar' && recuperadoEnviado && !sesion.error && !sesion.ocupado ? (
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
