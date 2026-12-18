@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">LukApp</string>
+    <string name="lector_notificaciones">LukApp: movimientos de tus bancos</string>
 </resources>

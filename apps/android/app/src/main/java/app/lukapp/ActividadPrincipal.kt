@@ -166,6 +166,7 @@ class ActividadPrincipal : FragmentActivity() {
                                 alCerrarSesion = {
                                     alcance.launch {
                                         app.lukapp.nativo.RecordatorioRacha.olvidar(this@ActividadPrincipal)
+                                        app.lukapp.nativo.RegistroAutomatico.olvidar(this@ActividadPrincipal)
                                         uid?.let(contenedor.finanzas::olvidarLocal)
                                         contenedor.ultimoUsuario.borrar("uid")
                                         contenedor.finanzas.cerrar()

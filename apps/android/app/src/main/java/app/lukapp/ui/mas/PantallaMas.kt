@@ -41,7 +41,8 @@ import app.lukapp.ui.tema.PreferenciaTema
 /**
  * AjustesView.tsx. Solo están las filas que funcionan de verdad: Período, Próximos pagos, Contar los ahorros,
  * decisiones financieras, Apariencia, la cuenta y cerrar sesión; más el desbloqueo biométrico, propio de Android.
- * Pendiente (sin filas muertas): Registro automático (Apple Pay no existe en Android),
+ * Registro automático, en Android, lee las notificaciones de los bancos (la web lo hace con Apple Pay).
+ * Pendiente (sin filas muertas):
  * efectivo por separado (Dinero aún no lo desglosa) y los botones de compra de Premium.
  */
 @Composable
@@ -55,6 +56,7 @@ fun PantallaMas(
     alAbrirPeriodo: () -> Unit,
     alAbrirCategorias: () -> Unit,
     alAbrirRevisiones: () -> Unit,
+    alAbrirRegistroAutomatico: () -> Unit,
     alAbrirNombres: () -> Unit,
     alAbrirRespaldo: () -> Unit,
     alAbrirFunciones: () -> Unit,
@@ -92,6 +94,7 @@ fun PantallaMas(
         Column {
             Text("Tus datos", Modifier.padding(horizontal = 4.dp).padding(bottom = 8.dp), style = LukApp.tipo.xs, color = c.inkFaint)
             Column(Modifier.fillMaxWidth().clip(Medidas.formaCard).background(c.card)) {
+                FilaRegistroAutomatico(alAbrirRegistroAutomatico)
                 Fila("🧭", "Revisar movimientos", "Confirma avisos y conserva el motivo de cada decisión", linea = true, alPulsar = alAbrirRevisiones) {
                     Icono(Lucide.ChevronRight, tamano = 16.dp, grosor = 2.5f, color = c.inkGhost)
                 }
@@ -150,6 +153,21 @@ fun PantallaMas(
                 Fila("👋", "Cerrar sesión", null, linea = false, colorTitulo = c.salio, alPulsar = alCerrarSesion) {}
             }
         }
+    }
+}
+
+/** La fila dice en qué punto está; al volver de los ajustes de Android se actualiza. */
+@Composable
+private fun FilaRegistroAutomatico(alAbrir: () -> Unit) {
+    val c = LukApp.colores
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    var estado by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        estado = estadoRegistroAutomatico(app.lukapp.nativo.RegistroAutomatico.activo(contexto), app.lukapp.nativo.RegistroAutomatico.tieneAcceso(contexto))
+        onPauseOrDispose { }
+    }
+    Fila("🔔", "Registro automático", estado, linea = true, alPulsar = alAbrir) {
+        Icono(Lucide.ChevronRight, tamano = 16.dp, grosor = 2.5f, color = c.inkGhost)
     }
 }
 

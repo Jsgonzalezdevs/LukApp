@@ -189,10 +189,35 @@ class ModeloAnotar(
 
     private val libro: Libro get() = finanzas.libro.value
 
-    fun abrirManual() { _pendiente.value = movimientoEnBlanco() }
+    /** El movimiento del registro automático que está abierto en Captura: al guardarlo sale de los pendientes. */
+    private var detectadoEnCaptura: app.lukapp.dominio.MovimientoDetectado? = null
+    private val detectadoAbierto: String? get() = detectadoEnCaptura?.id
+    /** Lo abierto en Captura viene de una notificación del banco: no hay dictado que repetir y se muestra el aviso. */
+    val capturaDeNotificacion: app.lukapp.dominio.MovimientoDetectado? get() = detectadoEnCaptura
+
+    fun abrirManual() { detectadoEnCaptura = null; _pendiente.value = movimientoEnBlanco() }
     /** `onCrearTransaccion` del Asesor: abre Captura con el movimiento detectado, sin guardarlo. */
-    fun abrirMovimiento(tx: ParsedTransaction) { _pendiente.value = tx }
-    fun cerrarCaptura() { _pendiente.value = null }
+    fun abrirMovimiento(tx: ParsedTransaction) { detectadoEnCaptura = null; _pendiente.value = tx }
+    fun cerrarCaptura() { detectadoEnCaptura = null; _pendiente.value = null }
+
+    /**
+     * Registro automático: abre Captura con lo que avisó el banco. El intérprete solo pone la categoría; el monto, el tipo,
+     * la fecha y la descripción son los de la notificación, y la cuenta la del banco si la persona tiene una.
+     */
+    fun abrirDetectado(m: app.lukapp.dominio.MovimientoDetectado) {
+        val l = libro
+        val frase = app.lukapp.dominio.fraseDeDetectado(m)
+        val cuentas = l.cajitas.filter { it.archivedAt == null && (it.tipo == "cuenta" || it.tipo == "tarjeta") }.map { CuentaConocida(it.id, it.nombre) }
+        val leido = app.lukapp.dominio.voz.parseTransaction(frase, cuentas, l.categorias, aprenderDe(l.transacciones), l.transacciones)
+        detectadoEnCaptura = m
+        _pendiente.value = leido.copy(
+            kind = m.tipo, amount = m.montoCop, description = m.descripcion,
+            cuentaId = app.lukapp.dominio.cuentaParaDetectado(m, l.cajitas)?.id,
+            dateOverride = m.fecha, needsReview = true,
+        )
+    }
+
+    fun descartarDetectado(id: String) = app.lukapp.nativo.RegistroAutomatico.resolver(getApplication(), id)
     fun cerrarAviso() { _aviso.value = null }
     fun microfonoBloqueado(bloqueado: Boolean) = _dictado.update { it.copy(microfonoBloqueado = bloqueado) }
 
@@ -283,6 +308,8 @@ class ModeloAnotar(
                 ),
             )
             _pendiente.value = null
+            detectadoAbierto?.let { app.lukapp.nativo.RegistroAutomatico.resolver(getApplication(), it) }
+            detectadoEnCaptura = null
             _guardado.value = Guardado(
                 id = id, texto = "${b.description} · ${formatCop(b.amountCop)}", detalle = detalle,
                 aviso = if (anomalia.esAnomalia) "Más de lo normal — sueles gastar ${formatCop(Math.round(anomalia.promedio))} aquí." else null,

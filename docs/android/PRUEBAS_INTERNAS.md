@@ -53,6 +53,7 @@ para ese paquete.
 | **PDF de extractos bancarios** | **Se envía al servidor de LukApp** para leerlo (y, si es un banco sin plantilla o para auditar la lectura, el texto puede pasar a un proveedor de IA: **confirmar con quien opera el servidor antes de declarar**) | Funcionamiento (importar extractos) | Posiblemente con el proveedor de IA |
 | Consultas al Asesor (texto o voz) y perfil financiero | Se envían al servidor, que las pasa al proveedor de IA | Funcionamiento (Asesor) | Con el proveedor de IA (**confirmar**) |
 | Espacios compartidos (nombre, gastos, invitación) | Sí, en la cuenta | Funcionamiento: se ven entre los integrantes del espacio | Con la persona invitada |
+| Notificaciones de las apps de bancos (registro automático, desde v12.17.0) | **No sale del teléfono**: se lee en el aparato y lo detectado queda cifrado en él hasta que la persona lo confirma (entonces es un movimiento más, ya declarado arriba). Según Google, lo que se procesa solo en el aparato no cuenta como «recopilado» | Funcionamiento | No |
 | Identificadores / diagnóstico | Revisar lo que ya declare la app actual | — | — |
 
 Permisos que declara el APK de lanzamiento (leídos del APK, v10.55.1): `INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO`,
@@ -60,6 +61,33 @@ Permisos que declara el APK de lanzamiento (leídos del APK, v10.55.1): `INTERNE
 `RECEIVE_BOOT_COMPLETED` y un permiso interno de la app para receptores. **No** pide `CAMERA` ni almacenamiento (la foto
 usa la cámara y el selector de fotos del sistema; exportar e importar archivos usa el selector de archivos), así que Play no
 filtra dispositivos por cámara.
+
+### Registro automático (acceso a las notificaciones, desde v12.17.0)
+
+El servicio `LectorNotificacionesBanco` usa `BIND_NOTIFICATION_LISTENER_SERVICE`. A la fecha no hay en Play Console un
+formulario de declaración propio para este permiso (como sí lo hay para SMS o accesibilidad), pero aplica la política de
+**Datos del usuario**: aviso destacado dentro de la app antes de pedir el acceso, política de privacidad que lo explique y
+Seguridad de los datos coherente. Lo que hay en la app y lo que falta en la consola:
+
+- **Aviso destacado:** Ajustes → Registro automático. Dice qué se lee (solo las apps de bancos de `APPS_DE_BANCOS`), para
+  qué, que no sale del celular y cómo apagarlo; «Aceptar y dar el acceso» abre el interruptor de Android, «Ahora no» cierra.
+  Nunca se pide al abrir la app.
+- **Política de privacidad:** `/legal#almacenamiento`, «Notificaciones de tus bancos (app de Android)».
+- **En la consola (a mano):** revisar Seguridad de los datos con la fila de arriba; mencionar la función en la ficha y en
+  las notas de la versión; tener listo un video corto (aviso → ajustes de Android → movimiento pendiente → confirmar) por
+  si la revisión lo pide.
+- **Riesgos de rechazo:** pedir el acceso sin el aviso, usar el contenido para otra cosa (publicidad, analítica) o que la
+  ficha no mencione la función.
+- **Probar sin la app del banco:** en la versión de depuración se aceptan las notificaciones que publica la consola, y el
+  banco sale del título:
+
+  ```bash
+  adb shell cmd notification post -S bigtext -t "Nequi" prueba1 'Pagaste $12.000 en TIENDA D1.'
+  adb shell cmd notification post -S bigtext -t "Bancolombia" prueba2 'Compraste $45.000,00 en EXITO COLOMBIA con tu T.Deb *1234'
+  ```
+
+  En un APK instalado desde el navegador o un explorador de archivos, Android 13+ marca el acceso como «ajuste restringido»;
+  con `adb install` o desde Play no pasa.
 
 ## 3. Antes de invitar a alguien: avisos para probadores
 

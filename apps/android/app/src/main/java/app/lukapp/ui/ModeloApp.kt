@@ -215,6 +215,8 @@ class ModeloApp(
     suspend fun deshacerContacto(id: String) = aplicarCambios { OperacionesLibro.borrarContacto(id) }
     suspend fun apodarParte(clave: String, nombre: String, apodo: String, quitar: Boolean) = aplicarCambios { OperacionesLibro.apodarParte(finanzas.libro.value, clave, nombre, apodo, quitar) }
     val revisionesAbierto = MutableStateFlow(false)
+    /** Ajustes → Registro automático (leer las notificaciones de los bancos). */
+    val registroAutomaticoAbierto = MutableStateFlow(false)
     suspend fun guardarRevision(r: app.lukapp.dominio.RevisionDudosa) = aplicarCambios { OperacionesLibro.guardarRevision(r) }
     suspend fun crearCategoria(nombre: String, icon: String, emoji: String, color: String) = aplicarCambios { OperacionesLibro.crearCategoria(nombre, icon, emoji, color) }
     suspend fun actualizarCategoria(c: app.lukapp.dominio.CategoriaPersonal) = aplicarCambios { OperacionesLibro.actualizarCategoria(c) }
@@ -283,7 +285,7 @@ class ModeloApp(
     /** Hay alguna pantalla o panel encima de las secciones: la guía no se enseña entonces, no señalaría nada. */
     val hayPanelAbierto: StateFlow<Boolean> = combine(
         listOf(
-            calendarioAbierto, pagosFijosAbierto, buscarAbierto, proyeccionAbierta, periodoAbierto, categoriasAbierto, revisionesAbierto,
+            calendarioAbierto, pagosFijosAbierto, buscarAbierto, proyeccionAbierta, periodoAbierto, categoriasAbierto, revisionesAbierto, registroAutomaticoAbierto,
             nombresAbierto, respaldoAbierto, funcionesAbierto, cuentaAbiertaPanel, metasAbierto, gmfAbierto, divisionAbierta, vaquitasAbierto, espaciosAbierto, extractosAbierto, reporteAbierto,
             rachaAbierta, resumenMes.map { it != null }, resumenAnio.map { it != null }, nuevaCajitaTipo.map { it != null }, cuentaAbierta.map { it != null }, panelPasivos.map { it != null },
         ),

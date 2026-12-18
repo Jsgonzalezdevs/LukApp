@@ -105,6 +105,8 @@ fun ShellLukApp(
     LaunchedEffect(ajustesRecordatorio?.recordatorioActivo, ajustesRecordatorio?.recordatorioHora) {
         ajustesRecordatorio?.let { app.lukapp.nativo.RecordatorioRacha.aplicar(contextoApp, it.recordatorioActivo, it.recordatorioHora) }
     }
+    // Registro automático: lo que el servicio leyó de las notificaciones de los bancos llega aquí al instante.
+    val detectados by remember { app.lukapp.nativo.RegistroAutomatico.bandeja(contextoApp) }.collectAsState()
     LaunchedEffect(vista?.racha?.anotadoHoy, vista?.hoy, vista?.racha?.rachaActual) {
         vista?.let { app.lukapp.nativo.RecordatorioRacha.marcarAnotadoHoy(contextoApp, it.racha.anotadoHoy, it.hoy, it.racha.rachaActual) }
     }
@@ -151,6 +153,9 @@ fun ShellLukApp(
                                     alVerPagos = { modelo.calendarioAbierto.value = true },
                                     // Como `promptInicial`: pasa al Asesor y la pregunta sale sola.
                                     alConsultarAsesor = { pregunta -> modelo.seccion.value = Seccion.ASESOR; asesor.enviar(pregunta, actual) },
+                                    detectados = detectados.pendientes,
+                                    alRevisarDetectado = anotar::abrirDetectado,
+                                    alDescartarDetectado = { anotar.descartarDetectado(it.id) },
                                 )
                                 Seccion.DINERO -> app.lukapp.ui.dinero.PantallaDinero(
                                     vista = actual,
@@ -182,6 +187,7 @@ fun ShellLukApp(
                                         alAbrirPeriodo = { modelo.periodoAbierto.value = true },
                                         alAbrirCategorias = { modelo.categoriasAbierto.value = true },
                                         alAbrirRevisiones = { modelo.revisionesAbierto.value = true },
+                                        alAbrirRegistroAutomatico = { modelo.registroAutomaticoAbierto.value = true },
                                         alAbrirNombres = { modelo.nombresAbierto.value = true },
                                         alAbrirRespaldo = { modelo.respaldoAbierto.value = true },
                                         alAbrirFunciones = { modelo.funcionesAbierto.value = true },
@@ -327,6 +333,8 @@ fun ShellLukApp(
                 actual, app.lukapp.ui.mas.AccionesNombres(modelo::unirContactos, modelo::separarContactos, modelo::renombrarContacto, modelo::deshacerContacto, modelo::apodarParte),
                 alCerrar = { modelo.nombresAbierto.value = false },
             )
+            val registroPanel by modelo.registroAutomaticoAbierto.collectAsState()
+            if (registroPanel) app.lukapp.ui.mas.PantallaRegistroAutomatico(alCerrar = { modelo.registroAutomaticoAbierto.value = false })
             val revisionesPanel by modelo.revisionesAbierto.collectAsState()
             if (revisionesPanel) app.lukapp.ui.mas.PantallaRevisiones(
                 actual, modelo::guardarRevision, alAbrirMovimiento = { modelo.revisionesAbierto.value = false; anotar.abrirDetalle(it) },
@@ -564,7 +572,8 @@ private fun androidx.compose.foundation.layout.BoxScope.CapaAnotar(
                 ok
             },
             alCancelar = anotar::cerrarCaptura,
-            alReintentarVoz = if (p.raw.isNotBlank()) ({ anotar.cerrarCaptura(); alMicrofono() }) else null,
+            alReintentarVoz = if (p.raw.isNotBlank() && anotar.capturaDeNotificacion == null) ({ anotar.cerrarCaptura(); alMicrofono() }) else null,
+            avisoBanco = anotar.capturaDeNotificacion?.let { it.entidad to it.texto },
         )
     }
     val varios = multiples

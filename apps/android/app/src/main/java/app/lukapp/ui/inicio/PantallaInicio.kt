@@ -98,6 +98,9 @@ fun PantallaInicio(
     insights: ModeloInsights? = null,
     alConsultarAsesor: ((String) -> Unit)? = null,
     alVerPagos: (() -> Unit)? = null,
+    detectados: List<app.lukapp.dominio.MovimientoDetectado> = emptyList(),
+    alRevisarDetectado: (app.lukapp.dominio.MovimientoDetectado) -> Unit = {},
+    alDescartarDetectado: (app.lukapp.dominio.MovimientoDetectado) -> Unit = {},
 ) {
     val c = LukApp.colores
     val privacidad = vista.ajustes.privacidad
@@ -159,6 +162,9 @@ fun PantallaInicio(
                 Text("↑ " + if (privacidad) "••••" else formatMontoCompacto(vista.totales.ingresos), style = estilo, color = c.entro)
             }
         }
+
+        // ── 2a. Registro automático: lo que avisaron los bancos, esperando confirmación ──
+        TarjetaDetectados(detectados, vista.hoy, privacidad, alRevisarDetectado, alDescartarDetectado)
 
         // ── 2b. Próximos pagos (se apaga desde Más → «Próximos pagos») ──
         if (vista.ajustes.proximosPagos) ProximosPagosInicio(vista, alVerPagos ?: alVerMes)

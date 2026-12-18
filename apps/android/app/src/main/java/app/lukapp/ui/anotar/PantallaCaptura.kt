@@ -109,6 +109,8 @@ fun PantallaCaptura(
     alGuardar: suspend (Borrador) -> Boolean,
     alCancelar: () -> Unit,
     alReintentarVoz: (() -> Unit)?,
+    /** Registro automático: el banco y el texto de su notificación, que se muestran en lugar del dictado. */
+    avisoBanco: Pair<String, String>? = null,
 ) {
     val c = LukApp.colores
     val hapticos = rememberHapticos()
@@ -244,7 +246,16 @@ fun PantallaCaptura(
                     style = LukApp.tipo.de(13, 500, 1.3f), color = c.inkSoft,
                 )
 
-                if (parsed.raw.isNotBlank() && !esOCR) {
+                if (avisoBanco != null) {
+                    Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(Medidas.formaCard).background(c.card).border(1.dp, c.line, Medidas.formaCard).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icono(Lucide.Bell, tamano = 14.dp, color = c.inkFaint)
+                            Text("AVISO DE ${avisoBanco.first.uppercase()}", style = LukApp.tipo.de(13, 700, 1.3f, 0.05f), color = c.inkFaint)
+                        }
+                        Text("“${avisoBanco.second}”", Modifier.padding(top = 8.dp), style = LukApp.tipo.de(15, 500, 1.625f), color = c.ink)
+                        Text("Revisa que todo esté bien antes de guardarlo.", Modifier.padding(top = 8.dp), style = LukApp.tipo.xs, color = c.inkSoft)
+                    }
+                } else if (parsed.raw.isNotBlank() && !esOCR) {
                     Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(Medidas.formaCard).background(c.card).border(1.dp, c.line, Medidas.formaCard).padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
