@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { BrandWordmark } from './BrandWordmark';
 import { Hero } from './landing/Hero';
@@ -6,6 +6,7 @@ import { InsigniaGooglePlay } from './landing/InsigniaGooglePlay';
 import { MascotaLuki } from './landing/MascotaLuki';
 import { Navegacion } from './landing/Navegacion';
 import { Reveal } from './landing/primitivas';
+import { SeccionDiferida, useTodasLasSecciones } from './landing/SeccionDiferida';
 import { SelectorTema } from './landing/SelectorTema';
 import { useTema } from '../data/useTema';
 import type { Tema } from '../data/useTema';
@@ -23,37 +24,6 @@ const Funciones = lazy(() => import('./landing/Funciones').then(({ Funciones }) 
 const SeccionApplePay = lazy(() => import('./landing/SeccionApplePay').then(({ SeccionApplePay }) => ({ default: SeccionApplePay })));
 const Cupo4x1000 = lazy(() => import('./landing/Cupo4x1000').then(({ Cupo4x1000 }) => ({ default: Cupo4x1000 })));
 const PlanesYPreguntas = lazy(() => import('./landing/PlanesYPreguntas').then(({ PlanesYPreguntas }) => ({ default: PlanesYPreguntas })));
-
-/** Descarga cada sección cuando está cerca de ser visible, no al montar la
- * portada. Así el primer viewport no compite con el resto de la landing por
- * CPU, parseo y memoria, algo especialmente caro en teléfonos. */
-const SeccionDiferida: React.FC<{ children: React.ReactNode; altura?: string }> = ({ children, altura = 'min(72vh, 560px)' }) => {
-  const [activa, setActiva] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (activa || !ref.current) return;
-    // En navegadores antiguos la portada debe seguir completa: la sección se
-    // carga de una vez en vez de depender de una API de observación opcional.
-    if (!('IntersectionObserver' in window)) {
-      setActiva(true);
-      return;
-    }
-    const observador = new IntersectionObserver(
-      ([entrada]) => {
-        if (entrada.isIntersecting) {
-          setActiva(true);
-          observador.disconnect();
-        }
-      },
-      { rootMargin: '800px 0px' },
-    );
-    observador.observe(ref.current);
-    return () => observador.disconnect();
-  }, [activa]);
-
-  return <div ref={ref} style={!activa ? { minHeight: altura } : undefined}>{activa && <Suspense fallback={null}>{children}</Suspense>}</div>;
-};
 
 /* La barra del navegador del celular se tiñe con `theme-color`. El del HTML es
    el de la app —crema y morado— porque el mismo index sirve a las dos, y sobre
@@ -91,6 +61,7 @@ export const LandingLukApp: React.FC<LandingProps> = ({
   // quien ya lo escogió allá ve la portada igual, y al revés.
   const { tema, setTema } = useTema();
   useColorBarraNavegador(tema);
+  const todas = useTodasLasSecciones();
 
   const handleGetStarted = () => {
     onGetStarted?.();
@@ -138,22 +109,22 @@ export const LandingLukApp: React.FC<LandingProps> = ({
 
       <main id="contenido-principal">
         <Hero onGetStarted={handleGetStarted} />
-        <SeccionDiferida altura="60vh">
+        <SeccionDiferida altura="60vh" ya={todas}>
           <Manifiesto />
         </SeccionDiferida>
-        <SeccionDiferida>
+        <SeccionDiferida ya={todas}>
           <DemoParser />
         </SeccionDiferida>
-        <SeccionDiferida>
+        <SeccionDiferida ya={todas}>
           <Destacados />
         </SeccionDiferida>
-        <SeccionDiferida>
+        <SeccionDiferida ya={todas}>
           <Funciones />
         </SeccionDiferida>
-        <SeccionDiferida>
+        <SeccionDiferida ya={todas}>
           <SeccionApplePay />
         </SeccionDiferida>
-        <SeccionDiferida>
+        <SeccionDiferida ya={todas}>
           <Cupo4x1000 />
         </SeccionDiferida>
 
@@ -198,7 +169,7 @@ export const LandingLukApp: React.FC<LandingProps> = ({
             </p>
             <p>
               Los cálculos del 4×1000 usan la UVT de {UVT_POR_DEFECTO.anio} ({UVT_POR_DEFECTO.fuente}). El registro
-              automático con Apple Pay requiere un iPhone compatible y la app Atajos de Apple. Google Play y el
+              automático con Apple Pay requiere un iPhone con iOS 27 o posterior, una cuenta de LukApp y la app Atajos de Apple. Google Play y el
               logotipo de Google Play son marcas comerciales de Google LLC.
             </p>
           </div>

@@ -226,10 +226,9 @@ sin migrar (Buscar, BotonAnotar, abrir un movimiento) no se muestran.
 
 - La web dice «Integración con iOS» en el pie del acceso, también dentro de Android. Se conservó
   porque cambiar textos no está autorizado.
-- Bugs de la web copiados a propósito para tener los mismos resultados (hay que decidir si se
-  corrigen en las dos plataformas): el fin de período `NaN-NaN-NaN` en el motor con mensual puro
-  (cuenta todas las obligaciones de los 90 días), «meta atrasada» que nunca salta, y el
-  `/\\s+/` de `parteNormalizada` en recurrentes.
+- Tres errores que antes se copiaban a propósito se corrigieron en las dos plataformas (v12.15.1):
+  el fin de período del motor con mensual puro (restaba las obligaciones de 90 días), «meta
+  atrasada» que nunca salía y los espacios dobles en las sugerencias de recurrentes.
 - Voz: «ayer», «hoy» y «hace N días» después de las 19:00 en Bogotá. La web usa UTC y corre un
   día; Kotlin usa la fecha local, que es la intención.
 - Al borrar una cajita, la copia local no borra en cascada sus movimientos hasta la siguiente

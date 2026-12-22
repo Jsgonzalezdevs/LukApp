@@ -163,7 +163,15 @@ export const TransactionList: React.FC<TransactionListProps> = ({
                     // Sin onAbrir la fila no es pulsable: los listados de solo
                     // lectura no deben parecer que llevan a alguna parte.
                     disabled={!onAbrir}
-                    aria-label={onAbrir ? `Ver ${tx.description}` : undefined}
+                    // Un aria-label reemplaza todo lo que hay dentro: tiene que decir
+                    // también la cifra, no solo el nombre.
+                    aria-label={onAbrir ? [
+                      `Ver ${tx.description}`,
+                      entrada.nombre,
+                      modoPrivacidad ? 'monto oculto' : formatSigned(tx.amountCop, tx.kind),
+                      tx.afectaSaldo === false ? 'histórico' : null,
+                      conSenal?.has(tx.id) ? 'tiene algo que revisar' : null,
+                    ].filter(Boolean).join(', ') : undefined}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2, delay: Math.min(idx, 8) * 0.02, ease: 'easeOut' }}

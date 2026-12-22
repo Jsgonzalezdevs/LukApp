@@ -17,7 +17,7 @@ export const PAGINAS_PRODUCTO: readonly ArticuloSeo[] = [
     fecha: FECHA,
     etiqueta: 'Planes y precios',
     titulo: 'Precios de LukApp: plan Gratis y Premium',
-    descripcion: 'Cuánto cuesta LukApp: plan Gratis para siempre y Premium a $9.900 COP al mes o $79.900 COP al año, sin renovación automática.',
+    descripcion: 'Cuánto cuesta LukApp: plan Gratis para siempre y Premium a $9.900 COP al mes o $79.900 COP al año. Qué incluye cada plan y cómo se paga.',
     resumen: 'LukApp tiene dos planes. El plan Gratis es para siempre y alcanza para llevar todas tus finanzas personales. Premium amplía los cupos de voz, inteligencia artificial, extractos y finanzas compartidas por $9.900 COP al mes o $79.900 COP al año.',
     secciones: [
       {
@@ -32,17 +32,17 @@ export const PAGINAS_PRODUCTO: readonly ArticuloSeo[] = [
       },
       {
         titulo: 'Cómo se paga Premium',
-        texto: 'Premium se paga desde Ajustes → Cuenta, eligiendo el plan mensual o anual. El pago se hace con Wompi y el plan se activa cuando el pago queda aprobado.\n\nCada pago cubre un mes o un año. LukApp no guarda tu tarjeta ni programa cobros automáticos: cuando el periodo termina, decides si vuelves a pagar. No hay nada que cancelar.',
+        texto: 'En la web, entra a Ajustes → Cuenta y elige el plan mensual o anual: se paga con Wompi y el plan se activa cuando el pago queda aprobado. Cada pago cubre un mes o un año, no se renueva solo y LukApp no guarda tu tarjeta.\n\nEn la app de Android, Premium es una suscripción de Google Play: se renueva automáticamente y la cancelas cuando quieras desde Google Play.',
       },
       {
         titulo: '¿Qué plan me conviene?',
-        texto: 'Si estás empezando a llevar tus gastos, el plan Gratis es suficiente: el registro manual, por texto y por foto no tiene límite, y 60 registros por voz al mes cubren a la mayoría de personas. Premium tiene sentido si dictas casi todos tus gastos, si quieres hablar con el asesor con IA varias veces por semana, si importas el extracto de varias cuentas cada mes o si llevas finanzas compartidas con más de cuatro personas o en varios espacios.\n\nEl plan anual equivale a unos $6.660 al mes, cerca de un 33 % menos que pagar mes a mes.',
+        texto: 'Si estás empezando a llevar tus gastos, el plan Gratis es suficiente: el registro manual, por texto y por foto no tiene límite, y 60 registros por voz al mes son unos dos al día. Premium tiene sentido si dictas casi todos tus gastos, si quieres hablar con el asesor con IA varias veces por semana, si importas el extracto de varias cuentas cada mes o si llevas finanzas compartidas con más de cuatro personas o en varios espacios.\n\nEl plan anual equivale a unos $6.660 al mes, cerca de un 33 % menos que pagar mes a mes.',
       },
     ],
     faq: [
       { pregunta: '¿LukApp es gratis?', respuesta: 'Sí. El plan Gratis es para siempre e incluye registro manual, por texto y por foto ilimitado, 60 registros por voz, 5 consultas al asesor con IA y 1 extracto PDF al mes, además de un espacio compartido de hasta 4 personas.' },
       { pregunta: '¿Cuánto cuesta LukApp Premium?', respuesta: 'Premium cuesta $9.900 COP al mes o $79.900 COP al año.' },
-      { pregunta: '¿Premium se renueva automáticamente?', respuesta: 'No. Cada pago cubre un mes o un año y LukApp no programa cobros automáticos. Al terminar el periodo decides si vuelves a pagar.' },
+      { pregunta: '¿Premium se renueva automáticamente?', respuesta: 'Depende de dónde lo compres. En la web no: cada pago cubre un mes o un año y decides si vuelves a pagar. En la app de Android sí: es una suscripción de Google Play que se renueva hasta que la canceles.' },
       { pregunta: '¿Necesito tarjeta para usar el plan Gratis?', respuesta: 'No. Solo creas una cuenta; no se pide ningún medio de pago.' },
     ],
     relacionados: ['/funciones', '/comparar-apps-de-finanzas', 'app-para-controlar-gastos'],
@@ -53,7 +53,8 @@ export const PAGINAS_PRODUCTO: readonly ArticuloSeo[] = [
     fecha: FECHA,
     etiqueta: 'Funciones',
     titulo: 'Funciones de LukApp: todo lo que puedes hacer con tu plata',
-    descripcion: 'Registro de gastos por voz, foto y extractos PDF, presupuestos, cajitas, tarjetas, deudas, finanzas compartidas, asesor con IA y calculadora del 4x1000.',
+    tituloSeo: 'Funciones: voz, presupuestos, deudas y asesor IA',
+    descripcion: 'Registro de gastos por voz, foto y extractos PDF, presupuestos, cajitas, tarjetas, deudas, finanzas compartidas, asesor con IA y tu cupo del 4x1000.',
     resumen: 'LukApp es una app de finanzas personales hecha para Colombia. Reúne en un solo lugar el registro de gastos e ingresos, los presupuestos, el ahorro, las tarjetas y deudas, las finanzas compartidas y un asesor con inteligencia artificial que responde con tus propios números.',
     secciones: [
       {
@@ -64,7 +65,7 @@ export const PAGINAS_PRODUCTO: readonly ArticuloSeo[] = [
           'Por texto: escribes la misma frase como si fuera un mensaje.',
           'Por foto: le tomas una foto al recibo y se leen sus datos.',
           'Con el extracto PDF: importas el extracto de tu banco y revisas los movimientos antes de guardarlos.',
-          'En iPhone, con un atajo: cada pago con Apple Pay queda registrado solo.',
+          'En iPhone con iOS 27 o posterior, con atajos: tus pagos con Apple Pay, los SMS de Bancolombia y los avisos de Nequi quedan anotados solos.',
           'Manual, con el formulario de siempre, cuando lo prefieras.',
         ],
       },
@@ -78,7 +79,7 @@ export const PAGINAS_PRODUCTO: readonly ArticuloSeo[] = [
       },
       {
         titulo: 'Tarjetas de crédito, deudas y pagos recurrentes',
-        texto: 'Registra tus tarjetas con su fecha de corte y de pago, y tus préstamos con lo que falta por pagar. Los gastos que se repiten cada mes, como el arriendo o las suscripciones, se registran solos.',
+        texto: 'Registra tus tarjetas con su fecha de corte y de pago, y tus préstamos con lo que falta por pagar. Los gastos que se repiten cada mes, como el arriendo o las suscripciones, los declaras una sola vez: cuando llega la fecha, LukApp te los propone y confirmas con un toque los que sí se cobraron.',
       },
       {
         titulo: 'Finanzas compartidas',
@@ -92,7 +93,7 @@ export const PAGINAS_PRODUCTO: readonly ArticuloSeo[] = [
         titulo: 'Reportes, 4x1000 y más',
         lista: [
           'Reportes de gasto por mes y por categoría para ver tendencias.',
-          'Calculadora del 4x1000 con el cupo exento de 350 UVT del año.',
+          'Tu cupo exento del 4x1000: cuánto llevas usado de las 350 UVT del mes y cuánto pagarías si te pasas.',
           'Rachas para mantener el hábito de registrar, y un ranking con tus amigos.',
           'Exportación a Excel de cualquier periodo.',
           'Modo sin conexión: registra aunque no tengas internet y se sincroniza después.',
@@ -117,7 +118,7 @@ export const PAGINAS_PRODUCTO: readonly ArticuloSeo[] = [
     fecha: FECHA,
     etiqueta: 'Comparación honesta',
     titulo: 'LukApp frente a otras formas de llevar tus finanzas',
-    descripcion: 'Comparación honesta entre el cuaderno, Excel, las apps conectadas al banco y LukApp para llevar tus finanzas personales en Colombia: ventajas y límites de cada una.',
+    descripcion: 'Cuaderno, Excel, apps conectadas al banco y LukApp: ventajas y límites de cada forma de llevar tus finanzas personales en Colombia.',
     resumen: 'No existe una única forma correcta de llevar tus finanzas. Esta comparación muestra, sin adornos, en qué es buena cada alternativa —incluida LukApp— y en qué se queda corta, para que elijas la que vas a mantener.',
     secciones: [
       {

@@ -6,7 +6,7 @@
 export const URL_GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=lukApp.App';
 
 /** El distintivo oficial en español latino, tal como lo entrega Google. */
-export const IMAGEN_GOOGLE_PLAY = '/tiendas/google-play.png';
+export const IMAGEN_GOOGLE_PLAY = '/tiendas/google-play.webp';
 
 type VentanaLukApp = Window & { __LUKAPP_NATIVE__?: boolean };
 

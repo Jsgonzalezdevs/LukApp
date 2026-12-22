@@ -3,7 +3,6 @@ import '../features/lukapp/lukapp.css';
 import { useSesion } from '../features/lukapp/data/useSesion';
 import { useTema } from '../features/lukapp/data/useTema';
 import { obtenerSupabase } from '../features/lukapp/data/supabase';
-import { LandingLukApp } from '../features/lukapp/components/LandingLukApp';
 import { BASE_LUKAPP, esRutaConfirmacionPago, segmentosDe, useRuta } from '../features/lukapp/data/useRuta';
 import { ShieldAlert, LogOut } from 'lucide-react';
 import { PantallaCarga } from '../features/lukapp/components/PantallaCarga';
@@ -14,7 +13,11 @@ import { cabecerasCliente } from '../lib/clienteApp';
 import { PWAInstall } from '../features/lukapp/components/landing/PWAInstall';
 import { EVENTO_MOSTRAR_INSTALACION_PWA } from '../features/lukapp/dev/consolaVistas';
 import { esDominioAppPrincipal } from '../features/lukapp/lib/dominios';
+import { esPwaInstalada } from '../lib/pwaInstalada';
 
+// La portada solo se ve desde aquí al volver a `/` sin recargar. Importada de
+// una vez, cada apertura de la app bajaba también la portada y sus estilos.
+const LandingLukApp = lazy(() => import('../features/lukapp/components/LandingLukApp').then(({ LandingLukApp }) => ({ default: LandingLukApp })));
 const LegalLukApp = lazy(() => import('../features/lukapp/components/LegalLukApp').then(({ LegalLukApp }) => ({ default: LegalLukApp })));
 
 /* La portada es la única ruta pública. Separar las vistas privadas evita que
@@ -104,12 +107,6 @@ function detectActiveAppFromPath(pathname: string): AppId {
   return 'finanzas';
 }
 
-/** Una PWA ya instalada puede conservar la URL raíz de un manifiesto antiguo. */
-const esPwaInstalada = (): boolean =>
-  (window as Window & { __LUKAPP_NATIVE__?: boolean }).__LUKAPP_NATIVE__ === true ||
-  window.matchMedia?.('(display-mode: standalone)').matches === true ||
-  (navigator as Navigator & { standalone?: boolean }).standalone === true;
-
 const CLAVE_INSTALACION_PWA = 'lukapp-instalacion-pwa-v2';
 
 interface AdminBackup {
@@ -148,6 +145,7 @@ export const AppsRoot: React.FC = () => {
   const enRegistro = segmentosDe(ruta).join('/') === 'registro';
   const enLegal = ruta === '/legal' || ruta === '/terminos';
 
+  // Una PWA ya instalada puede conservar la URL raíz de un manifiesto antiguo.
   // Además del `start_url` del manifiesto, esto repara instalaciones hechas
   // antes de que la PWA apuntara al Dashboard y deja la URL coherente al abrir.
   useEffect(() => {
@@ -450,7 +448,7 @@ export const AppsRoot: React.FC = () => {
       const registrarse = () => {
         ir(`${BASE_LUKAPP}/registro`);
       };
-      return <LandingLukApp onGetStarted={registrarse} onLogin={entrar} />;
+      return <VistaConCarga><LandingLukApp onGetStarted={registrarse} onLogin={entrar} /></VistaConCarga>;
     }
     return (
       <VistaConCarga>
@@ -469,7 +467,7 @@ export const AppsRoot: React.FC = () => {
   // LukApp; no añade seguridad y tampoco es necesario para la PWA.
   if (enPortada) {
     const abrirApp = () => ir(`${BASE_LUKAPP}/app`);
-    return <LandingLukApp onGetStarted={abrirApp} onLogin={abrirApp} />;
+    return <VistaConCarga><LandingLukApp onGetStarted={abrirApp} onLogin={abrirApp} /></VistaConCarga>;
   }
 
   if (esConfirmacionPago) {

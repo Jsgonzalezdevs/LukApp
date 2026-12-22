@@ -89,14 +89,11 @@ data class SugerenciaSuscripcion(
     val cambioPrecio: Boolean,
 )
 
-// La web escribe `/\\s+/g`, que en un literal de regex busca una barra invertida
-// seguida de «s»: en la práctica no colapsa espacios. Se replica tal cual para que
-// las claves de agrupación coincidan con las de la web.
-private val BARRA_S = Regex("\\\\s+")
+private val ESPACIOS = Regex("\\s+")
 private val ES_CO = Locale.forLanguageTag("es-CO")
 
 private fun parteNormalizada(texto: String): String =
-    BARRA_S.replace((extraerContraparte(texto) ?: texto).trim().lowercase(ES_CO), " ")
+    ESPACIOS.replace((extraerContraparte(texto) ?: texto).trim().lowercase(ES_CO), " ")
 
 private fun numeroMes(fecha: String): Int {
     val (anio, mes, _) = partesFecha(fecha.take(7))

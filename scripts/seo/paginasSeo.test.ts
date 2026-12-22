@@ -5,12 +5,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { archivoDeRuta, htmlDePagina } from './paginasSeo.ts';
+import { archivoDeRuta, estilosDeContenido, htmlDePagina } from './paginasSeo.ts';
+import { escribirPrecargas, type Precargas } from '../rendimiento/arranque.ts';
 import {
   ARTICULOS_SEO,
   URL_BASE,
   interiorBlogHtml,
   llmsTxt,
+  marcoHtml,
   normalizarRuta,
   PREGUNTAS_PORTADA,
   PLANES_PUBLICOS,
@@ -51,7 +53,7 @@ describe('páginas del blog generadas al compilar', () => {
       expect(bloques[0]![1]).toContain(`data-seo-pagina="${pagina.ruta}"`);
       expect(JSON.parse(bloques[0]![2]!)).toEqual(pagina.datos);
       // El texto de la página está en #root, sin el hero de la portada.
-      expect(html).toContain(`<div id="root"><main class="seo-pagina">${pagina.interiorHtml}</main></div>`);
+      expect(html).toContain(`<div id="root">${marcoHtml(pagina.interiorHtml)}</div>`);
       expect(html).not.toContain('<h1 id="titulo-lukapp"');
       expect(html).toContain('<body class="fin-page pagina-seo">');
     });
@@ -60,8 +62,30 @@ describe('páginas del blog generadas al compilar', () => {
   it('React pinta exactamente el mismo marcado que el HTML estático', () => {
     for (const articulo of [undefined, ...ARTICULOS_SEO]) {
       const html = renderToStaticMarkup(createElement(SeoContenido, { articulo }));
-      expect(html).toBe(`<main class="seo-pagina">${interiorBlogHtml(articulo)}</main>`);
+      expect(html).toBe(`<div>${marcoHtml(interiorBlogHtml(articulo))}</div>`);
     }
+  });
+
+  it('sale terminada: con sus estilos adentro y sin nada que descargar de la app', () => {
+    const conPrecargas = escribirPrecargas(plantilla, { portada: ['/assets/portada.js'], acceso: [], panel: [], legal: ['/assets/legal.js', '/assets/legal.css'], 'eliminar-datos': [] } satisfies Precargas);
+    const html = htmlDePagina(conPrecargas, paginas[1]!);
+    expect(html).toContain(`<style data-bloque="contenido">${estilosDeContenido()}</style>`);
+    expect(html).not.toMatch(/precargas|data-bloque="(arranque|portada)"|\/assets\/|rel="(modulepreload|stylesheet)"/);
+    // main.tsx reconoce por esta clase que no tiene que montar React.
+    expect(leer('src/main.tsx')).toContain("document.body.classList.contains('pagina-seo')");
+
+    const legal = htmlDePagina(conPrecargas, paginasLegales()[0]!);
+    expect(legal).toContain('<link rel="modulepreload" crossorigin href="/assets/legal.js">');
+    expect(legal).toContain('<link rel="preload" as="style" crossorigin href="/assets/legal.css">');
+  });
+
+  it('muestra la fecha de cada guía y deja a mano cómo probar LukApp', () => {
+    for (const articulo of ARTICULOS_SEO) {
+      expect(interiorBlogHtml(articulo)).toMatch(/<time datetime="\d{4}-\d{2}-\d{2}">\d{1,2} de [a-z]+ de \d{4}<\/time>/);
+    }
+    const marco = marcoHtml('');
+    expect(marco).toContain('href="/registro"');
+    for (const ruta of [...RUTAS_PRODUCTO, '/blog', '/legal']) expect(marco).toContain(`href="${ruta}"`);
   });
 
   it('reconoce el artículo aunque la URL traiga .html o barra final', () => {
@@ -206,6 +230,13 @@ describe('guías largas y páginas de producto', () => {
       expect(vercel.rewrites.find((r) => r.source === ruta)?.destination).toBe(`${ruta}.html`);
       expect(archivoDeRuta(ruta)).toBe(`${ruta.slice(1)}.html`);
       expect(servidor).toContain(`'${ruta}'`);
+    }
+  });
+
+  it('ningún título ni descripción se corta en Google', () => {
+    for (const pagina of paginasBlog()) {
+      expect(pagina.titulo.length, pagina.ruta).toBeLessThanOrEqual(60);
+      expect(pagina.descripcion.length, pagina.ruta).toBeLessThanOrEqual(155);
     }
   });
 

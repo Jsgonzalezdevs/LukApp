@@ -45,7 +45,7 @@ const MensajeReintento: React.FC<{ etiqueta: string }> = ({ etiqueta }) => (
     <section className="max-w-md text-center" role="alert">
       <h1 className="text-xl font-semibold">No terminó de abrir {etiqueta}</h1>
       <p className="mt-3 text-[var(--fin-ink-soft)]">La carga tardó más de lo esperado. Revisa tu conexión y vuelve a intentarlo; tus datos guardados no se han reemplazado.</p>
-      <button type="button" className="mt-6 rounded-full bg-[var(--fin-accent)] px-6 py-3 font-semibold text-white" onClick={() => window.location.reload()}>
+      <button type="button" className="mt-6 rounded-full bg-[var(--fin-accent)] px-6 py-3 font-semibold text-[var(--fin-on-accent)]" onClick={() => window.location.reload()}>
         Volver a cargar LukApp
       </button>
     </section>

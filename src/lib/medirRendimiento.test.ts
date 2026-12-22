@@ -14,7 +14,13 @@ import { kbDeJsInicial, medirRendimiento, superficieDe } from './medirRendimient
 const contexto = { dominioApp: false, instalada: false };
 
 describe('superficieDe', () => {
-  it('distingue portada, app y blog como lo hace RaizAplicacion', () => {
+  it('cuenta las páginas de producto y las legales como contenido, no como app', () => {
+    for (const ruta of ['/precios', '/funciones', '/legal', '/eliminar-datos']) {
+      expect(superficieDe(ruta, contexto)).toBe('blog');
+    }
+  });
+
+  it('distingue portada, app y blog como lo hace el arranque', () => {
     expect(superficieDe('/', contexto)).toBe('portada');
     expect(superficieDe('/finanzas/', contexto)).toBe('portada');
     expect(superficieDe('/', { ...contexto, dominioApp: true })).toBe('app');

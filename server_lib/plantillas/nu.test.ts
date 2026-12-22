@@ -40,6 +40,12 @@ describe('plantilla Nu', () => {
     });
   });
 
+  it('en el corte de diciembre a enero, los movimientos de enero son del año nuevo', () => {
+    const texto = 'Llegó tu extracto de Enero\n29 DIC 2026 - 28 ENE\nMovimientos\n30 dic Enviaste a Solmar Ejemplo -$10.000,00\n05 ene Recibiste de Maria Ejemplo +$20.000,00\n';
+    expect(periodoNu(texto)).toMatchObject({ desde: '2026-12-29', hasta: '2027-01-28' });
+    expect(parsearNu(texto).map((m) => m.fecha)).toEqual(['2026-12-30', '2027-01-05']);
+  });
+
   it('parsea movimientos con fecha corta y monto en formato latino', () => {
     const movimientos = parsearNu(EXTRACTO);
     expect(movimientos).toHaveLength(4);

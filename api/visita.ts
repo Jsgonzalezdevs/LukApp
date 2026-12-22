@@ -9,7 +9,7 @@ import {
 } from '../src/lib/analitica';
 
 /**
- * Suma una visita al portafolio, y se olvida de quién la hizo.
+ * Suma una visita a LukApp, y se olvida de quién la hizo.
  *
  * Vive en el borde de Vercel y no en el Express de Render por tres razones que
  * empujan en la misma dirección:
@@ -17,7 +17,7 @@ import {
  * 1. Vercel pone el país en `x-vercel-ip-country`. Se lee de ahí y la IP no se
  *    consulta para nada más: no hay que montar una base GeoIP ni —peor— mandarle
  *    la IP a un tercero para que la traduzca.
- * 2. Es el mismo origen que el portafolio, así que los bloqueadores lo tumban
+ * 2. Es el mismo origen que el sitio, así que los bloqueadores lo tumban
  *    mucho menos que a un dominio de analítica o al de Render.
  * 3. El servidor de Render solo atiende cosas autenticadas del dueño. Meterle
  *    tráfico anónimo de internet es superficie que no hacía falta abrir.
@@ -28,7 +28,7 @@ import {
  */
 export const config = { runtime: 'edge' };
 
-const SITIO = 'juliangonzalez.lat';
+const SITIO = 'lukapp.app';
 
 /** Nunca se le cuenta nada al que llama: ni si funcionó, ni por qué no. */
 const LISTO = new Response(null, { status: 204 });
@@ -122,7 +122,7 @@ export default async function handler(req: Request): Promise<Response> {
       });
     }
   } catch {
-    // Que la analítica falle jamás puede notarse desde el portafolio.
+    // Que la analítica falle jamás puede notarse desde el sitio.
   }
 
   return LISTO;

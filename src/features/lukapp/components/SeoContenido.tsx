@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import '../styles/paginasSeo.css';
 import {
   DESCRIPCION_BLOG,
   TITULO_BLOG,
@@ -6,19 +7,21 @@ import {
   buscarArticulo,
   datosEstructurados,
   interiorBlogHtml,
+  marcoHtml,
   normalizarRuta,
+  tituloPagina,
   type ArticuloSeo,
 } from '../seo/contenidoSeo';
 
 /**
  * Pone en el <head> el título, la descripción, el canonical y los datos
- * estructurados de la ruta. En producción el HTML de cada ruta ya los trae
- * (scripts/seo/paginasSeo.ts); esto cubre el desarrollo y cualquier entrada
- * que llegue por la plantilla general.
+ * estructurados de la ruta. En producción esto no se monta: el HTML de cada
+ * ruta ya sale completo (scripts/seo/paginasSeo.ts) y main.tsx lo deja quieto.
+ * Cubre el desarrollo y cualquier entrada que llegue por la plantilla general.
  */
 const MetaSeo: React.FC<{ articulo?: ArticuloSeo }> = ({ articulo }) => {
   useEffect(() => {
-    const titulo = articulo ? `${articulo.titulo} | LukApp` : TITULO_BLOG;
+    const titulo = articulo ? tituloPagina(articulo) : TITULO_BLOG;
     const descripcion = articulo?.descripcion ?? DESCRIPCION_BLOG;
     const ruta = normalizarRuta(window.location.pathname);
     document.title = titulo;
@@ -54,7 +57,7 @@ export const SeoContenido: React.FC<{ articulo?: ArticuloSeo }> = ({ articulo })
   <>
     <MetaSeo articulo={articulo} />
     {/* El marcado sale de contenidoSeo.ts, el mismo que lee el buscador en el HTML estático. */}
-    <main className="seo-pagina" dangerouslySetInnerHTML={{ __html: interiorBlogHtml(articulo) }} />
+    <div dangerouslySetInnerHTML={{ __html: marcoHtml(interiorBlogHtml(articulo)) }} />
   </>
 );
 

@@ -1,5 +1,5 @@
 import { useGuardadoFinanciero, type ResultadoGuardado } from '../hooks/useGuardadoFinanciero';
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Pencil, Sparkles, Trash2, X } from 'lucide-react';
 import type { Transaction } from '../types';
@@ -27,9 +27,9 @@ interface DetalleMovimientoProps {
  * botón de borrar permanentemente a un toque de distancia en la pantalla que
  * más se abre.
  *
- * Aquí las tres acciones tienen sitio de sobra, se leen con su nombre completo
- * en vez de con un icono que hay que adivinar, y borrar deja de estar al lado
- * del dedo por accidente.
+ * Aquí las tres acciones tienen sitio de sobra y se leen con su nombre completo
+ * en vez de con un icono que hay que adivinar. Borrar pregunta antes, porque
+ * está al lado de Editar y no se puede deshacer.
  */
 export const DetalleMovimiento: React.FC<DetalleMovimientoProps> = ({
   tx,
@@ -45,11 +45,12 @@ export const DetalleMovimiento: React.FC<DetalleMovimientoProps> = ({
   const esIngreso = tx.kind === 'ingreso';
   const esTransferencia = tx.kind === 'transferencia';
   useBloqueoScroll(true);
+  const [porBorrar, setPorBorrar] = useState(false);
 
   const acciones = esTransferencia ? [] : [
     { icono: Sparkles, texto: 'Analizar', alTocar: () => onAnalizar(tx) },
     { icono: Pencil, texto: 'Editar', alTocar: () => onEditar(tx) },
-    { icono: Trash2, texto: 'Borrar', alTocar: () => guardado.ejecutar(() => onBorrar(tx.id)), peligro: true },
+    { icono: Trash2, texto: 'Borrar', alTocar: () => setPorBorrar(true), peligro: true },
   ];
 
   return (
@@ -122,6 +123,21 @@ export const DetalleMovimiento: React.FC<DetalleMovimientoProps> = ({
           <p className="mt-5 rounded-[var(--fin-r-control)] bg-[var(--fin-soft)] px-4 py-3 text-center text-[13px] text-[var(--fin-ink-soft)]">
             Es un traslado entre tus cuentas: no suma como gasto ni ingreso.
           </p>
+        ) : porBorrar ? (
+        <div className="mt-5 rounded-[var(--fin-r-card)] bg-[var(--fin-out-bg)] p-3" role="group" aria-label="Confirmar borrado">
+          {guardado.error ? <p role="alert" className="mb-2 text-sm text-[var(--fin-out-ink)]">{guardado.error}</p> : null}
+          <p className="text-[15px] leading-relaxed text-[var(--fin-out-ink)]">
+            ¿Borrar este movimiento? No se puede deshacer.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setPorBorrar(false)} className="rounded-[var(--fin-r-pill)] bg-[var(--fin-card)] px-4 py-3 text-[15px] font-semibold text-[var(--fin-ink-soft)]">
+              Cancelar
+            </button>
+            <button type="button" autoFocus onClick={() => guardado.ejecutar(() => onBorrar(tx.id))} className="rounded-[var(--fin-r-pill)] bg-[var(--fin-out)] px-4 py-3 text-[15px] font-semibold text-[var(--fin-on-out)]">
+              Sí, borrar
+            </button>
+          </div>
+        </div>
         ) : (
         <div className="mt-5 grid grid-cols-3 gap-2">
           {guardado.error ? <p role="alert" className="text-sm text-[var(--fin-out)]">{guardado.error}</p> : null}

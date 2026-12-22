@@ -281,8 +281,8 @@ export const AnalistaReporte: React.FC<AnalistaReporteProps> = ({ resultado }) =
       ) : null}
 
       <p className="px-1 text-[13px] leading-relaxed text-[var(--fin-ink-faint)]">
-        Análisis informativo, no asesoría financiera certificada · generado con plantillas locales,
-        sin inteligencia artificial.
+        Análisis informativo, no asesoría financiera certificada. Revisa los movimientos antes de
+        importarlos.
       </p>
     </div>
   );

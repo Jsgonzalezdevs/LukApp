@@ -7,7 +7,6 @@ import { type AnalisisResultado, type MovimientoExtraido } from '../../src/featu
 import { CATEGORIES, type Category, type TxKind } from '../../src/features/lukapp/types.ts';
 import { type ClienteAdmin, MAX_BYTES_AUDIO, clienteAdmin, exigirConfiguracionSegura, exigirUsuario } from '../nucleo.ts';
 import { type ModoTranscripcion, leerVocabularioPersonal, transcribirAudio } from '../transcripcion.ts';
-import { PDFParse, PasswordException } from 'pdf-parse';
 import { analizarConPlantilla, detectarBanco } from '../plantillas/index.ts';
 import { buscarContextoDocumentalIA, envolverContextoDocumentalIA } from '../contextoDocumentalIA.ts';
 import { consultarModeloIA } from '../consultaIA.ts';
@@ -55,7 +54,10 @@ rutasExtractosVoz.post('/api/analizar-extracto', async (req, res) => {
   }
 
   let textoCrudo: string;
-  let parser: PDFParse | null = null;
+  // pdf.js pesa cientos de MB en memoria: se carga con el primer extracto y no
+  // en cada despertar del servidor, que el asesor y la voz están esperando.
+  const { PDFParse, PasswordException } = await import('pdf-parse');
+  let parser: InstanceType<typeof PDFParse> | null = null;
   try {
     parser = new PDFParse({
       data: new Uint8Array(Buffer.from(pdfBase64, 'base64')),

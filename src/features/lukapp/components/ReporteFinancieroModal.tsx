@@ -105,7 +105,7 @@ export const ReporteFinancieroModal: React.FC<ReporteFinancieroModalProps> = ({
         </header>
 
         <main className="p-4 sm:p-7 print:p-6">
-          <section className="relative overflow-hidden rounded-[var(--fin-r-sheet)] bg-[var(--fin-ink)] px-5 py-6 text-white sm:px-8 sm:py-8 print:bg-zinc-900">
+          <section className="relative overflow-hidden rounded-[var(--fin-r-sheet)] bg-[#1c1917] px-5 py-6 text-white sm:px-8 sm:py-8 print:bg-zinc-900">
             <div className="absolute -right-10 -top-14 h-44 w-44 rounded-full border border-white/10" />
             <div className="absolute right-10 top-11 h-20 w-20 rounded-full border border-white/10" />
             <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">

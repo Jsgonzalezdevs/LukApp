@@ -8,15 +8,20 @@
  * propio por cada ruta del blog (dist/blog.html y dist/blog/<slug>.html) y las
  * páginas legales (dist/legal.html, dist/eliminar-datos.html) con su
  * título, descripción, canonical, Open Graph, datos estructurados y el texto
- * completo dentro de #root. React monta encima y pinta el mismo marcado.
- * También genera dist/sitemap.xml y dist/llms.txt desde el mismo contenido.
+ * completo dentro de #root. También genera dist/sitemap.xml y dist/llms.txt
+ * desde el mismo contenido.
+ *
+ * El blog y las páginas de producto quedan terminadas: llevan su hoja de
+ * estilos adentro y main.tsx no monta React sobre ellas. Las legales sí lo
+ * montan, porque tienen un formulario y términos que llegan de la API.
  *
  * El contenido vive en src/features/lukapp/seo/contenidoSeo.ts.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
-import { URL_BASE, llmsTxt, paginasBlog, paginasLegales, sitemapXml, type PaginaSeo } from '../../src/features/lukapp/seo/contenidoSeo.ts';
+import { URL_BASE, llmsTxt, marcoHtml, paginasBlog, paginasLegales, sitemapXml, type PaginaSeo } from '../../src/features/lukapp/seo/contenidoSeo.ts';
+import type { Precargas } from '../rendimiento/arranque.ts';
 
 const escaparAtributo = (texto: string): string =>
   texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -31,6 +36,23 @@ const reemplazarUna = (html: string, patron: RegExp, nuevo: string, que: string)
 const metaContenido = (atributo: 'name' | 'property', clave: string) =>
   new RegExp(`<meta ${atributo}="${clave.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" content="[^"]*" ?/?>`);
 
+const ESTILOS = 'src/features/lukapp/styles/paginasSeo.css';
+
+/** La hoja de estas páginas, sin comentarios ni sangrías: viaja dentro de cada una. */
+export const estilosDeContenido = (): string =>
+  readFileSync(path.resolve(process.cwd(), ESTILOS), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '');
+
+const leerPrecargas = (plantilla: string): Partial<Precargas> => {
+  const json = plantilla.match(/<script type="application\/json" id="precargas">([\s\S]*?)<\/script>/)?.[1];
+  return json ? JSON.parse(json) as Precargas : {};
+};
+
+/** Los archivos que React va a necesitar en las páginas que sí lo montan. */
+const enlacesDePrecarga = (archivos: readonly string[] = []): string =>
+  archivos.map((ruta) => (ruta.endsWith('.css')
+    ? `<link rel="preload" as="style" crossorigin href="${ruta}">`
+    : `<link rel="modulepreload" crossorigin href="${ruta}">`)).join('\n    ');
+
 /** El HTML completo de una página del blog a partir de la plantilla compilada. */
 export const htmlDePagina = (plantilla: string, pagina: PaginaSeo): string => {
   const url = `${URL_BASE}${pagina.ruta}`;
@@ -38,12 +60,8 @@ export const htmlDePagina = (plantilla: string, pagina: PaginaSeo): string => {
   const descripcion = escaparAtributo(pagina.descripcion);
   let html = plantilla;
   html = reemplazarUna(html, /<title>[^<]*<\/title>/, `<title>${titulo}</title>`, '<title>');
-  html = reemplazarUna(
-    html,
-    metaContenido('name', 'description'),
-    `<meta name="description" content="${descripcion}" />\n    <link rel="canonical" href="${url}" />`,
-    'la meta description',
-  );
+  html = reemplazarUna(html, metaContenido('name', 'description'), `<meta name="description" content="${descripcion}" />`, 'la meta description');
+  html = reemplazarUna(html, /<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${url}" />`, 'el canonical');
   html = reemplazarUna(html, metaContenido('property', 'og:type'), `<meta property="og:type" content="${pagina.tipoOg ?? 'article'}" />`, 'og:type');
   html = reemplazarUna(html, metaContenido('property', 'og:url'), `<meta property="og:url" content="${url}" />`, 'og:url');
   html = reemplazarUna(html, metaContenido('property', 'og:title'), `<meta property="og:title" content="${titulo}" />`, 'og:title');
@@ -60,13 +78,26 @@ export const htmlDePagina = (plantilla: string, pagina: PaginaSeo): string => {
     `<script type="application/ld+json" data-seo-pagina="${pagina.ruta}">${datos}</script>`,
     'los datos estructurados',
   );
+  // Nada del arranque de la app ni de la portada: ni su decisión, ni su lista
+  // de archivos, ni los estilos del hero.
+  const completa = pagina.cuerpoSeo !== false;
+  const precargas = leerPrecargas(plantilla)[pagina.ruta.slice(1) as keyof Precargas];
+  html = html.replace(/\s*<script type="application\/json" id="precargas">[\s\S]*?<\/script>|\s*<!--precargas-->/, '');
+  html = reemplazarUna(html, /\s*<script data-bloque="arranque">[\s\S]*?<\/script>/, '', 'la decisión de arranque');
+  html = reemplazarUna(html, /\s*<style data-bloque="arranque">[\s\S]*?<\/style>/, '', 'los estilos de la espera');
+  html = reemplazarUna(
+    html,
+    /<style data-bloque="portada">[\s\S]*?<\/style>/,
+    [`<style data-bloque="contenido">${estilosDeContenido()}</style>`, completa ? '' : enlacesDePrecarga(precargas)].filter(Boolean).join('\n    '),
+    'los estilos de la portada',
+  );
   html = reemplazarUna(
     html,
     /<!--raiz-inicio-->[\s\S]*<!--raiz-fin-->/,
-    `<main class="seo-pagina">${pagina.interiorHtml}</main>`,
+    completa ? marcoHtml(pagina.interiorHtml) : `<main class="seo-pagina">${pagina.interiorHtml}</main>`,
     'el contenido de #root',
   );
-  if (pagina.cuerpoSeo !== false) html = reemplazarUna(html, /<body class="fin-page">/, '<body class="fin-page pagina-seo">', '<body>');
+  if (completa) html = reemplazarUna(html, /<body class="fin-page">/, '<body class="fin-page pagina-seo">', '<body>');
   return html;
 };
 

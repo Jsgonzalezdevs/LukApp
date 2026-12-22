@@ -30,7 +30,8 @@ export const PasswordRecoveryView: React.FC<PasswordRecoveryViewProps> = ({ emai
       }
 
       const { error } = await cliente.auth.resetPasswordForEmail(correo, {
-        redirectTo: `${window.location.origin}/auth/reset-password`,
+        // La misma dirección que usa el acceso: allí se escribe la clave nueva.
+        redirectTo: `${window.location.origin}/entrar`,
       });
 
       if (error) {
@@ -61,7 +62,7 @@ export const PasswordRecoveryView: React.FC<PasswordRecoveryViewProps> = ({ emai
       </div>
 
       {estado === 'exito' ? (
-        <div className="space-y-4 rounded-[var(--fin-r-card)] bg-[var(--fin-soft)] p-4">
+        <div role="status" className="space-y-4 rounded-[var(--fin-r-card)] bg-[var(--fin-soft)] p-4">
           <div className="flex gap-3">
             <CheckCircle className="h-5 w-5 shrink-0 text-[var(--fin-in)]" strokeWidth={2.5} />
             <div>
@@ -88,8 +89,10 @@ export const PasswordRecoveryView: React.FC<PasswordRecoveryViewProps> = ({ emai
       ) : (
         <form onSubmit={handleRecuperarContraseña} className="space-y-4">
           <div className="space-y-2">
-            <label className="text-[13px] font-semibold text-[var(--fin-ink)]">Correo electrónico</label>
+            <label htmlFor="recuperar-correo" className="text-[13px] font-semibold text-[var(--fin-ink)]">Correo electrónico</label>
             <input
+              id="recuperar-correo"
+              autoComplete="email"
               type="email"
               value={correo}
               onChange={(e) => setCorreo(e.target.value)}
@@ -100,7 +103,7 @@ export const PasswordRecoveryView: React.FC<PasswordRecoveryViewProps> = ({ emai
           </div>
 
           {estado === 'error' && mensaje && (
-            <div className="flex gap-3 rounded-[var(--fin-r-card)] bg-[var(--fin-out-bg)] p-3">
+            <div role="alert" className="flex gap-3 rounded-[var(--fin-r-card)] bg-[var(--fin-out-bg)] p-3">
               <AlertCircle className="h-5 w-5 shrink-0 text-[var(--fin-out)]" strokeWidth={2.5} />
               <p className="text-[13px] text-[var(--fin-out-ink)]">{mensaje}</p>
             </div>

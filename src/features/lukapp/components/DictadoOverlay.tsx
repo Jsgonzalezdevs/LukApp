@@ -246,7 +246,7 @@ export const DictadoOverlay: React.FC<DictadoOverlayProps> = ({
                   exit={{ opacity: 0, scale: 0.7, rotate: 90 }}
                   whileTap={{ scale: 0.9 }}
                   transition={{ duration: 0.2 }}
-                  className="flex h-16 items-center justify-center gap-2 rounded-[var(--fin-r-pill)] px-5 text-[15px] font-bold text-white shadow-[0_10px_28px_-8px_rgb(0_0_0/0.35)]"
+                  className="flex h-16 items-center justify-center gap-2 rounded-[var(--fin-r-pill)] px-5 text-[15px] font-bold text-[var(--fin-on-out)] shadow-[0_10px_28px_-8px_rgb(0_0_0/0.35)]"
                   style={{ backgroundColor: 'var(--fin-out)' }}
                 >
                   <Square className="h-4 w-4 fill-current" strokeWidth={2.5} aria-hidden="true" />
@@ -263,7 +263,7 @@ export const DictadoOverlay: React.FC<DictadoOverlayProps> = ({
                   exit={{ opacity: 0, scale: 0.7, x: 12 }}
                   whileTap={{ scale: 0.94 }}
                   transition={{ duration: 0.25 }}
-                  className="flex h-16 items-center justify-center gap-2 rounded-[var(--fin-r-pill)] px-5 text-[15px] font-bold text-white shadow-[0_10px_28px_-8px_rgb(0_0_0/0.35)]"
+                  className="flex h-16 items-center justify-center gap-2 rounded-[var(--fin-r-pill)] px-5 text-[15px] font-bold text-[var(--fin-on-out)] shadow-[0_10px_28px_-8px_rgb(0_0_0/0.35)]"
                   style={{ backgroundColor: 'var(--fin-out)' }}
                 >
                   <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" />

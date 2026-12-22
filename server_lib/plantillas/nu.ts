@@ -59,7 +59,11 @@ const categoriaP2P = (descripcion: string): ReturnType<typeof categorizarDescrip
 export const parsearNu = (texto: string): MovimientoExtraido[] => {
   const periodo = periodoNu(texto);
   if (!periodo) return [];
-  const anio = periodo.desde.slice(0, 4);
+  const [anioDesde, mesDesde] = periodo.desde.split('-') as [string, string];
+  const anioHasta = periodo.hasta.slice(0, 4);
+  // Un corte «29 DIC 2026 - 28 ENE» cruza el año: las líneas solo traen el
+  // mes, así que los anteriores al de inicio son del año en que termina.
+  const anioDe = (mes: string): string => (anioDesde !== anioHasta && mes < mesDesde ? anioHasta : anioDesde);
 
   const movimientos: MovimientoExtraido[] = [];
   let fechaActual: string | null = null;
@@ -76,7 +80,7 @@ export const parsearNu = (texto: string): MovimientoExtraido[] => {
       const [, dia, nombreMes, descripcion, valor] = conFecha;
       const mes = MESES[nombreMes.slice(0, 3).toLowerCase()];
       if (!mes) continue;
-      fechaActual = `${anio}-${mes}-${dia.padStart(2, '0')}`;
+      fechaActual = `${anioDe(mes)}-${mes}-${dia.padStart(2, '0')}`;
       const monto = aNumero(valor);
       if (Number.isNaN(monto)) continue;
 

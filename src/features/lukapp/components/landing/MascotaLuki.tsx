@@ -15,7 +15,7 @@ interface MascotaLukiProps {
  */
 export const MascotaLuki: React.FC<MascotaLukiProps> = ({
   className = '',
-  src = '/brand/luki-nutria-saludo-transparente.png',
+  src = '/brand/luki-nutria-saludo-transparente.webp',
   alt = 'Luki, la mascota de LukApp, saludando',
   prioridad,
 }) => (

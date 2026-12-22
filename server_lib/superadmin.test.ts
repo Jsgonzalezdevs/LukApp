@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { esUltimoAdmin, motivoParaNoBorrar, motivoParaRechazar } from './superadmin';
+import { esUltimoAdmin, motivoParaNoBorrar, requiereSuperadmin, motivoParaRechazar } from './superadmin';
 
 const ctx = (over: Partial<Parameters<typeof motivoParaRechazar>[1]> = {}) => ({
   editorId: 'admin-1',
@@ -122,5 +122,27 @@ describe('esUltimoAdmin', () => {
     // No debería ocurrir en la práctica (el objetivo mismo cuenta como admin),
     // pero si el conteo llegara mal a 0 igual debe bloquear, no abrir la puerta.
     expect(esUltimoAdmin({ objetivoRol: 'admin', totalAdmins: 0 })).toBe(true);
+  });
+});
+
+describe('requiereSuperadmin', () => {
+  const usuario = { objetivoRol: 'usuario' as const, objetivoTieneRol: false };
+  const delEquipo = { objetivoRol: 'usuario' as const, objetivoTieneRol: true };
+
+  it('deja al permiso delegado corregir datos de una cuenta normal', () => {
+    expect(requiereSuperadmin({ usuario: 'ana', email: 'a@b.co', password: 'x' }, usuario)).toBe(false);
+  });
+
+  it('no le deja repartir ni quitar roles, ni volver admin a nadie', () => {
+    expect(requiereSuperadmin({ rolPersonalizadoId: 'rol-1' }, usuario)).toBe(true);
+    expect(requiereSuperadmin({ rolPersonalizadoId: null }, delEquipo)).toBe(true);
+    expect(requiereSuperadmin({ rol: 'admin' }, usuario)).toBe(true);
+    expect(requiereSuperadmin({ usuario: 'x' }, { objetivoRol: 'admin', objetivoTieneRol: false })).toBe(true);
+  });
+
+  it('no le deja tomar el acceso de alguien del equipo', () => {
+    expect(requiereSuperadmin({ password: 'x' }, delEquipo)).toBe(true);
+    expect(requiereSuperadmin({ email: 'otro@b.co' }, delEquipo)).toBe(true);
+    expect(requiereSuperadmin({ usuario: 'nuevo nombre' }, delEquipo)).toBe(false);
   });
 });

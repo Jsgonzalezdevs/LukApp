@@ -5,7 +5,7 @@
 import { Router } from 'express';
 import { type AuditLog, type ClienteAdmin, auditLogs, clienteAdmin, contextoDe, exigirAdmin, exigirGestionUsuarios, exigirPermiso, exigirUsuario, faltaTablaDocumentosLegales, fechaBogotaHoy, registrarAuditoria } from '../nucleo.ts';
 import { type BonoRacha, calcularRacha, inicioDeRachaActual } from '../../src/features/lukapp/lib/racha.ts';
-import { type CambiosUsuario, motivoParaNoBorrar, motivoParaRechazar } from '../superadmin.ts';
+import { type CambiosUsuario, motivoParaNoBorrar, motivoParaRechazar, requiereSuperadmin } from '../superadmin.ts';
 import { bogotaDate } from '../../src/features/lukapp/lib/localDate.ts';
 import { validarContrasenaSegura } from '../../src/lib/seguridad.ts';
 
@@ -299,9 +299,9 @@ rutasSuperadmin.post('/api/editar-usuario', async (req, res) => {
       : validarContrasenaSegura(cambios.password, [cambios.usuario ?? ctx.objetivoUsuario, cambios.email ?? ctx.objetivoEmail]);
     if (errorPassword) return res.status(400).json({ error: errorPassword });
 
-    // Ningún permiso delegado puede modificar una cuenta superadmin ni
-    // conceder o retirar ese acceso: ambos cambios requieren un superadmin fijo.
-    if (ctx.objetivoRol === 'admin' || cambios.rol === 'admin') {
+    // Ningún permiso delegado puede modificar una cuenta superadmin, conceder o
+    // retirar ese acceso, ni repartir roles: hace falta un superadmin fijo.
+    if (requiereSuperadmin(cambios, ctx)) {
       const admin = await exigirAdmin(cliente, token);
       if ('error' in admin) return res.status(admin.status).json({ error: admin.error });
     }
@@ -711,10 +711,11 @@ rutasSuperadmin.post('/api/impersonar-usuario', async (req, res) => {
     // Un permiso delegado no puede asumir la sesión de un superadmin: eso le
     // daría todo lo que el superadmin puede hacer, incluido borrar cuentas.
     const objetivo = await contextoDe(cliente, userId);
-    if (objetivo.objetivoRol === 'admin') {
+    // Ni la de alguien del equipo con un rol: heredaría sus permisos.
+    if (objetivo.objetivoRol === 'admin' || objetivo.objetivoTieneRol) {
       const admin = await exigirAdmin(cliente, token);
       if ('error' in admin) {
-        return res.status(403).json({ error: 'Solo un superadmin puede asumir la cuenta de otro superadmin.' });
+        return res.status(403).json({ error: 'Solo un superadmin puede asumir la cuenta de alguien del equipo.' });
       }
     }
 

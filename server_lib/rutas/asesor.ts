@@ -53,10 +53,10 @@ rutasAsesor.get('/api/metricas-ia', async (req, res) => {
     modeloPrincipal = 'gpt-4o-mini';
   } else if (geminiKey) {
     proveedorPrincipal = 'Google Gemini';
-    modeloPrincipal = 'gemini-1.5-flash';
+    modeloPrincipal = 'gemini-flash-latest';
   } else if (anthropicKey) {
     proveedorPrincipal = 'Anthropic';
-    modeloPrincipal = 'claude-3-5-sonnet';
+    modeloPrincipal = 'claude-haiku-5-5';
   } else if (deepseekKey) {
     proveedorPrincipal = 'DeepSeek';
     modeloPrincipal = 'deepseek-chat';

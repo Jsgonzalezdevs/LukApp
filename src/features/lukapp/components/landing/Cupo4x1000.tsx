@@ -41,7 +41,7 @@ export const Cupo4x1000: React.FC = () => {
             Tu cupo del 4×1000, <span className="tono-suave">contado de verdad.</span>
           </h2>
           <p className="seccion-sub">
-            Ninguna app de finanzas hecha afuera sabe qué es el GMF. LukApp lleva la cuenta de tus{' '}
+            LukApp sabe qué es el GMF: lleva la cuenta de tus{' '}
             {TOPE_EXENTO_UVT} UVT exentas al mes, repartidas entre todas tus cuentas como manda la norma
             desde diciembre de 2024, y te dice cuánto te va a costar mover la plata antes de que la muevas.
           </p>

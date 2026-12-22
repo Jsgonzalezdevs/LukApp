@@ -1,5 +1,5 @@
 import { IconoSimbolo } from './IconoSimbolo';
-import React from 'react';
+import React, { useState } from 'react';
 import { ChevronRight, Clock } from 'lucide-react';
 import { PANELES_AJUSTES } from '../sections';
 import type { PanelAjustes } from '../sections';
@@ -128,6 +128,7 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
   onVerPremium,
 }) => {
   const recordatorio = useRecordatorioRacha();
+  const [sinPermiso, setSinPermiso] = useState(false);
 
   return (
     <div className="flex flex-col gap-7">
@@ -252,37 +253,44 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
                 : undefined,
           }}
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <span className="flex items-center gap-3">
               <span
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--fin-r-pill)] bg-[var(--fin-soft)] text-[20px] leading-none"
                 aria-hidden="true"
               >
                 <IconoSimbolo valor="Bell" />
               </span>
-              <div className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1">
                 <span className="block text-[17px] font-semibold text-[var(--fin-ink)]">
                   Recordatorio diario de racha
                 </span>
                 <span className="mt-1 block text-[15px] leading-snug text-[var(--fin-ink-soft)]">
                   Notificación si aún no has anotado gastos hoy
                 </span>
-              </div>
-            </div>
+              </span>
+            </span>
 
             <input
               type="checkbox"
               checked={recordatorio.activo}
               onChange={async (e) => {
                 if (e.target.checked) {
-                  await recordatorio.activarRecordatorio();
+                  setSinPermiso(!(await recordatorio.activarRecordatorio()));
                 } else {
+                  setSinPermiso(false);
                   recordatorio.desactivarRecordatorio();
                 }
               }}
               className="h-6 w-6 shrink-0 accent-amber-500"
             />
-          </div>
+          </label>
+
+          {sinPermiso ? (
+            <p role="alert" className="ml-[52px] mt-2 text-[13px] leading-snug text-[var(--fin-warn-ink)]">
+              No pudimos activar los avisos. Permite las notificaciones de LukApp en tu celular; en iPhone, primero agrégala a la pantalla de inicio.
+            </p>
+          ) : null}
 
           {recordatorio.activo && (
             <div className="mt-3 ml-12 flex items-center justify-between border-t border-[var(--fin-line)]/50 pt-2.5">
@@ -292,6 +300,7 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
               </span>
               <input
                 type="time"
+                aria-label="Hora del recordatorio"
                 value={recordatorio.hora}
                 onChange={(e) => recordatorio.cambiarHora(e.target.value)}
                 className="rounded-[var(--fin-r-control)] border border-[var(--fin-line)] bg-[var(--fin-bg)] px-3 py-1 text-[17px] font-bold tabular-nums text-[var(--fin-ink)] focus:outline-none focus:ring-1 focus:ring-amber-500"

@@ -126,7 +126,7 @@ describe('Captura desde dictado', () => {
   it('en móvil alterna escritura de monto y teclado sin perder el valor', async () => {
     const guardar = vi.fn().mockResolvedValue(true);
     render(<Captura parsed={parseTransaction('')} onSave={guardar} onCancel={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Escribir el monto' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Escribir el monto/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Monto en pesos colombianos' }), { target: { value: '12.000' } });
     expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Usar teclado de LukApp' }));

@@ -101,10 +101,13 @@ export const SelectorFechaApp: React.FC<Props> = ({
     };
   }, [abierto]);
 
+  // El calendario se pinta un momento después de abrir, cuando ya se sabe dónde
+  // va: hasta entonces no hay día al que llevar el foco.
+  const pintado = abierto && posicion !== null;
   useEffect(() => {
-    if (!abierto) return;
+    if (!pintado) return;
     menuRef.current?.querySelector<HTMLElement>(`[data-fecha="${fechaActiva}"]`)?.focus();
-  }, [abierto, fechaActiva, mesVisible]);
+  }, [pintado, fechaActiva, mesVisible]);
 
   const cambiarFecha = (nuevaFecha: string) => {
     const input = inputRef.current;
@@ -150,6 +153,8 @@ export const SelectorFechaApp: React.FC<Props> = ({
         ref={inputRef}
         id={id}
         type="text"
+        // Aquí no se escribe: sin esto el celular abría el teclado encima.
+        inputMode="none"
         value={mostrarFecha}
         placeholder="Selecciona una fecha"
         required={required}

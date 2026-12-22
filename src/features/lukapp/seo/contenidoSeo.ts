@@ -25,6 +25,8 @@ export interface SeccionSeo {
 export interface ArticuloSeo {
   slug: string;
   titulo: string;
+  /** El de la pestaña y de Google, cuando el título completo no cabe (60 caracteres con « | LukApp»). */
+  tituloSeo?: string;
   descripcion: string;
   resumen: string;
   secciones: readonly SeccionSeo[];
@@ -83,35 +85,24 @@ const ARTICULOS_BASE: readonly ArticuloSeo[] = [
 ];
 
 export { PLANES_PUBLICOS } from './planes.ts';
-
-/**
- * Las preguntas frecuentes de la portada. Se muestran en la portada (React),
- * en el HTML estático de index.html y en su FAQPage: una prueba exige que los
- * tres digan exactamente lo mismo. Solo afirman lo que la app hace hoy.
- */
-export const PREGUNTAS_PORTADA: readonly { pregunta: string; respuesta: string }[] = [
-  { pregunta: '¿Qué es LukApp?', respuesta: 'LukApp es una app de finanzas personales hecha para Colombia. Registras gastos e ingresos por voz, texto o foto; organizas presupuestos, metas, tarjetas y deudas; consultas a un asesor con IA y llevas finanzas compartidas en pareja o en familia.' },
-  { pregunta: '¿LukApp es gratis?', respuesta: 'Sí. El plan Gratis es para siempre e incluye registro manual, por texto y por foto sin límite, 60 registros por voz y 5 consultas al asesor con IA al mes, 1 extracto PDF al mes y un espacio compartido de hasta 4 personas.' },
-  { pregunta: '¿Cuánto cuesta LukApp Premium?', respuesta: 'Premium cuesta $9.900 COP al mes o $79.900 COP al año. Suma espacios compartidos ilimitados, 300 registros por voz, 60 consultas al asesor con IA y 12 extractos PDF al mes, además de recomendaciones mensuales con IA. Se paga con Wompi y no se renueva solo.' },
-  { pregunta: '¿Puedo registrar gastos por voz?', respuesta: 'Sí. Dices algo como «almuerzo de 45 mil con la tarjeta» y LukApp identifica el monto, la categoría y la cuenta del movimiento. Siempre puedes revisarlo antes de guardarlo.' },
-  { pregunta: '¿Puedo llevar las finanzas en pareja o con mi familia?', respuesta: 'Sí. Creas un espacio compartido e invitas a tu pareja, tu familia o tus roomies, cada uno con su cuenta. Anotan juntos los gastos comunes, ven quién pagó y quién le debe a quién, y cada persona puede pasar su parte a sus finanzas personales.' },
-  { pregunta: '¿Qué hace el asesor con IA?', respuesta: 'Luki, el asesor de LukApp, responde preguntas en español sobre tus propias finanzas: cuánto puedes gastar hoy, cómo vas con tus deudas o en qué se te está yendo la plata.' },
-  { pregunta: '¿LukApp se conecta a mi banco?', respuesta: 'No. LukApp no se conecta directamente a tu banco ni te pide sus claves. Tú registras tus movimientos o importas el extracto PDF que eliges cargar.' },
-  { pregunta: '¿Necesito una cuenta?', respuesta: 'Sí. Creas una cuenta gratis para proteger tu información y sincronizarla entre tus dispositivos. La app también funciona sin conexión.' },
-  { pregunta: '¿Puedo usar LukApp en el celular?', respuesta: 'Sí. En Android la descargas desde Google Play. En iPhone, por ahora, la usas desde el navegador y puedes instalarla en tu pantalla de inicio como una app.' },
-];
+export { PREGUNTAS_PORTADA } from './preguntasPortada.ts';
 
 export const TITULO_BLOG = 'Blog de finanzas personales en Colombia | LukApp';
 export const DESCRIPCION_BLOG = 'Consejos prácticos para controlar gastos, ahorrar y organizar tus finanzas personales en Colombia.';
 
 const escapar = (texto: string): string =>
-  texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    // «50 %» se parte al final de la línea y el signo cae solo en la siguiente.
+    .replace(/(\d) %/g, '$1\u00a0%');
 
 /**
  * Los artículos del blog: los largos primero (son los que apuntan a las
  * búsquedas más disputadas) y después las guías cortas.
  */
 export const ARTICULOS_SEO: readonly ArticuloSeo[] = [...ARTICULOS_AHORRO, ...ARTICULOS_LARGOS, ...ARTICULOS_BASE];
+
+/** El `<title>` de la página. El encabezado visible sigue siendo `titulo`. */
+export const tituloPagina = (articulo: ArticuloSeo): string => `${articulo.tituloSeo ?? articulo.titulo} | LukApp`;
 
 export const rutaArticulo = (articulo: ArticuloSeo): string => articulo.ruta ?? `${RUTA_BLOG}/${articulo.slug}`;
 export const fechaDe = (articulo: ArticuloSeo): string => articulo.fecha ?? FECHA_ARTICULOS;
@@ -145,6 +136,36 @@ const relacionadosDe = (articulo: ArticuloSeo): ArticuloSeo[] => {
   return elegidos;
 };
 
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** «15 de diciembre de 2026». A mano, para que el build y el navegador escriban lo mismo sin importar su idioma. */
+const fechaLarga = (fecha: string): string => {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  return `${dia} de ${MESES[mes! - 1]} de ${anio}`;
+};
+
+/**
+ * Lo que rodea a cada página de contenido. Quien llega de Google a una guía no
+ * ha pasado por la portada: arriba ve de quién es y cómo probarla, y abajo por
+ * dónde seguir.
+ */
+export const marcoHtml = (interior: string): string =>
+  `<header class="seo-cabecera"><a href="/" aria-label="Inicio de LukApp"><img src="/brand/lukapp-wordmark-160.webp" alt="LukApp" width="160" height="76" /></a><a class="seo-cta" href="/registro">Crear cuenta gratis</a></header>`
+  + `<main class="seo-pagina">${interior}</main>`
+  + `<footer class="seo-pie"><p>LukApp, la app de finanzas personales hecha para Colombia.</p>${[
+    ...PAGINAS_PRODUCTO.map((a) => ({ href: rutaArticulo(a), texto: ENLACES_PRODUCTO[rutaArticulo(a)] ?? a.titulo })),
+    { href: RUTA_BLOG, texto: 'Blog' },
+    { href: URL_GOOGLE_PLAY, texto: 'App para Android' },
+    { href: '/legal', texto: 'Términos y privacidad' },
+  ].map((e) => `<a href="${e.href}">${escapar(e.texto)}</a>`).join('')}</footer>`;
+
+/** Los títulos completos de estas páginas son largos para un pie: aquí van cortos. */
+const ENLACES_PRODUCTO: Record<string, string> = {
+  '/precios': 'Precios',
+  '/funciones': 'Funciones',
+  '/comparar-apps-de-finanzas': 'Comparar apps',
+};
+
 /**
  * El interior de `<main class="seo-pagina">` del blog o de un artículo. Es el
  * mismo texto que se escribe en el HTML estático y que React vuelve a pintar.
@@ -161,7 +182,7 @@ export const interiorBlogHtml = (articulo?: ArticuloSeo): string => {
   const secciones = articulo.secciones.map(seccionHtml).join('');
   const faq = articulo.faq.map((f) => `<div><h3>${escapar(f.pregunta)}</h3><p>${escapar(f.respuesta)}</p></div>`).join('');
   const mas = relacionadosDe(articulo).map((a) => `<a href="${rutaArticulo(a)}">${escapar(a.titulo)}</a>`).join('');
-  return `${migas}<article><p class="seo-etiqueta">${escapar(articulo.etiqueta ?? 'Finanzas personales · Colombia')}</p><h1>${escapar(articulo.titulo)}</h1><p class="seo-resumen">${escapar(articulo.resumen)}</p>${secciones}<section><h2>Preguntas frecuentes</h2>${faq}</section><nav aria-label="Más guías"><h2>${articulo.ruta ? 'Sigue conociendo LukApp' : 'Continúa aprendiendo'}</h2>${mas}</nav><a class="seo-cta" href="/registro">Crear cuenta gratis en LukApp</a></article>`;
+  return `${migas}<article><p class="seo-etiqueta">${escapar(articulo.etiqueta ?? 'Finanzas personales · Colombia')}</p><h1>${escapar(articulo.titulo)}</h1><p class="seo-resumen">${escapar(articulo.resumen)}</p>${articulo.ruta ? '' : `<p class="seo-fecha">Actualizado el <time datetime="${fechaDe(articulo)}">${fechaLarga(fechaDe(articulo))}</time></p>`}${secciones}<section><h2>Preguntas frecuentes</h2>${faq}</section><nav aria-label="Más guías"><h2>${articulo.ruta ? 'Sigue conociendo LukApp' : 'Continúa aprendiendo'}</h2>${mas}</nav><a class="seo-cta" href="/registro">Crear cuenta gratis en LukApp</a></article>`;
 };
 
 /** Los datos estructurados de la página del blog o de un artículo. */
@@ -173,7 +194,7 @@ export const datosEstructurados = (articulo?: ArticuloSeo): Record<string, unkno
   const url = `${URL_BASE}${rutaArticulo(articulo)}`;
   const organizacion = { '@type': 'Organization', '@id': `${URL_BASE}/#organization`, name: 'LukApp', url: `${URL_BASE}/` };
   const principal = articulo.ruta
-    ? { '@type': 'WebPage', name: articulo.titulo, description: articulo.descripcion, url, inLanguage: 'es-CO', dateModified: fechaDe(articulo), isPartOf: sitio, about: { '@id': `${URL_BASE}/#app` } }
+    ? { '@type': 'WebPage', name: articulo.titulo, description: articulo.descripcion, url, inLanguage: 'es-CO', dateModified: fechaDe(articulo), isPartOf: sitio, about: { '@id': `${URL_BASE}/#application` } }
     : { '@type': 'Article', headline: articulo.titulo, description: articulo.descripcion, author: organizacion, publisher: organizacion, mainEntityOfPage: url, url, inLanguage: 'es-CO', datePublished: articulo.fecha && articulo.fecha !== FECHA_ARTICULOS ? articulo.fecha : FECHA_ARTICULOS, dateModified: fechaDe(articulo), image: `${URL_BASE}/lukapp-og.png`, isPartOf: sitio };
   const migas = articulo.ruta
     ? [{ name: 'Inicio', item: `${URL_BASE}/` }, { name: articulo.titulo, item: url }]
@@ -205,14 +226,14 @@ export const paginasBlog = (): PaginaSeo[] => [
   { ruta: RUTA_BLOG, titulo: TITULO_BLOG, descripcion: DESCRIPCION_BLOG, interiorHtml: interiorBlogHtml(), datos: datosEstructurados() },
   ...ARTICULOS_SEO.map((articulo) => ({
     ruta: rutaArticulo(articulo),
-    titulo: `${articulo.titulo} | LukApp`,
+    titulo: tituloPagina(articulo),
     descripcion: articulo.descripcion,
     interiorHtml: interiorBlogHtml(articulo),
     datos: datosEstructurados(articulo),
   })),
   ...PAGINAS_PRODUCTO.map((pagina) => ({
     ruta: rutaArticulo(pagina),
-    titulo: `${pagina.titulo} | LukApp`,
+    titulo: tituloPagina(pagina),
     descripcion: pagina.descripcion,
     interiorHtml: interiorBlogHtml(pagina),
     datos: datosEstructurados(pagina),
@@ -308,7 +329,7 @@ export const llmsTxt = (): string => `# LukApp
 ## Planes
 
 - Gratis (para siempre): registro manual, por texto y por foto ilimitado; 1 espacio compartido de hasta 4 personas; 60 registros por voz al mes; 5 consultas al asesor IA al mes; 1 extracto PDF al mes.
-- Premium: $9.900 COP al mes o $79.900 COP al año. Espacios compartidos e integrantes ilimitados, 300 registros por voz al mes, 60 consultas al asesor IA al mes, 12 extractos PDF al mes, recomendaciones mensuales con IA y Pulso Premium. Se paga con Wompi y no se renueva solo.
+- Premium: $9.900 COP al mes o $79.900 COP al año. Espacios compartidos e integrantes ilimitados, 300 registros por voz al mes, 60 consultas al asesor IA al mes, 12 extractos PDF al mes, recomendaciones mensuales con IA y Pulso Premium. En la web se paga con Wompi y no se renueva solo; en la app de Android es una suscripción de Google Play que se renueva hasta que la persona la cancela.
 
 ## Páginas
 

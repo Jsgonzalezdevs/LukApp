@@ -202,7 +202,7 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
   // aparato; sin cuenta, es otra pestaña del mismo navegador, que comparte la
   // misma base local. Dos pestañas abiertas mostrando saldos distintos es el
   // mismo problema, y leer de la base local no cuesta ni un viaje a internet.
-  useSincronizacion({ activo: true, recargar: almacen.recargar });
+  useSincronizacion({ activo: true, recargar: almacen.recargar, insistir: almacen.cambiosPendientes > 0 });
   const { mostrarAhorro, setMostrarAhorro } = useMostrarAhorro();
   const { mostrarEfectivoSeparado, setMostrarEfectivoSeparado } = useMostrarEfectivoSeparado();
   const { mostrarDecisiones, setMostrarDecisiones } = useMostrarDecisiones();
@@ -273,7 +273,7 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
   const today = bogotaDate();
   const thisMonth = monthKey(today);
 
-  const { bonosRacha } = useRachaPanel(userId, transacciones, today);
+  const { bonosRacha } = useRachaPanel(userId, transacciones, today, migracionLista && !almacen.cargando);
   const {
     month, setMonth, maxMonth, etiquetaPeriodoActivo, mesCalendarioActivo, totals, gastos, ingresos, delMes,
   } = usePeriodoActivo(transacciones, today, thisMonth, periodoAjustes);
@@ -537,7 +537,7 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
         <section className="max-w-md text-center" role="alert">
           <h1 className="text-xl font-semibold">No pudimos cargar tus cuentas</h1>
           <p className="mt-3 text-[var(--fin-ink-soft)]">Revisa la conexión y vuelve a intentarlo. Tus datos no se han reemplazado por saldos en cero.</p>
-          <button type="button" className="mt-6 rounded-full bg-[var(--fin-accent)] px-6 py-3 text-white" onClick={() => window.location.reload()}>Volver a cargar</button>
+          <button type="button" className="mt-6 rounded-full bg-[var(--fin-accent)] px-6 py-3 text-[var(--fin-on-accent)]" onClick={() => window.location.reload()}>Volver a cargar</button>
         </section>
       </main>
     );
@@ -1093,6 +1093,8 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
           />
         ) : null}
 
+        {/* Su propia espera: casi nunca salen y no deben demorar a Inicio. */}
+        <Suspense fallback={null}>
         {vistaPreviaRegalo ? (
           <RegaloPremium
             userId={userId ?? 'vista-previa-local'}
@@ -1108,6 +1110,7 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
             onVerBeneficios={abrirBeneficiosPremium}
           />
         ) : null}
+        </Suspense>
 
         <AnimatePresence>
           {enBeneficiosPremium ? (
@@ -1127,6 +1130,7 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
           ) : null}
         </AnimatePresence>
 
+        <Suspense fallback={null}>
         {vistaPreviaPremium ? (
           <InvitacionPremium
             userId={userId ?? 'vista-previa-local'}
@@ -1147,6 +1151,7 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
             }}
           />
         ) : null}
+        </Suspense>
         </Suspense>
         </LimiteErrorCarga>
       </LukAppShell>

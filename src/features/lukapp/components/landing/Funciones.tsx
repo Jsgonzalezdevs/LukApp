@@ -1,15 +1,7 @@
 import { useMovimientoReducido } from '../../lib/useMovimientoReducido';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useInView } from 'framer-motion';
-import {
-  Bot,
-  PiggyBank,
-  Repeat,
-  Target,
-  TrendingUp,
-  Wallet,
-  type LucideIcon
-} from 'lucide-react';
+import { Bot, PiggyBank, Repeat, Target, TrendingUp, Wallet, type LucideIcon, Pause, Play } from 'lucide-react';
 import { formatCop } from '../../lib/formatCop';
 import { CURVA_SUAVE } from './curva';
 import { Reveal } from './primitivas';
@@ -128,7 +120,7 @@ const MockRecurrentes: React.FC = () => {
           <span className="mk-fila-monto out">−{formatCop(r.monto)}</span>
         </motion.div>
       ))}
-      <p className="mk-nota">Se registran solos. Tú solo confirmas.</p>
+      <p className="mk-nota">Llegan en su fecha. Tú solo confirmas.</p>
     </div>
   );
 };
@@ -144,8 +136,8 @@ const CHARLA = [
 ];
 
 const GESTOS_LUKI = [
-  '/brand/luki-pensando-transparente.png',
-  '/brand/luki-sorprendida-transparente.png'
+  '/brand/luki-pensando-transparente.webp',
+  '/brand/luki-sorprendida-transparente.webp'
 ];
 
 const MockAnalista: React.FC = () => {
@@ -258,7 +250,7 @@ const PESTANAS: {
     etiqueta: 'Recurrentes',
     momento: 'Antes de que se olvide',
     relato: 'Día 8 · Llega el cobro de Netflix',
-    titulo: 'Lo que se repite, se registra solo',
+    titulo: 'Lo que se repite, a un toque',
     texto:
       'Arriendo, suscripciones, gimnasio. Los declaras una vez y aparecen cada mes en su fecha, listos para confirmar.',
     Mockup: MockRecurrentes
@@ -377,7 +369,18 @@ export const Funciones: React.FC = () => {
               </div>
             </div>
 
-            <div className="funciones-escena" id="funciones-detalle" aria-live="polite">
+            {!quieto && (
+              <div className="funciones-controles">
+                <button type="button" className="funciones-pausa" onClick={() => setAutomatico(!automatico)}>
+                  {automatico ? <Pause size={13} strokeWidth={2.4} aria-hidden /> : <Play size={13} strokeWidth={2.4} aria-hidden />}
+                  {automatico ? 'Pausar recorrido' : 'Reanudar recorrido'}
+                </button>
+              </div>
+            )}
+
+            {/* Mientras avanza solo no se anuncia: un lector de pantalla leería
+                el texto completo cada siete segundos. */}
+            <div className="funciones-escena" id="funciones-detalle" aria-live={corriendo ? 'off' : 'polite'}>
               <motion.div
                 key={actual.clave}
                 className="funciones-texto"

@@ -179,13 +179,13 @@ app.use(express.static(path.join(__dirname, 'dist')));
 // wildcard, and `{...}` makes the segment optional so one route still covers
 // both the bare path and everything under it — '/ecosistema/*splat' alone would
 // not match a plain '/ecosistema'.
-const shellEcosistema = (_req: express.Request, res: express.Response) =>
-  res.sendFile(path.join(__dirname, 'dist', 'ecosistema', 'index.html'));
+const paginaDeLaApp = (_req: express.Request, res: express.Response) =>
+  res.sendFile(path.join(__dirname, 'dist', 'app.html'));
 
-app.get('/ecosistema{/*splat}', shellEcosistema);
-app.get('/finanzas{/*splat}', shellEcosistema);
-app.get('/superadmin{/*splat}', shellEcosistema);
-app.get('/estadisticas{/*splat}', shellEcosistema);
+app.get('/ecosistema{/*splat}', paginaDeLaApp);
+app.get('/finanzas{/*splat}', paginaDeLaApp);
+app.get('/superadmin{/*splat}', paginaDeLaApp);
+app.get('/estadisticas{/*splat}', paginaDeLaApp);
 
 app.get('/{*splat}', (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'index.html')));
 

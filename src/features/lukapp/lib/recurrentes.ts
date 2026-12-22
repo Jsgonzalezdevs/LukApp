@@ -147,7 +147,7 @@ export interface SugerenciaSuscripcion {
 }
 
 const parteNormalizada = (texto: string): string =>
-  (extraerContraparte(texto) ?? texto).trim().toLocaleLowerCase('es-CO').replace(/\\s+/g, ' ');
+  (extraerContraparte(texto) ?? texto).trim().toLocaleLowerCase('es-CO').replace(/\s+/g, ' ');
 
 const numeroMes = (fecha: string): number => {
   const [anio, mes] = fecha.slice(0, 7).split('-').map(Number);

@@ -296,7 +296,8 @@ export const useAlmacen = (repositorioInyectado?: Repositorio, habilitado = true
         escrituras.current === 0 &&
         revisionDeDatos.current === revisionAlEmpezar
       ) {
-        setDatos(fresco);
+        // Casi siempre es lo mismo que ya está en pantalla: no se redibuja todo.
+        if (JSON.stringify(fresco) !== JSON.stringify(datosActuales.current)) setDatos(fresco);
         setError(null);
       }
     } catch {

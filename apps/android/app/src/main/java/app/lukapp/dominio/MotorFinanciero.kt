@@ -214,7 +214,7 @@ fun construirContextoFinanciero(libro: Libro, hoy: String, periodo: ConfigPeriod
     val conImporte = obligaciones.filter { it.montoCop != null }
     val obligacionesTotal = conImporte.sumOf { it.montoCop!! }
     val clavePeriodo = claveDePeriodo(hoy, periodo)
-    val finPeriodo = finDePeriodoMotor(clavePeriodo, hoy, periodo)
+    val finPeriodo = finDePeriodo(inicioDePeriodo(hoy, periodo), periodo)
     val delPeriodo = conImporte.filter { it.fecha != null && (finPeriodo == null || it.fecha <= finPeriodo) }
     val obligacionesDelPeriodo = delPeriodo.sumOf { it.montoCop!! }
     // Una compra con tarjeta todavía no sacó plata de las cuentas: ni la deuda ni su
@@ -284,22 +284,10 @@ fun construirContextoFinanciero(libro: Libro, hoy: String, periodo: ConfigPeriod
         tarjetas = tarjetas,
         forecast = null,
     )
-    // Igual que la web: las señales se calculan sobre el contexto base, cuyas metas
-    // inteligentes aún están vacías, así que nunca emiten «meta atrasada».
-    val anomalias = construirSenalesFinancieras(base, hoy)
-    return base.copy(metasInteligentes = evaluarMetas(base), anomalias = anomalias, forecast = construirForecast(proyeccionCompleta, confianza))
-}
-
-/**
- * La web llama `finDePeriodo(clave)` también con la clave 'YYYY-MM' del mensual puro;
- * ahí arma '…-undefined' y termina en 'NaN-NaN-NaN', que por comparación de texto
- * queda después de toda fecha real: en la práctica no hay tope y cuentan todas las
- * obligaciones fechadas del horizonte de 90 días. Se replica ese resultado.
- */
-private fun finDePeriodoMotor(clave: String, hoy: String, periodo: ConfigPeriodo): String? {
-    if (periodo.frecuencia == FrecuenciaPeriodo.TODO_EL_TIEMPO) return finDePeriodo(hoy, periodo)
-    if (clave.split("-").size < 3) return "NaN-NaN-NaN"
-    return finDePeriodo(clave, periodo)
+    // Las metas se evalúan antes de las señales: sin ellas «Meta atrasada» no salía nunca.
+    val conMetas = base.copy(metasInteligentes = evaluarMetas(base))
+    val anomalias = construirSenalesFinancieras(conMetas, hoy)
+    return conMetas.copy(anomalias = anomalias, forecast = construirForecast(proyeccionCompleta, confianza))
 }
 
 /** Origen: `lib/preparacionInicio.ts` (`tieneSaldoConfirmado`). Un gasto registrado no prueba cuánto había antes. */

@@ -69,4 +69,21 @@ describe('motor financiero unificado', () => {
     expect(r.saldo.saldoTarjetasCop).toBe(1_200_000);
     expect(r.liquidez.dineroLibreCop).toBe(72_000);
   });
+
+  it('en el mes corriente solo descuenta los pagos fijos de ese mes, no los de los tres siguientes', () => {
+    const e = entrada();
+    e.cajitas = [cajita('banco', 'cuenta')];
+    e.cajitaMovimientos = [movimiento('saldo', 'banco', 3_000_000)];
+    e.recurrentes = [{ id: 'r', nombre: 'Arriendo', kind: 'gasto', amountCop: 800_000, categoria: 'hogar', cuentaId: 'banco', diaDelMes: 20, createdAt: '2026-01-01', archivedAt: null }];
+    const r = construirContextoFinanciero(e);
+    expect(r.liquidez.factores.map((f) => f.concepto)).toEqual(['Arriendo']);
+    expect(r.liquidez.dineroLibreCop).toBe(2_200_000);
+  });
+
+  it('avisa cuando una meta pasó su fecha sin completarse', () => {
+    const e = entrada();
+    e.cajitas = [cajita('ahorro', 'cajita')];
+    e.metas = [{ id: 'm', nombre: 'Viaje', icon: 'plane', objetivoCop: 500_000, fechaObjetivo: '2026-09-01', cajitaId: 'ahorro', ahorradoCop: 0, createdAt: '2026-01-01', completedAt: null }];
+    expect(construirContextoFinanciero(e).anomalias.map((a) => a.id)).toContain('meta-atrasada-m');
+  });
 });

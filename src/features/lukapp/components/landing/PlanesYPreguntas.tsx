@@ -1,13 +1,15 @@
 import React from 'react';
 import { Check, ChevronDown, MessageCircle, Users } from 'lucide-react';
-import { PLANES_PUBLICOS, PREGUNTAS_PORTADA } from '../../seo/contenidoSeo';
+import { PLANES_PUBLICOS } from '../../seo/planes';
+import { PREGUNTAS_PORTADA } from '../../seo/preguntasPortada';
 import { Reveal } from './primitivas';
 
 /**
  * Lo que la portada no contaba y Google terminó atribuyéndole a otras apps:
  * finanzas compartidas, el asesor con IA, los planes con su precio y las
- * preguntas frecuentes. Los textos salen de seo/contenidoSeo.ts, los mismos del
- * HTML estático y de los datos estructurados de index.html.
+ * preguntas frecuentes. Los textos salen de seo/planes.ts y
+ * seo/preguntasPortada.ts, los mismos del HTML estático y de los datos
+ * estructurados de index.html.
  */
 export const PlanesYPreguntas: React.FC<{ onGetStarted?: () => void }> = ({ onGetStarted }) => (
   <>
@@ -48,7 +50,7 @@ export const PlanesYPreguntas: React.FC<{ onGetStarted?: () => void }> = ({ onGe
           <h2 id="titulo-planes" className="seccion-titulo">
             Empieza gratis. <span className="tono-suave">Sube cuando lo necesites.</span>
           </h2>
-          <p className="seccion-sub">Sin conectar tu banco y sin cobros automáticos: Premium se paga por mes o por año y no se renueva solo.</p>
+          <p className="seccion-sub">Sin conectar tu banco. Premium se paga por mes o por año: en la web no se renueva solo, y en Android lo cancelas cuando quieras desde Google Play.</p>
         </Reveal>
         <div className="planes-rejilla">
           {[PLANES_PUBLICOS.gratis, PLANES_PUBLICOS.premium].map((plan, i) => (

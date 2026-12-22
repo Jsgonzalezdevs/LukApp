@@ -25,6 +25,7 @@ import { ChecklistContrasena } from './ChecklistContrasena';
 import { BotonGoogle } from './BotonGoogle';
 import { LARGO_MINIMO_CONTRASENA, validarContrasenaSegura } from '../../../lib/seguridad';
 import { useMovimientoReducido } from '../lib/useMovimientoReducido';
+import { APODO_MAXIMO, APODO_MINIMO, validarApodo } from '../../../lib/apodo';
 import { esDominioAppPrincipal } from '../lib/dominios';
 
 interface LoginPanelProps {
@@ -36,8 +37,7 @@ interface LoginPanelProps {
 }
 
 type Modo = 'entrar' | 'registrarse' | 'recuperar' | 'actualizar';
-type EstadoApodo = 'vacio' | 'corto' | 'comprobando' | 'libre' | 'cogido';
-const APODO_MINIMO = 3;
+type EstadoApodo = 'vacio' | 'corto' | 'invalido' | 'comprobando' | 'libre' | 'cogido';
 const MINIMO_PASSWORD = LARGO_MINIMO_CONTRASENA;
 
 export const LoginPanel: React.FC<LoginPanelProps> = ({
@@ -86,6 +86,9 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
   const peticion = useRef(0);
   useEffect(() => {
     if (modo !== 'registrarse') return;
+    // Cada tecla invalida la comprobación anterior, aunque ahora no toque
+    // preguntar: si no, su respuesta tardía daba por libre un apodo reservado.
+    const mia = ++peticion.current;
     const limpio = usuario.trim();
     if (limpio === '') {
       setApodo('vacio');
@@ -95,9 +98,14 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
       setApodo('corto');
       return;
     }
+    // Las mismas reglas que al cambiar el nombre (src/lib/apodo.ts): el apodo se
+    // ve en el ranking y no puede hacerse pasar por el equipo de LukApp.
+    if (!validarApodo(limpio).ok) {
+      setApodo('invalido');
+      return;
+    }
 
     setApodo('comprobando');
-    const mia = ++peticion.current;
     const id = setTimeout(async () => {
       const libre = await sesion.usuarioDisponible(limpio);
       if (mia === peticion.current) setApodo(libre ? 'libre' : 'cogido');
@@ -403,7 +411,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
                         >
                           Tu nombre / apodo
                         </label>
-                        <ApodoAviso estado={apodo} />
+                        <ApodoAviso estado={apodo} valor={usuario} />
                       </div>
                       <div className="relative">
                         <User className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--fin-ink-faint)]" />
@@ -413,7 +421,8 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
                           value={usuario}
                           onChange={(e) => setUsuario(e.target.value)}
                           placeholder="Ej. Julián"
-                          autoComplete="username"
+                          maxLength={APODO_MAXIMO}
+                          autoComplete="nickname"
                           spellCheck={false}
                           required
                           className={campo}
@@ -439,7 +448,10 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
                           value={identidad}
                           onChange={(e) => setIdentidad(e.target.value)}
                           placeholder="tu@correo.com"
-                          autoComplete="email"
+                          // Se entra con el correo: es lo que el gestor de contraseñas debe
+                          // guardar como usuario, no el apodo.
+                          autoComplete={modo === 'recuperar' ? 'email' : 'username'}
+                          inputMode="email"
                           autoCapitalize="none"
                           autoCorrect="off"
                           spellCheck={false}
@@ -558,7 +570,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
                 disabled={sesion.ocupado || !listo}
                 whileHover={listo && !sesion.ocupado ? { scale: 1.015 } : undefined}
                 whileTap={listo && !sesion.ocupado ? { scale: 0.985 } : undefined}
-                className="group relative mt-6 flex w-full items-center justify-center gap-3 rounded-[var(--fin-r-card)] bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 bg-[length:200%_auto] px-6 py-4 text-[17px] font-bold text-white shadow-[0_8px_24px_-4px_rgba(245,158,11,0.35)] transition-all duration-300 hover:bg-[position:right_center] disabled:cursor-not-allowed disabled:opacity-30 disabled:shadow-none"
+                className="group relative mt-6 flex w-full items-center justify-center gap-3 rounded-[var(--fin-r-card)] bg-[var(--fin-accent)] px-6 py-4 text-[17px] font-bold text-[var(--fin-on-accent)] shadow-lg transition-all duration-300 hover:bg-[var(--fin-accent-hover)] disabled:cursor-not-allowed disabled:opacity-30 disabled:shadow-none"
               >
                 {sesion.ocupado ? (
                   <>
@@ -647,9 +659,13 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
   );
 };
 
-const ApodoAviso: React.FC<{ estado: EstadoApodo }> = ({ estado }) => {
+const ApodoAviso: React.FC<{ estado: EstadoApodo; valor: string }> = ({ estado, valor }) => {
   if (estado === 'vacio') return null;
 
+  if (estado === 'invalido') {
+    const reglas = validarApodo(valor);
+    return reglas.ok ? null : <span role="alert" className="text-right text-[13px] font-medium text-[var(--fin-warn-ink)]">{reglas.error}</span>;
+  }
   if (estado === 'corto') {
     return <span className="text-[13px] font-medium text-[var(--fin-warn-ink)]">mín. {APODO_MINIMO} letras</span>;
   }

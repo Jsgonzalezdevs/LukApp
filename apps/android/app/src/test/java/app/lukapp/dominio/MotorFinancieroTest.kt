@@ -58,9 +58,9 @@ class MotorFinancieroTest {
         assertTrue(r.liquidez.dineroLibreBrutoCop < 0)
         assertEquals("riesgo", r.liquidez.nivel)
         assertEquals("Arriendo", r.liquidez.factores[0].concepto)
-        // Mensual puro: igual que la web, cuentan todas las obligaciones fechadas del horizonte (sep, oct, nov).
-        assertEquals(3, r.liquidez.factores.size)
-        assertEquals(100_000L - 1_500_000L, r.liquidez.dineroLibreBrutoCop)
+        // Solo el arriendo de este mes, no los de los tres meses del horizonte.
+        assertEquals(1, r.liquidez.factores.size)
+        assertEquals(100_000L - 500_000L, r.liquidez.dineroLibreBrutoCop)
         assertEquals(26, r.liquidez.diasRestantesPeriodo)
         assertTrue(r.anomalias.any { it.id == "liquidez-deficit-proyectado" })
     }

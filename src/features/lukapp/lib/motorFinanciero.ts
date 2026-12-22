@@ -1,6 +1,6 @@
 import type { Instantanea } from '../data/repositorio';
 import type { ConfigPeriodo } from './periodo';
-import { claveDePeriodo, diasDelPeriodo, diasTranscurridosEnPeriodo, finDePeriodo } from './periodo';
+import { claveDePeriodo, diasDelPeriodo, diasTranscurridosEnPeriodo, finDePeriodo, inicioDePeriodo } from './periodo';
 import { idsPasivos, patrimonio, saldosPorCajita, totalPorTipo } from './cajitas';
 import { claseDeCuenta } from '../data/modelos';
 import { metasConProgreso, type MetaConProgreso } from './metas';
@@ -114,7 +114,10 @@ export const construirContextoFinanciero = (entrada: EntradaMotorFinanciero): Co
   const obligacionesConImporte = obligaciones.filter((o): o is typeof o & { montoCop: number } => o.montoCop !== null);
   const obligacionesCop = obligacionesConImporte.reduce((s, o) => s + o.montoCop, 0);
   const clavePeriodo = claveDePeriodo(entrada.hoy, entrada.periodo);
-  const finPeriodo = finDePeriodo(entrada.periodo.frecuencia === 'todo-el-tiempo' ? entrada.hoy : clavePeriodo, entrada.periodo);
+  // Desde la fecha de inicio y no desde la clave: en el mes corriente la clave
+  // es 'AAAA-MM' y con ella salía 'NaN-NaN-NaN', que como texto queda después
+  // de cualquier fecha: se restaban los pagos fijos de tres meses.
+  const finPeriodo = finDePeriodo(inicioDePeriodo(entrada.hoy, entrada.periodo), entrada.periodo);
   const compromisosDelPeriodo = obligacionesConImporte.filter((o) => o.fecha !== null && (finPeriodo === null || o.fecha <= finPeriodo));
   const obligacionesDelPeriodoCop = compromisosDelPeriodo.reduce((s, o) => s + o.montoCop, 0);
   // La compra ya reduce el cupo y aumenta el saldo de la tarjeta. No ha salido
@@ -146,6 +149,8 @@ export const construirContextoFinanciero = (entrada: EntradaMotorFinanciero): Co
     proyeccionCompleta,
     metas, metasInteligentes: [], presupuestos, obligaciones, anomalias: [], tarjetas,
   };
-  const anomalias = construirSenalesFinancieras(contextoBase, entrada.hoy);
-  return { ...contextoBase, metasInteligentes: evaluarMetas(contextoBase), anomalias, forecast: construirForecast(contextoBase.proyeccionCompleta, contextoBase.liquidez.confianza) };
+  // Las metas se evalúan antes de las señales: sin ellas «Meta atrasada» no salía nunca.
+  const conMetas = { ...contextoBase, metasInteligentes: evaluarMetas(contextoBase) };
+  const anomalias = construirSenalesFinancieras(conMetas, entrada.hoy);
+  return { ...conMetas, anomalias, forecast: construirForecast(conMetas.proyeccionCompleta, conMetas.liquidez.confianza) };
 };

@@ -13,7 +13,8 @@ export const ARTICULOS_AHORRO: readonly ArticuloSeo[] = [
     slug: 'prima-de-diciembre',
     fecha: FECHA,
     titulo: 'Prima de diciembre: cómo calcularla y en qué usarla sin arrepentirte en enero',
-    descripcion: 'Cómo se calcula la prima de servicios de diciembre en Colombia, cuándo se paga, quién tiene derecho y un plan sencillo para repartirla entre deudas, ahorro y gustos.',
+    tituloSeo: 'Prima de diciembre: cómo calcularla y repartirla',
+    descripcion: 'Cómo se calcula la prima de diciembre en Colombia, cuándo la pagan, quién tiene derecho y cómo repartirla entre deudas, ahorro y gustos.',
     resumen: 'La prima de diciembre llega justo cuando todo invita a gastar: regalos, novenas, viajes y comidas. Por eso es tan común que en enero no quede nada y además lleguen la matrícula, el SOAT y el predial. Esta guía explica cómo se calcula la prima, quién tiene derecho a ella y cómo repartirla para disfrutar diciembre sin empezar el año en rojo.',
     secciones: [
       {
@@ -26,7 +27,7 @@ export const ARTICULOS_AHORRO: readonly ArticuloSeo[] = [
       },
       {
         titulo: 'Cómo se calcula',
-        texto: 'La fórmula es sencilla: salario mensual multiplicado por los días trabajados en el semestre, dividido entre 360. Si ganas hasta dos salarios mínimos, al salario se le suma el auxilio de transporte para hacer este cálculo.\n\nUn ejemplo: si ganas $2.500.000 al mes y trabajaste todo el segundo semestre (180 días), tu prima de diciembre es $2.500.000 × 180 ÷ 360 = $1.250.000. Es decir, medio salario. Si entraste a trabajar el 1 de septiembre y llevas 120 días, sería $2.500.000 × 120 ÷ 360 = $833.333.\n\nSi tu salario es variable o cambió durante el semestre, normalmente se usa el promedio de lo que ganaste en ese periodo. Ante cualquier duda sobre tu caso, revisa tu desprendible de pago o pregunta en el área de nómina.',
+        texto: 'La fórmula es sencilla: salario mensual multiplicado por los días trabajados en el semestre, dividido entre 360. Si ganas hasta dos salarios mínimos, al salario se le suma el auxilio de transporte para hacer este cálculo.\n\nUn ejemplo con un sueldo que no recibe auxilio de transporte: si ganas $5.000.000 al mes y trabajaste todo el segundo semestre (180 días), tu prima de diciembre es $5.000.000 × 180 ÷ 360 = $2.500.000. Es decir, medio salario. Si entraste a trabajar el 1 de septiembre y llevas 120 días, sería $5.000.000 × 120 ÷ 360 = $1.666.667.\n\nSi tu salario es variable o cambió durante el semestre, normalmente se usa el promedio de lo que ganaste en ese periodo. Ante cualquier duda sobre tu caso, revisa tu desprendible de pago o pregunta en el área de nómina.',
       },
       {
         titulo: 'Antes de gastarla: mira enero',
@@ -63,7 +64,7 @@ export const ARTICULOS_AHORRO: readonly ArticuloSeo[] = [
     slug: 'regla-50-30-20',
     fecha: FECHA,
     titulo: 'Regla 50/30/20: cómo repartir tu sueldo en Colombia',
-    descripcion: 'Qué es la regla 50/30/20 para hacer un presupuesto, cómo aplicarla con un sueldo colombiano, ejemplos con números y cómo ajustarla cuando las necesidades pasan del 50 %.',
+    descripcion: 'Qué es la regla 50/30/20, cómo aplicarla con un sueldo colombiano, ejemplos con números y qué hacer si las necesidades pasan del 50 %.',
     resumen: 'La regla 50/30/20 es una de las formas más simples de hacer un presupuesto: la mitad de tu ingreso para lo necesario, un 30 % para tus gustos y un 20 % para ahorrar o pagar deudas. No es perfecta para todos los bolsillos, pero es un buen punto de partida para dejar de llegar justo a fin de mes.',
     secciones: [
       {
@@ -118,6 +119,7 @@ export const ARTICULOS_AHORRO: readonly ArticuloSeo[] = [
     slug: 'fondo-de-emergencia',
     fecha: FECHA,
     titulo: 'Fondo de emergencia: cuánto ahorrar y cómo armarlo paso a paso',
+    tituloSeo: 'Fondo de emergencia: cuánto ahorrar y cómo armarlo',
     descripcion: 'Qué es un fondo de emergencia, cuántos meses de gastos debería tener, dónde guardarlo en Colombia y cómo construirlo aunque tu sueldo sea ajustado.',
     resumen: 'Un fondo de emergencia es la plata que te salva cuando pasa lo que nadie planea: te quedas sin trabajo, se daña el carro o llega una cuenta médica. Sin él, cualquier imprevisto termina en la tarjeta de crédito o en un préstamo. Esta guía explica cuánto necesitas, dónde tenerlo y cómo armarlo poco a poco.',
     secciones: [

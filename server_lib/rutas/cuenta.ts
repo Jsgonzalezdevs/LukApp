@@ -3,7 +3,7 @@
  * último acceso, comprobantes por correo, avisos de racha y atajos de iPhone.
  */
 import { Router } from 'express';
-import { CUENTA_DEMO, clienteAdmin, contextoDe, exigirUsuario, rateLimiter, registrarAuditoria } from '../nucleo.ts';
+import { CUENTA_DEMO, clienteAdmin, contextoDe, exigirUsuario, fechaBogotaHoy, rateLimiter, registrarAuditoria } from '../nucleo.ts';
 import { type DestinoAviso, cronAutorizado, enviarAvisosRacha } from '../avisosRacha.ts';
 import { esUltimoAdmin } from '../superadmin.ts';
 import express from 'express';
@@ -194,7 +194,7 @@ rutasCuenta.post('/api/racha/avisos', async (req, res) => {
     const nombreModulo = 'web-push';
     const webpush = (await import(nombreModulo)).default as {
       setVapidDetails: (asunto: string, publica: string, privada: string) => void;
-      sendNotification: (suscripcion: unknown, carga: string) => Promise<unknown>;
+      sendNotification: (suscripcion: unknown, carga: string, opciones: { TTL: number; urgency: 'high' }) => Promise<unknown>;
     };
     webpush.setVapidDetails(process.env.VAPID_SUBJECT?.trim() || 'mailto:soporte@lukapp.app', llavePublica, llavePrivada);
 
@@ -202,9 +202,14 @@ rutasCuenta.post('/api/racha/avisos', async (req, res) => {
     if (error) throw error;
     const destinos = (data ?? []) as DestinoAviso[];
 
+    // «Tu racha se apaga hoy» deja de ser verdad a la medianoche: quien tenga el
+    // celular apagado no debe recibirlo al otro día, cuando ya la perdió.
+    const finDelDia = Date.parse(`${fechaBogotaHoy()}T23:59:59-05:00`);
+    const opciones = { TTL: Math.max(60, Math.floor((finDelDia - Date.now()) / 1000)), urgency: 'high' } as const;
+
     const resultado = await enviarAvisosRacha(
       destinos,
-      async (destino, carga) => { await webpush.sendNotification(destino.suscripcion, JSON.stringify(carga)); },
+      async (destino, carga) => { await webpush.sendNotification(destino.suscripcion, JSON.stringify(carga), opciones); },
       async (destino) => {
         await cliente.from('suscripciones_push').delete().eq('user_id', destino.user_id).eq('endpoint', destino.endpoint);
       },
@@ -249,12 +254,22 @@ rutasCuenta.post('/api/mi-cuenta/eliminar', async (req, res) => {
       });
     }
 
+    // Lo hablado con el asesor y el correo del registro de actividad no caen en
+    // cascada (quedan con el usuario en blanco), así que se quitan a mano antes
+    // de borrar la cuenta: la promesa es borrar todos los datos.
+    const { error: errorIA } = await cliente.from('telemetria_ia').delete().eq('usuario_id', acceso.userId);
+    if (errorIA) throw errorIA;
+    const { error: errorEventos } = await cliente.from('registro_eventos').update({ usuario_email: null }).eq('usuario_id', acceso.userId);
+    if (errorEventos) throw errorEventos;
+
     // Borra la cuenta de auth; perfiles y el resto de tus datos se van solos
     // por `on delete cascade` contra auth.users.
     const { error } = await cliente.auth.admin.deleteUser(acceso.userId);
     if (error) throw error;
 
-    await registrarAuditoria(cliente, acceso.email, 'Eliminó su propia cuenta', acceso.userId, undefined, acceso.userId);
+    // Sin `actorId`: la columna apunta a auth.users y esa fila ya no existe, así
+    // que el borrado nunca quedaba anotado.
+    await registrarAuditoria(cliente, acceso.email, 'Eliminó su propia cuenta', acceso.userId);
 
     return res.status(200).json({ success: true });
   } catch (error: any) {

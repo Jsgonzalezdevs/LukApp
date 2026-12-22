@@ -249,7 +249,7 @@ export const Destacados: React.FC = () => {
               <div className="luki-respuesta">
                 <MascotaLuki
                   className="luki-avatar"
-                  src="/brand/luki-pensando-transparente.png"
+                  src="/brand/luki-pensando-transparente.webp"
                   alt="Luki pensando sobre tus números"
                 />
                 <span className="luki-burbuja bot">$287.400 en 19 pedidos este mes.</span>

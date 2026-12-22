@@ -399,6 +399,7 @@ export const RachaModal: React.FC<RachaModalProps> = ({ infoRacha, hoy, servidor
                         </span>
                         <input
                           type="time"
+                          aria-label="Hora del recordatorio"
                           value={recordatorio.hora}
                           onChange={(e) => recordatorio.cambiarHora(e.target.value)}
                           className="rounded-[var(--fin-r-control)] border border-[var(--fin-line)] bg-[var(--fin-surface)] px-3 py-1 text-[16px] font-bold tabular-nums text-[var(--fin-ink)] focus:outline-none focus:ring-1 focus:ring-amber-500"

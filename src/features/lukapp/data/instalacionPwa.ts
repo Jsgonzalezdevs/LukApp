@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { esPwaInstalada } from '../../../lib/pwaInstalada';
 
 /** `beforeinstallprompt` todavía no forma parte de los tipos estándar del DOM,
  * aunque Chromium lo entrega en Chrome, Edge y sus navegadores derivados. */
@@ -24,11 +24,6 @@ let instalada = false;
 let eventoDiferido: EventoAntesDeInstalar | null = null;
 const suscriptores = new Set<() => void>();
 
-const esPwaInstalada = (): boolean =>
-  (window as Window & { __LUKAPP_NATIVE__?: boolean }).__LUKAPP_NATIVE__ === true ||
-  window.matchMedia?.('(display-mode: standalone)').matches === true ||
-  (navigator as Navigator & { standalone?: boolean }).standalone === true;
-
 /* iPad puede reportarse como Mac desde que Safari permite el modo de escritorio.
    La pantalla táctil es la señal que lo distingue de un Mac real. */
 const esIos = (): boolean => {
@@ -43,7 +38,7 @@ const opcionActual = (): OpcionInstalacionPwa => {
   return esIos() ? 'ios' : null;
 };
 
-const estadoActual = (): EstadoInstalacionPwa => ({
+export const estadoInstalacionPwa = (): EstadoInstalacionPwa => ({
   opcion: opcionActual(),
   instalada,
 });
@@ -67,7 +62,9 @@ const alInstalar = (): void => {
 
 /**
  * Empieza a escuchar antes de renderizar React. `beforeinstallprompt` puede
- * llegar muy pronto y el navegador lo emite una sola vez por visita.
+ * llegar muy pronto y el navegador lo emite una sola vez por visita. Por eso
+ * este archivo no importa React —el hook vive en useInstalacionPwa.ts—: lo
+ * carga el arranque, que tiene que pesar lo mínimo.
  */
 export const iniciarInstalacionPwa = (): void => {
   if (typeof window === 'undefined' || iniciado) return;
@@ -77,10 +74,10 @@ export const iniciarInstalacionPwa = (): void => {
   window.addEventListener('appinstalled', alInstalar);
 };
 
-const suscribir = (suscriptor: () => void): (() => void) => {
+export const suscribirInstalacionPwa = (suscriptor: () => void): (() => void) => {
   iniciarInstalacionPwa();
   suscriptores.add(suscriptor);
-  return () => suscriptores.delete(suscriptor);
+  return () => { suscriptores.delete(suscriptor); };
 };
 
 /**
@@ -106,17 +103,6 @@ export const solicitarInstalacionPwa = async (): Promise<ResultadoInstalacionPwa
   } catch {
     return 'indisponible';
   }
-};
-
-export const useInstalacionPwa = (): EstadoInstalacionPwa => {
-  const [estado, setEstado] = useState<EstadoInstalacionPwa>(() => {
-    iniciarInstalacionPwa();
-    return estadoActual();
-  });
-
-  useEffect(() => suscribir(() => setEstado(estadoActual())), []);
-
-  return estado;
 };
 
 /* Mantiene aislado el estado de módulo entre pruebas de navegadores distintos.

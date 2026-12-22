@@ -314,7 +314,7 @@ export const InicioView: React.FC<InicioViewProps> = ({
           <span className="text-[13px] opacity-80"><IconoSimbolo valor="CalendarDays" className="h-4 w-4" /></span>
           {clavePeriodo && onCambiarPeriodo && periodoAdyacente && etiquetaPeriodoDeClave ? (
             <>
-              <button type="button" onClick={(e) => { e.stopPropagation(); setPeriodoAbierto((abierto) => !abierto); }} aria-expanded={periodoAbierto} aria-label="Cambiar período" className="font-bold text-[var(--fin-ink)]">
+              <button type="button" onClick={(e) => { e.stopPropagation(); setPeriodoAbierto((abierto) => !abierto); }} aria-expanded={periodoAbierto} aria-label={`Cambiar período: ${etiquetaPeriodoDeClave(clavePeriodo)}`} className="font-bold text-[var(--fin-ink)]">
                 {etiquetaPeriodoDeClave(clavePeriodo)}
               </button>
               <AnimatePresence>
@@ -350,7 +350,7 @@ export const InicioView: React.FC<InicioViewProps> = ({
           <button
             type="button"
             onClick={onVerMes}
-            aria-label="Ver el resumen de mi dinero"
+            aria-label={`Dinero disponible: ${modoPrivacidad ? 'oculto' : formatCop(patrimonioCop)}. Ver el resumen de mi dinero`}
             className="text-[44px] sm:text-[44px] font-bold tracking-tight tabular-nums text-[var(--fin-ink)] transition-transform active:scale-[0.98]"
             style={{ font: 'var(--fin-t-cifra)', letterSpacing: 'var(--fin-track-cifra)' }}
           >
@@ -394,11 +394,11 @@ export const InicioView: React.FC<InicioViewProps> = ({
             className="flex items-center gap-2.5 rounded-full bg-[var(--fin-soft)] px-4 py-2 text-[13.5px] font-bold tabular-nums shadow-xs hover:bg-[var(--fin-card)] transition-colors active:scale-95"
           >
             <span style={{ color: 'var(--fin-out)' }}>
-              ↓ {modoPrivacidad ? '••••' : formatMontoCompacto(gastosCop)}
+              <span className="sr-only">Gastos </span>↓ {modoPrivacidad ? '••••' : formatMontoCompacto(gastosCop)}
             </span>
             <span className="text-[var(--fin-line)]">|</span>
             <span style={{ color: 'var(--fin-in)' }}>
-              ↑ {modoPrivacidad ? '••••' : formatMontoCompacto(ingresosCop)}
+              <span className="sr-only">Ingresos </span>↑ {modoPrivacidad ? '••••' : formatMontoCompacto(ingresosCop)}
             </span>
           </button>
         </div>
@@ -487,7 +487,7 @@ export const InicioView: React.FC<InicioViewProps> = ({
               <motion.button
                 type="button"
                 aria-pressed={seleccionada}
-                aria-label={`Ver movimientos de ${cat.info.nombre}`}
+                aria-label={`Ver movimientos de ${cat.info.nombre}${modoPrivacidad ? '' : `: ${formatCop(cat.total)}`}`}
                 key={cat.clave}
                 initial={quieto ? false : { height: MIN_H, opacity: 0, y: 10 }}
                 animate={{ height: cardHeight, opacity: 1, y: 0 }}
@@ -644,6 +644,7 @@ export const InicioView: React.FC<InicioViewProps> = ({
               <button
                 type="button"
                 onClick={() => dismiss(insightActual.id)}
+                aria-label="Descartar este consejo"
                 className="p-1 text-[var(--fin-ink-faint)] hover:text-[var(--fin-ink)]"
               >
                 <X className="h-3.5 w-3.5" />

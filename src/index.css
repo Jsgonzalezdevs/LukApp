@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fuentes.css";
 
 /* `dark:` sigue el tema de la app, no solo el del sistema. Antes usaba
    `prefers-color-scheme` a secas: con el sistema en oscuro y LukApp en claro,
@@ -53,11 +54,6 @@ body {
   overflow-x: hidden;
   margin: 0;
   padding: 0;
-}
-
-body.pagina-seo {
-  background: #f7f5f1;
-  color: #1c1917;
 }
 
 /* Custom styles for animations and details */

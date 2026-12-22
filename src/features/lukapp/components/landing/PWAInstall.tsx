@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Download, Share, X } from 'lucide-react';
-import { solicitarInstalacionPwa, useInstalacionPwa } from '../../data/instalacionPwa';
+import { solicitarInstalacionPwa } from '../../data/instalacionPwa';
+import { useInstalacionPwa } from '../../data/useInstalacionPwa';
 import './PWAInstall.css';
 
 interface PWAInstallProps {

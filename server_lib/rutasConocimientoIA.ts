@@ -7,7 +7,6 @@
 import path from 'path';
 import { createHash, randomUUID } from 'node:crypto';
 import { Router, type RequestHandler } from 'express';
-import { PDFParse } from 'pdf-parse';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type AlcanceDocumentoIA = 'general' | 'producto' | 'finanzas' | 'extractos';
@@ -98,7 +97,9 @@ export const crearRutasConocimientoIA = ({ clienteAdmin, exigirAdmin, rateLimite
 
     let contenido = '';
     if (extension === '.pdf') {
-      let parser: PDFParse | null = null;
+      // Se carga aquí y no al arrancar: pdf.js pesa demasiado (ver extractosVoz.ts).
+      const { PDFParse } = await import('pdf-parse');
+      let parser: InstanceType<typeof PDFParse> | null = null;
       try {
         parser = new PDFParse({ data: new Uint8Array(bytes) });
         contenido = (await parser.getText()).text;

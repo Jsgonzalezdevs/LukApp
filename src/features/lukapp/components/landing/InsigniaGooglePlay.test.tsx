@@ -35,13 +35,17 @@ describe('el enlace a Google Play', () => {
     expect(URL_GOOGLE_PLAY).toBe(`https://play.google.com/store/apps/details?id=${paquete}`);
   });
 
-  it('sirve el distintivo oficial desde public/, en PNG y con su proporción', () => {
+  it('sirve el distintivo oficial desde public/, sin pérdida y con su proporción', () => {
     const ruta = `public${IMAGEN_GOOGLE_PLAY}`;
     expect(existsSync(ruta)).toBe(true);
-    const png = readFileSync(ruta);
-    expect(png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))).toBe(true);
-    // Ancho y alto del encabezado IHDR: los mismos que declara el <img>.
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([646, 250]);
+    const webp = readFileSync(ruta);
+    // «VP8L» es el WebP sin pérdida: el distintivo no puede salir retocado.
+    expect(webp.toString('latin1', 8, 16)).toBe('WEBPVP8L');
+    // Ancho y alto del encabezado: los mismos que declara el <img> y que el PNG de Google.
+    const medidas = webp.readUInt32LE(21);
+    expect([(medidas & 0x3fff) + 1, ((medidas >> 14) & 0x3fff) + 1]).toEqual([646, 250]);
+    const original = readFileSync('public/tiendas/google-play.png');
+    expect([original.readUInt32BE(16), original.readUInt32BE(20)]).toEqual([646, 250]);
   });
 });
 

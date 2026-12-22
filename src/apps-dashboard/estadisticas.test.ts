@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Visita } from './estadisticas';
-import { banderaDePais, diasHasta, nombreDePais, resumir } from './estadisticas';
+import { banderaDePais, clasificarFuente, diasHasta, nombreDePais, resumir } from './estadisticas';
 
 const visita = (over: Partial<Visita> = {}): Visita => ({
   ruta: '/',
@@ -169,5 +169,19 @@ describe('nombreDePais y banderaDePais', () => {
 
   it('usa un globo cuando no hay país', () => {
     expect(banderaDePais('XX')).toBe('🌐');
+  });
+});
+
+describe('clasificarFuente', () => {
+  it('compara por dominio, no por pedazos de texto', () => {
+    for (const sitio of ['netflix.com', 'reddit.com', 'pinterest.com']) expect(clasificarFuente(sitio).nombre).toBe(sitio);
+    for (const sitio of ['x.com', 't.co', 'mobile.twitter.com']) expect(clasificarFuente(sitio).nombre).toBe('Twitter / X');
+  });
+
+  it('separa a los asistentes de IA y no cuenta a LukApp como fuente', () => {
+    expect(clasificarFuente('chatgpt.com').nombre).toBe('Asistentes de IA');
+    expect(clasificarFuente('gemini.google.com').nombre).toBe('Asistentes de IA');
+    expect(clasificarFuente('mi.lukapp.app').tipo).toBe('directo');
+    expect(clasificarFuente('google.com').tipo).toBe('search');
   });
 });

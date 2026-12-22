@@ -350,7 +350,7 @@ export const BotonAnotar: React.FC<BotonAnotarProps> = ({
         <div className="relative">
           {dictation.status === 'blocked' && (
             <span
-              className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-[var(--fin-r-pill)] bg-[var(--fin-warn)] text-white text-[13px] font-bold"
+              className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-[var(--fin-r-pill)] bg-[var(--fin-warn)] text-[var(--fin-bg)] text-[13px] font-bold"
               aria-label="Micrófono bloqueado"
               title="Permiso del micrófono denegado"
             >

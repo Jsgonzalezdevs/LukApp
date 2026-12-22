@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Pause, Play, Smartphone, Wand2, Zap } from 'lucide-react';
+import { Check, KeyRound, Pause, Play, Smartphone, Wand2, Zap } from 'lucide-react';
 import { CURVA_SUAVE } from './curva';
 import { Reveal } from './primitivas';
 import { useMovimientoReducido } from '../../lib/useMovimientoReducido';
@@ -8,31 +8,32 @@ import { useMovimientoReducido } from '../../lib/useMovimientoReducido';
 // El atajo firmado que sirve la web (scripts/atajos/generar_atajos.py); el de iCloud apuntaba a un servidor inexistente.
 const URL_ATAJO_APPLE_PAY = `/atajos/${encodeURIComponent('LukApp Apple Pay')}.shortcut`;
 
+/* Los mismos pasos que da la app en Ajustes → Registro automático (PanelAtajos):
+   el atajo pide una llave al instalarlo y trae su propio disparador de Wallet. */
 const PASOS = [
   {
-    titulo: 'Importa el atajo',
+    titulo: 'Crea tu llave',
     texto: (
       <>
-        Toca <strong>«Instalar el atajo»</strong> y agrégalo cuando se abra la app Atajos en tu iPhone.
+        En LukApp, entra a <strong>Más → Registro automático</strong> y toca <strong>«Crear mi llave»</strong>.
+        Cópiala. No es la clave de tu banco.
       </>
     ),
   },
   {
-    titulo: 'Configura la automatización',
+    titulo: 'Añade el atajo',
     texto: (
       <>
-        En <strong>Atajos → Automatización → Nueva automatización</strong>, elige <strong>Wallet</strong>,
-        agrega las tarjetas que quieras automatizar y marca <strong>«Ejecutar de inmediato»</strong>. Toca
-        Siguiente y elige el atajo que importaste.
+        Toca <strong>«Instalar el atajo»</strong>, agrégalo en la app Atajos y pega tu llave cuando te la pida.
       </>
     ),
   },
   {
-    titulo: 'Pruébalo la primera vez',
+    titulo: 'Permite y paga',
     texto: (
       <>
-        Haz el primer pago con el teléfono desbloqueado para conceder el permiso de red. Después funciona
-        siempre solo, sin tener que desbloquearlo.
+        Deja que se ejecute con las transacciones de <strong>Wallet</strong>. Desde ahí, cada pago con Apple Pay
+        te llega como «✅ Anotado en LukApp».
       </>
     ),
   },
@@ -44,33 +45,24 @@ const PantallaPaso: React.FC<{ paso: number }> = ({ paso }) => {
   if (paso === 0) {
     return (
       <div className="ap-pantalla centrada">
-        <span className="ap-icono app-atajos">
-          <Wand2 size={26} strokeWidth={2} />
+        <span className="ap-icono app-listo">
+          <KeyRound size={26} strokeWidth={2} />
         </span>
-        <strong>LukApp Apple Pay</strong>
-        <small>Agregar atajo a tu iPhone</small>
-        <span className="ap-boton">Obtener atajo</span>
+        <strong>Tu llave de LukApp</strong>
+        <small>atj_••••••••••</small>
+        <span className="ap-boton">Copiar</span>
       </div>
     );
   }
   if (paso === 1) {
     return (
-      <div className="ap-pantalla">
-        <span className="ap-supertitulo">Automatización</span>
-        <strong className="ap-titulo">Al usar Apple Pay</strong>
-        <div className="ap-lista">
-          <div>
-            <span>Tarjeta</span>
-            <span>Cualquier tarjeta</span>
-          </div>
-          <div>
-            <span>Ejecutar</span>
-            <span className="ap-activo">De inmediato</span>
-          </div>
-        </div>
-        <span className="ap-nota">
-          <Check size={13} strokeWidth={2.6} /> Se ejecutará en segundo plano
+      <div className="ap-pantalla centrada">
+        <span className="ap-icono app-atajos">
+          <Wand2 size={26} strokeWidth={2} />
         </span>
+        <strong>LukApp Apple Pay</strong>
+        <small>Pega tu llave para agregarlo</small>
+        <span className="ap-boton">Añadir atajo</span>
       </div>
     );
   }
@@ -108,7 +100,6 @@ const PantallaPaso: React.FC<{ paso: number }> = ({ paso }) => {
  */
 export const SeccionApplePay: React.FC = () => {
   const movimientoReducido = useMovimientoReducido();
-  const [versionIos, setVersionIos] = useState<'actual' | 'beta'>('actual');
   const [animandoDemo, setAnimandoDemo] = useState(true);
   const [pasoVisual, setPasoVisual] = useState(0);
 
@@ -145,7 +136,7 @@ export const SeccionApplePay: React.FC = () => {
               Instalar el atajo
             </a>
             <span className="ap-requisito">
-              Necesitas un iPhone con Apple Pay y la app LukApp instalada.
+              Necesitas un iPhone con Apple Pay, iOS 27 o posterior y tu cuenta de LukApp, que es gratis.
             </span>
           </div>
         </Reveal>
@@ -155,34 +146,6 @@ export const SeccionApplePay: React.FC = () => {
             <h3>Cómo activarlo</h3>
             <p>Menos de dos minutos, una sola vez.</p>
 
-            <div className="ap-version" role="group" aria-label="Versión de iOS">
-              {(
-                [
-                  { valor: 'actual', texto: 'iOS 26 y anteriores' },
-                  { valor: 'beta', texto: 'iOS 27' },
-                ] as const
-              ).map(({ valor, texto }) => (
-                <button
-                  key={valor}
-                  type="button"
-                  aria-pressed={versionIos === valor}
-                  className={versionIos === valor ? 'activo' : ''}
-                  onClick={() => setVersionIos(valor)}
-                >
-                  {versionIos === valor && (
-                    <motion.span
-                      layoutId="ap-version-indicador"
-                      className="ap-version-indicador"
-                      transition={movimientoReducido ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}
-                    />
-                  )}
-                  <span className="ap-version-texto">
-                    {texto}
-                    {valor === 'beta' && <span className="ap-beta">Beta</span>}
-                  </span>
-                </button>
-              ))}
-            </div>
           </Reveal>
 
           <div className="ap-guia-cuerpo">
@@ -246,7 +209,7 @@ export const SeccionApplePay: React.FC = () => {
                   Instalar el atajo
                 </a>
                 <span>
-                  Se abre en la app Atajos de tu iPhone · {versionIos === 'actual' ? 'iOS 26 y anteriores' : 'iOS 27'}
+                  Se abre en la app Atajos de tu iPhone · iOS 27 o posterior
                 </span>
               </Reveal>
             </ol>

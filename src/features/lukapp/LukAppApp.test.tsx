@@ -186,7 +186,7 @@ describe('LukApp de punta a punta', () => {
     await esperarQuieto();
 
     // Detalle, analizar, editar y borrar un movimiento.
-    fireEvent.click(screen.getByLabelText('Ver Mercado Éxito'));
+    fireEvent.click(screen.getByLabelText(/^Ver Mercado Éxito/));
     await esperarQuieto();
     volcar('detalle-movimiento');
     fireEvent.click(screen.getByRole('button', { name: 'Analizar' }));
@@ -194,7 +194,7 @@ describe('LukApp de punta a punta', () => {
     volcar('analizar-movimiento');
     fireEvent.click(screen.getAllByLabelText('Cerrar').at(-1)!);
     await esperarQuieto();
-    fireEvent.click(screen.getByLabelText('Ver Mercado Éxito'));
+    fireEvent.click(screen.getByLabelText(/^Ver Mercado Éxito/));
     await esperarQuieto();
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
     await esperarQuieto();
@@ -204,10 +204,13 @@ describe('LukApp de punta a punta', () => {
     await screen.findByText('Mercado Éxito Norte');
     await esperarQuieto();
     volcar('movimiento-editado');
-    fireEvent.click(screen.getByLabelText('Ver Taxi'));
+    fireEvent.click(screen.getByLabelText(/^Ver Taxi/));
     await esperarQuieto();
     fireEvent.click(screen.getByRole('button', { name: 'Borrar' }));
-    await waitFor(() => expect(screen.queryByLabelText('Ver Taxi')).toBeNull());
+    // Borrar pregunta antes: un toque mal puesto no se lleva el movimiento.
+    expect(screen.getByRole('group', { name: 'Confirmar borrado' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, borrar' }));
+    await waitFor(() => expect(screen.queryByLabelText(/^Ver Taxi/)).toBeNull());
     await esperarQuieto();
     volcar('movimiento-borrado');
 

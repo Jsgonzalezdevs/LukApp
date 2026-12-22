@@ -37,6 +37,21 @@ export interface ContextoEdicion {
 }
 
 /**
+ * Cambios que un permiso delegado («Editar cuentas») no alcanza a hacer. Sin
+ * esto, quien lo tuviera podía darle a una segunda cuenta suya cualquier rol con
+ * más permisos, o cambiarle el correo y la contraseña a otra persona del equipo
+ * y entrar con sus permisos.
+ */
+export const requiereSuperadmin = (
+  cambios: CambiosUsuario,
+  objetivo: { objetivoRol: 'admin' | 'usuario'; objetivoTieneRol: boolean },
+): boolean =>
+  objetivo.objetivoRol === 'admin' ||
+  cambios.rol === 'admin' ||
+  cambios.rolPersonalizadoId !== undefined ||
+  (objetivo.objetivoTieneRol && (cambios.email !== undefined || cambios.password !== undefined));
+
+/**
  * El motivo por el que un cambio no se puede aplicar, o `null` si sí se puede.
  *
  * Devuelve texto listo para mostrar, no un código: quien llama solo tiene que

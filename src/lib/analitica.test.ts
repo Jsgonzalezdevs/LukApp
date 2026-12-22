@@ -79,6 +79,12 @@ describe('hostDeReferente', () => {
     // Si no, el sitio de LukApp aparece como su propio mayor referente.
     expect(hostDeReferente('https://juliangonzalez.lat/proyectos', PROPIO)).toBeNull();
     expect(hostDeReferente('https://www.juliangonzalez.lat/', PROPIO)).toBeNull();
+    expect(hostDeReferente('https://mi.juliangonzalez.lat/entrar', PROPIO)).toBeNull();
+  });
+
+  it('no toma por una búsqueda la vuelta de iniciar sesión con Google', () => {
+    expect(hostDeReferente('https://accounts.google.com/', PROPIO)).toBeNull();
+    expect(hostDeReferente('https://www.google.com/', PROPIO)).toBe('google.com');
   });
 
   it('devuelve nulo cuando no hay referente o no es navegable', () => {

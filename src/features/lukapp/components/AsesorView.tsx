@@ -120,7 +120,7 @@ const PROBABILIDAD_LENGUA = 0.00001; // 0,001 %
 export const PROBABILIDAD_LUKI_LOCO = 0.0001; // 0,01 %: una vez cada diez mil aperturas en promedio.
 
 const IMAGENES_LUKI_ASESOR = [
-  { src: '/brand/luki-nutria-saludo-transparente.png', alt: 'Luki, la mascota de LukApp, saludando' },
+  { src: '/brand/luki-nutria-saludo-transparente.webp', alt: 'Luki, la mascota de LukApp, saludando' },
   { src: '/brand/luki-leyendo-transparente.webp', alt: 'Luki, la mascota de LukApp, revisando tus números con una lupa' },
   { src: '/brand/luki-escribiendo-transparente.webp', alt: 'Luki, la mascota de LukApp, mirando el celular' },
   { src: '/brand/luki-abierto-transparente.webp', alt: 'Luki, la mascota de LukApp, con los brazos abiertos' },
@@ -1592,7 +1592,7 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
             title={dictado.status === 'listening' ? 'Terminar dictado' : 'Dictar una pregunta'}
             className={`relative flex h-10 w-10 shrink-0 items-center justify-center overflow-visible rounded-[var(--fin-r-pill)] transition-all disabled:opacity-50 ${
               dictado.status === 'listening'
-                ? 'bg-[var(--fin-out)] text-white'
+                ? 'bg-[var(--fin-out)] text-[var(--fin-on-out)]'
                 : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-card-hover)] hover:text-[var(--fin-ink)]'
             }`}
           >

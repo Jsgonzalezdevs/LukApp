@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.15.1', fecha: '2026-12-22', texto: 'LukApp abre más rápido, sobre todo en celular, y la app instalada ya abre sin internet incluso recién actualizada. Arreglamos que «Dinero disponible» restara los pagos fijos de tres meses en vez de uno, borrar un movimiento ahora pregunta antes, los extractos de Nu de diciembre y enero quedan en el año correcto y el modo oscuro se lee mejor. El blog también estrena diseño. 🦦' },
   { version: '12.15.0', fecha: '2026-12-15', texto: '¿Te llegó la prima? En el blog de LukApp hay tres guías nuevas: cómo calcular la prima de diciembre y repartirla sin arrepentirte en enero, cómo usar la regla 50/30/20 con un sueldo colombiano y cuánto ahorrar para tu fondo de emergencia. 🎁' },
   { version: '12.14.0', fecha: '2026-12-15', texto: 'Estrenamos guías nuevas en el blog: cómo elegir una app para controlar gastos, finanzas en pareja sin peleas, las cuentas de la casa, la cuenta exenta del 4x1000 y cómo registrar gastos por voz. También puedes ver en un solo lugar todas las funciones de LukApp, sus precios y una comparación honesta con otras formas de llevar tus finanzas. 📚' },
   { version: '12.13.0', fecha: '2026-12-15', texto: 'La página de LukApp ahora cuenta todo lo que puedes hacer: finanzas compartidas en pareja o en familia, Luki como tu asesor con IA, los planes Gratis y Premium con sus precios, y respuestas a las preguntas más comunes. Compártela con quien todavía anota sus gastos en un cuaderno. 🦦' },

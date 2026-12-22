@@ -59,7 +59,7 @@ export const analizarConPlantilla = (texto: string): AnalisisResultado | null =>
       : `Este período gastaste ${formatCop(totales.gastos)} y te entraron ${formatCop(totales.ingresos)}: quedaste ${formatCop(Math.abs(totales.balance))} en negativo.`;
 
   const advertencias = [
-    'Análisis generado localmente con plantillas por banco, sin inteligencia artificial: ningún dato del extracto sale de este servidor.',
+    'Leído con la plantilla de tu banco: los montos salen de tu PDF y ninguna IA los cambia.',
     ...(totales.excluidos.length > 0
       ? [
           `Se excluyeron de los totales ${totales.excluidos.reduce((n, e) => n + e.cuantos, 0)} movimientos detectados como traslados propios, pagos de tarjeta u otras filas informativas — revísalos abajo.`,

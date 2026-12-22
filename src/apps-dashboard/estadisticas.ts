@@ -54,13 +54,19 @@ export interface Resumen {
 }
 
 /** Clasifica un host referente en una categoría legible con icono. */
+/** El dominio mismo o uno de sus subdominios; «netflix.com» no es «x.com». */
+const esDe = (ref: string, ...dominios: string[]): boolean =>
+  dominios.some((d) => ref === d || ref.endsWith(`.${d}`));
+
 export const clasificarFuente = (referente: string): { tipo: string; nombre: string; icono: string } => {
   const ref = referente.toLowerCase();
-  if (ref === 'directo' || !ref) return { tipo: 'directo', nombre: 'Directo / Marcador', icono: '🌐' };
+  // Las filas guardadas antes de v12.15.1 traen a LukApp como referente.
+  if (ref === 'directo' || !ref || esDe(ref, 'lukapp.app')) return { tipo: 'directo', nombre: 'Directo / Marcador', icono: '🌐' };
+  if (esDe(ref, 'chatgpt.com', 'perplexity.ai', 'claude.ai', 'gemini.google.com', 'copilot.microsoft.com')) return { tipo: 'ia', nombre: 'Asistentes de IA', icono: '🤖' };
   if (ref.includes('linkedin')) return { tipo: 'social', nombre: 'LinkedIn', icono: '💼' };
   if (ref.includes('whatsapp') || ref.includes('wa.me')) return { tipo: 'social', nombre: 'WhatsApp', icono: '💬' };
   if (ref.includes('instagram') || ref.includes('ig.me')) return { tipo: 'social', nombre: 'Instagram', icono: '📸' };
-  if (ref.includes('twitter') || ref.includes('x.com') || ref.includes('t.co')) return { tipo: 'social', nombre: 'Twitter / X', icono: '🐦' };
+  if (esDe(ref, 'twitter.com', 'x.com', 't.co')) return { tipo: 'social', nombre: 'Twitter / X', icono: '🐦' };
   if (ref.includes('facebook') || ref.includes('fb.com')) return { tipo: 'social', nombre: 'Facebook', icono: '👥' };
   if (ref.includes('github')) return { tipo: 'dev', nombre: 'GitHub', icono: '🐱' };
   if (ref.includes('google')) return { tipo: 'search', nombre: 'Google Search', icono: '🔍' };

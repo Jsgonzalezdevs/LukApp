@@ -73,12 +73,16 @@ export const useAiInsights = ({
 
   useEffect(() => {
     let cancelado = false;
+    // Si la respuesta dice lo mismo se conserva el objeto: React no redibuja.
+    const fijar = (nuevas: typeof prestaciones) => setPrestaciones((antes) =>
+      antes.asesorIa === nuevas.asesorIa && antes.insightsIa === nuevas.insightsIa
+      && antes.pulsoPremium === nuevas.pulsoPremium && antes.esPremium === nuevas.esPremium ? antes : nuevas);
 
     const consultarPlan = async () => {
       const cliente = obtenerSupabase();
       if (!cliente) {
         if (!cancelado) {
-          setPrestaciones({ asesorIa: false, insightsIa: false, pulsoPremium: false, esPremium: false });
+          fijar({ asesorIa: false, insightsIa: false, pulsoPremium: false, esPremium: false });
         }
         return;
       }
@@ -87,7 +91,7 @@ export const useAiInsights = ({
         const sesion = (await cliente.auth.getSession()).data.session;
         if (!sesion?.access_token) {
           if (!cancelado) {
-            setPrestaciones({ asesorIa: false, insightsIa: false, pulsoPremium: false, esPremium: false });
+            fijar({ asesorIa: false, insightsIa: false, pulsoPremium: false, esPremium: false });
           }
           return;
         }
@@ -102,7 +106,7 @@ export const useAiInsights = ({
         const tiene = (clave: string): boolean => respuesta.ok
           && Array.isArray(plan.beneficios)
           && plan.beneficios.some((beneficio) => beneficio?.clave === clave && beneficio?.activo === true);
-        if (!cancelado) setPrestaciones({
+        if (!cancelado) fijar({
           asesorIa: tiene('asesor_ia'),
           insightsIa: tiene('insights_ia'),
           pulsoPremium: tiene('pulso_premium'),
@@ -111,13 +115,16 @@ export const useAiInsights = ({
       } catch {
         // Si no se puede comprobar el plan, no se arriesga una llamada a IA.
         if (!cancelado) {
-          setPrestaciones({ asesorIa: false, insightsIa: false, pulsoPremium: false, esPremium: false });
+          fijar({ asesorIa: false, insightsIa: false, pulsoPremium: false, esPremium: false });
         }
       }
     };
 
     void consultarPlan();
-    const intervalo = window.setInterval(() => void consultarPlan(), 30_000);
+    // Al volver a la ventana se consulta igual (`focus`); el reloj es el respaldo.
+    const intervalo = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') void consultarPlan();
+    }, 5 * 60_000);
     window.addEventListener('focus', consultarPlan);
     window.addEventListener(EVENTO_PLAN_CAMBIADO, consultarPlan);
     return () => {

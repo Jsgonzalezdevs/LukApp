@@ -9,9 +9,11 @@
     <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="keywords" content="LukApp, finanzas personales Colombia, controlar gastos, app para registrar gastos, presupuesto personal, 4x1000, gastos por voz, extractos bancarios, ahorro" />
     <meta name="author" content="LukApp" />
-    <!-- La aplicación sirve la portada como shell para varias rutas. El
-         canonical se crea por ruta al renderizar para no declarar / como
-         canonical de todos los artículos del blog. -->
+    <!-- Este archivo es la plantilla de todas las páginas: al compilar salen de
+         aquí la app (app.html), el blog, las páginas de producto y las legales,
+         cada una con su propio <head>. Servido tal cual es solo la portada, así
+         que su canonical va escrito y no lo pone JavaScript. -->
+    <link rel="canonical" href="https://lukapp.app/" />
     <script>
       // El tema elegido en la app o en el pie de la portada se aplica antes del
       // primer pintado; si se esperara a React, quien eligió «Claro» con el
@@ -23,14 +25,65 @@
         } catch (e) { /* Sin almacenamiento manda el sistema. */ }
       }());
     </script>
-    <style>
+    <!--precargas-->
+    <script data-bloque="arranque">
+      // Decide antes del primer pintado si esta visita abre la portada o la app:
+      // mi.lukapp.app y la app instalada también entran por «/». Sin esto se
+      // alcanzaba a ver la portada un instante antes de que saliera la app.
+      //
+      // De paso pide ya los archivos que esa pantalla va a necesitar. La lista
+      // (#precargas) la escribe el build, porque los nombres cambian con cada
+      // versión; en desarrollo no existe y Vite los sirve a medida que hacen falta.
+      // Es la misma decisión de src/arranque/pantallaInicial.ts.
+      (function () {
+        var app = location.hostname === 'mi.lukapp.app' || window.__LUKAPP_NATIVE__ === true ||
+          navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ||
+          !/^\/(finanzas\/?)?$/.test(location.pathname);
+        if (app) document.documentElement.classList.add('es-app');
+        try {
+          var grupo = 'portada';
+          if (app) grupo = Object.keys(localStorage).some(function (clave) { return /^sb-.+-auth-token$/.test(clave); }) ? 'panel' : 'acceso';
+          JSON.parse(document.getElementById('precargas').textContent)[grupo].forEach(function (ruta) {
+            var enlace = document.createElement('link');
+            var hoja = /\.css$/.test(ruta);
+            enlace.rel = hoja ? 'preload' : 'modulepreload';
+            if (hoja) enlace.as = 'style';
+            enlace.crossOrigin = '';
+            enlace.href = ruta;
+            document.head.appendChild(enlace);
+          });
+        } catch (e) { /* Es solo un adelanto: sin él los archivos llegan igual, más tarde. */ }
+      }());
+    </script>
+    <style data-bloque="arranque">
+      /* La espera de la app: su mismo fondo y, si tarda, un indicador pequeño.
+         Es lo que después dibuja PantallaCarga, para que no se note el cambio. */
+      body { margin: 0; }
+      .arranque { display: none; }
+      .es-app .arranque { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #fbf9f6; color: #68615b; }
+      .es-app .seo-shell { display: none; }
+      .arranque svg { width: 28px; height: 28px; opacity: 0; animation: arranque-gira 1s linear infinite, arranque-asoma .2s .35s forwards; }
+      .arranque-fallo { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; background: #fbf9f6; color: #1c1917; font: 400 16px/1.5 Poppins, system-ui, sans-serif; text-align: center; }
+      .arranque-fallo h1 { margin: 0; font-size: 20px; font-weight: 600; }
+      .arranque-fallo p { max-width: 28rem; margin: 12px 0 24px; opacity: .8; }
+      .arranque-fallo button { border: 0; border-radius: 999px; padding: 12px 24px; background: #772aea; color: #fff; font: inherit; font-weight: 600; }
+      @keyframes arranque-gira { to { transform: rotate(360deg); } }
+      @keyframes arranque-asoma { to { opacity: .7; } }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-tema='claro']) :is(.arranque, .arranque-fallo) { background: #1a1817; color: #f5f3f0; }
+      }
+      :root[data-tema='oscuro'] :is(.arranque, .arranque-fallo) { background: #1a1817; color: #f5f3f0; }
+      @media (prefers-reduced-motion: reduce) {
+        .arranque svg { animation: arranque-asoma .2s .35s forwards; }
+      }
+    </style>
+    <style data-bloque="portada">
       /* Primer fotograma de la portada. Usa las mismas clases que el hero de
-         React y copia sus medidas. En producción la hoja de la portada llega en
-         este mismo <head> después de este bloque y gana por orden; en
-         desarrollo esa hoja la inyecta el JS, y hasta entonces estas reglas
-         sostienen el pintado para que cargar React no parezca cambiar de web.
-         Por eso aquí solo se declara lo que la hoja real también declara, con
-         los mismos valores: lo que sobrara se colaría en producción. */
+         React y copia sus medidas. La portada se pinta solo con esto, sin
+         esperar ninguna hoja externa: la real llega con React, después de este
+         bloque, y gana por orden. Por eso aquí solo se declara lo que la hoja
+         real también declara, con los mismos valores: lo que sobrara se
+         colaría en la portada ya montada. */
       .seo-shell {
         --s-bg: #fff;
         --s-linea: #e3e3e8;
@@ -155,9 +208,6 @@
         --s-entra: #c3eb89;
         --s-sale: #e27a97;
       }
-      /* Tailwind quita este margen en la hoja global, que en desarrollo llega
-         con el JS: sin esto el primer fotograma bajaba 8px y luego subía. */
-      body { margin: 0; }
       .seo-shell *, .seo-shell *::before, .seo-shell *::after { box-sizing: border-box; }
       .seo-shell .saltar-contenido { position: fixed; top: .75rem; left: .75rem; z-index: 200; transform: translateY(-180%); }
 
@@ -346,7 +396,7 @@
             "mainEntity": [
               {"@type": "Question", "name": "¿Qué es LukApp?", "acceptedAnswer": {"@type": "Answer", "text": "LukApp es una app de finanzas personales hecha para Colombia. Registras gastos e ingresos por voz, texto o foto; organizas presupuestos, metas, tarjetas y deudas; consultas a un asesor con IA y llevas finanzas compartidas en pareja o en familia."}},
               {"@type": "Question", "name": "¿LukApp es gratis?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. El plan Gratis es para siempre e incluye registro manual, por texto y por foto sin límite, 60 registros por voz y 5 consultas al asesor con IA al mes, 1 extracto PDF al mes y un espacio compartido de hasta 4 personas."}},
-              {"@type": "Question", "name": "¿Cuánto cuesta LukApp Premium?", "acceptedAnswer": {"@type": "Answer", "text": "Premium cuesta $9.900 COP al mes o $79.900 COP al año. Suma espacios compartidos ilimitados, 300 registros por voz, 60 consultas al asesor con IA y 12 extractos PDF al mes, además de recomendaciones mensuales con IA. Se paga con Wompi y no se renueva solo."}},
+              {"@type": "Question", "name": "¿Cuánto cuesta LukApp Premium?", "acceptedAnswer": {"@type": "Answer", "text": "Premium cuesta $9.900 COP al mes o $79.900 COP al año. Suma espacios compartidos ilimitados, 300 registros por voz, 60 consultas al asesor con IA y 12 extractos PDF al mes, además de recomendaciones mensuales con IA. En la web se paga con Wompi y no se renueva solo; en la app de Android es una suscripción de Google Play que se renueva hasta que la canceles."}},
               {"@type": "Question", "name": "¿Puedo registrar gastos por voz?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. Dices algo como «almuerzo de 45 mil con la tarjeta» y LukApp identifica el monto, la categoría y la cuenta del movimiento. Siempre puedes revisarlo antes de guardarlo."}},
               {"@type": "Question", "name": "¿Puedo llevar las finanzas en pareja o con mi familia?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. Creas un espacio compartido e invitas a tu pareja, tu familia o tus roomies, cada uno con su cuenta. Anotan juntos los gastos comunes, ven quién pagó y quién le debe a quién, y cada persona puede pasar su parte a sus finanzas personales."}},
               {"@type": "Question", "name": "¿Qué hace el asesor con IA?", "acceptedAnswer": {"@type": "Answer", "text": "Luki, el asesor de LukApp, responde preguntas en español sobre tus propias finanzas: cuánto puedes gastar hoy, cómo vas con tus deudas o en qué se te está yendo la plata."}},
@@ -366,21 +416,6 @@
         ]
       }
     </script>
-    <script>
-      // Google permite construir el canonical con JavaScript cuando no se
-      // puede variar el HTML de entrada por ruta; así /blog no hereda la URL de
-      // la portada.
-      // Las páginas del blog ya traen su canonical en el HTML generado.
-      (function () {
-        if (document.querySelector('link[rel="canonical"]')) return;
-        var ruta = window.location.pathname.replace(/\/+$/, '') || '/';
-        var enlace = document.createElement('link');
-        enlace.rel = 'canonical';
-        enlace.href = 'https://lukapp.app' + ruta;
-        document.head.appendChild(enlace);
-      }());
-    </script>
-
     <!-- PWA & Mobile Web App Meta -->
     <meta name="theme-color" content="#fbf9f6" />
     <meta name="theme-color" content="#2a0141" media="(prefers-color-scheme: dark)" />
@@ -394,12 +429,6 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/lukapp-icon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/lukapp-icon-192.png" />
     <link rel="manifest" href="/ecosistema.webmanifest" />
-
-    <!-- La tipografía no bloquea el primer render. Con `optional`, una red
-         lenta conserva la fuente del sistema en vez de provocar un salto. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=optional">
 
     <!-- Open Graph / Facebook
          La imagen es la tarjeta de scripts/og/tarjeta.html: el titular del hero
@@ -431,6 +460,7 @@
          clases: así la hoja de la portada lo dibuja igual que a React y el
          cambio no se nota. Sigue siendo útil sin JavaScript. -->
     <div id="root"><!--raiz-inicio-->
+      <!--espera-inicio--><div class="arranque" role="status" aria-label="Cargando LukApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg></div><!--espera-fin-->
       <div class="landing-finanzas seo-shell">
         <a class="saltar-contenido" href="#contenido-principal">Saltar al contenido principal</a>
         <header class="nav">
@@ -472,7 +502,7 @@
               </div>
               <div class="hero-tienda" id="seo-tienda">
                 <a class="insignia-google-play" href="https://play.google.com/store/apps/details?id=lukApp.App">
-                  <img src="/tiendas/google-play.png" alt="Descargar en Google Play" width="646" height="250" decoding="async" />
+                  <img src="/tiendas/google-play.webp" alt="Descargar en Google Play" width="646" height="250" decoding="async" />
                 </a>
               </div>
               <script>
@@ -560,7 +590,7 @@
             <h2>Registra gastos por voz e importa extractos bancarios</h2>
             <p>Escribe o habla de tus compras, pagos y transferencias. LukApp identifica el valor, la categoría y el comercio para que lleves el control de tus gastos sin perder tiempo. También puedes importar extractos PDF de bancos colombianos.</p>
             <h2>Presupuestos, ahorro y 4x1000 en un solo lugar</h2>
-            <p>Define límites de gasto, revisa cuánto puedes ahorrar y calcula el 4x1000 con información útil para tomar mejores decisiones. Tus datos se guardan en tu cuenta y el acceso es gratuito.</p>
+            <p>Define límites de gasto, revisa cuánto puedes ahorrar y lleva la cuenta de tu cupo exento del 4x1000 con información útil para tomar mejores decisiones. Tus datos se guardan en tu cuenta y el acceso es gratuito.</p>
             <h2>Una app para tus finanzas personales</h2>
             <p>Consulta el saldo de tus cuentas, separa tu dinero en cajitas, crea metas de ahorro y revisa tus movimientos por categoría. LukApp está pensada para personas en Colombia que quieren entender su plata con información sencilla.</p>
             <h2>Organiza ingresos, egresos y presupuestos</h2>
@@ -571,7 +601,7 @@
             <p>Pregúntale en español cuánto puedes gastar hoy, cómo vas con tus deudas o en qué se te está yendo la plata. Responde con tus propios números, no con consejos genéricos.</p>
             <h2>Planes: Gratis y Premium</h2>
             <p><strong>Gratis</strong> (gratis para siempre): registro manual, por texto y por foto del recibo, sin límite; 1 espacio compartido de hasta 4 personas; 60 registros por voz al mes; 5 consultas al asesor con IA al mes; 1 extracto bancario PDF al mes.</p>
-            <p><strong>Premium</strong> ($9.900 COP al mes o $79.900 COP al año): espacios compartidos e integrantes ilimitados; 300 registros por voz al mes; 60 consultas al asesor con IA al mes; 12 extractos bancarios PDF al mes; recomendaciones mensuales con IA. Se paga por mes o por año y no se renueva solo.</p>
+            <p><strong>Premium</strong> ($9.900 COP al mes o $79.900 COP al año): espacios compartidos e integrantes ilimitados; 300 registros por voz al mes; 60 consultas al asesor con IA al mes; 12 extractos bancarios PDF al mes; recomendaciones mensuales con IA. Se paga por mes o por año: en la web no se renueva solo, y en la app de Android Google Play lo renueva hasta que lo canceles.</p>
             <h2>Tu información financiera bajo tu control</h2>
             <p>LukApp no se conecta directamente a tu banco. Tú decides qué movimientos registrar o qué extracto PDF importar. Para usar la aplicación debes crear una cuenta o iniciar sesión, de modo que tus datos puedan acompañarte entre dispositivos.</p>
             <h2>Preguntas frecuentes sobre LukApp</h2>
@@ -580,7 +610,7 @@
             <h3>¿LukApp es gratis?</h3>
             <p>Sí. El plan Gratis es para siempre e incluye registro manual, por texto y por foto sin límite, 60 registros por voz y 5 consultas al asesor con IA al mes, 1 extracto PDF al mes y un espacio compartido de hasta 4 personas.</p>
             <h3>¿Cuánto cuesta LukApp Premium?</h3>
-            <p>Premium cuesta $9.900 COP al mes o $79.900 COP al año. Suma espacios compartidos ilimitados, 300 registros por voz, 60 consultas al asesor con IA y 12 extractos PDF al mes, además de recomendaciones mensuales con IA. Se paga con Wompi y no se renueva solo.</p>
+            <p>Premium cuesta $9.900 COP al mes o $79.900 COP al año. Suma espacios compartidos ilimitados, 300 registros por voz, 60 consultas al asesor con IA y 12 extractos PDF al mes, además de recomendaciones mensuales con IA. En la web se paga con Wompi y no se renueva solo; en la app de Android es una suscripción de Google Play que se renueva hasta que la canceles.</p>
             <h3>¿Puedo registrar gastos por voz?</h3>
             <p>Sí. Dices algo como «almuerzo de 45 mil con la tarjeta» y LukApp identifica el monto, la categoría y la cuenta del movimiento. Siempre puedes revisarlo antes de guardarlo.</p>
             <h3>¿Puedo llevar las finanzas en pareja o con mi familia?</h3>

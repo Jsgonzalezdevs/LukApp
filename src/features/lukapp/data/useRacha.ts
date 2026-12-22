@@ -19,11 +19,13 @@ export const useRacha = (
   historial: readonly Pick<Transaction, 'occurredOn'>[],
   hoy: string,
   bonos: readonly BonoRacha[] = [],
+  /** Falso mientras el libro no haya cargado: la racha saldría en cero. */
+  listo = true,
 ): Racha => {
   const anotadoHoy = useMemo(() => historial.some((m) => m.occurredOn === hoy), [historial, hoy]);
   // La clave cambia al pasar el día o al anotar el primer movimiento: ahí el
   // servidor puede aplicar un protector o liberar un premio.
-  const servidor = useRachaServidor(`${hoy}:${anotadoHoy}`);
+  const servidor = useRachaServidor(listo ? `${hoy}:${anotadoHoy}` : null);
   const info = useMemo(
     () => calcularRacha(historial, hoy, bonos, servidor.diasProtegidos),
     [historial, hoy, bonos, servidor.diasProtegidos],

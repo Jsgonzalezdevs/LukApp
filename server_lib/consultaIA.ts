@@ -98,8 +98,8 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
     return fetchConTiempoLimite(url, init, Math.min(timeoutMs, restante));
   };
   type RespuestaChat = { choices?: { message?: { content?: string } }[]; usage?: Record<string, unknown> };
-  type RespuestaGemini = { candidates?: { content?: { parts?: { text?: string }[] } }[]; usageMetadata?: Record<string, unknown> };
-  type RespuestaClaude = { content?: { text?: string }[]; usage?: Record<string, unknown> };
+  type RespuestaGemini = { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; usageMetadata?: Record<string, unknown> };
+  type RespuestaClaude = { content?: { type?: string; text?: string }[]; usage?: Record<string, unknown> };
   const groqKey = process.env.GROQ_API_KEY;
   const grokKey = process.env.GROK_API_KEY || process.env.XAI_API_KEY;
   const deepseekKey = process.env.DEEPSEEK_API_KEY;
@@ -286,7 +286,9 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
   // 5. Google Gemini
   if (!texto && geminiKey) {
     try {
-      const res = await pedir(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
+      // El alias sigue al Flash estable: con un nombre fijo, el respaldo dejó de
+      // responder cuando Google apagó ese modelo.
+      const res = await pedir(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -298,17 +300,19 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
             })),
             { role: 'user', parts: [{ text: userPrompt }] },
           ],
-          generationConfig: { maxOutputTokens: maxTokens, temperature },
+          // Los Flash actuales razonan antes de contestar y ese razonamiento cuenta
+          // en el tope: con el justo para la respuesta podían devolver vacío.
+          generationConfig: { maxOutputTokens: maxTokens + 2_000, temperature },
         }),
       });
       if (res.ok) {
         const data = (await res.json()) as RespuestaGemini;
-        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const raw = data.candidates?.[0]?.content?.parts?.filter((parte) => !parte.thought).map((parte) => parte.text ?? '').join('') || '';
         const cleaned = limpiarTextoIA(raw);
         if (cleaned) {
           texto = cleaned;
           proveedor = 'Google Gemini';
-          modelo = 'gemini-1.5-flash';
+          modelo = 'gemini-flash-latest';
           usoTokens = usoDesdeRespuestaGemini(data);
         }
       } else {
@@ -330,7 +334,9 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
           'anthropic-version': '2023-06-01',
         },
         body: JSON.stringify({
-          model: 'claude-3-5-haiku-20241022',
+          model: 'claude-haiku-5-5',
+          // Trae el razonamiento encendido; aquí se comería el tope de la respuesta.
+          thinking: { type: 'disabled' },
           system: systemPrompt,
           messages: [
             ...historialAcotado,
@@ -341,12 +347,12 @@ export async function consultarModeloIA(params: ConsultaIAParams): Promise<Consu
       });
       if (clRes.ok) {
         const data = (await clRes.json()) as RespuestaClaude;
-        const raw = data.content?.[0]?.text || '';
+        const raw = data.content?.find((bloque) => bloque.type === 'text')?.text || '';
         const cleaned = limpiarTextoIA(raw);
         if (cleaned) {
           texto = cleaned;
           proveedor = 'Claude Haiku';
-          modelo = 'claude-3-5-haiku-20241022';
+          modelo = 'claude-haiku-5-5';
           usoTokens = usoDesdeRespuestaClaude(data);
         }
       } else {

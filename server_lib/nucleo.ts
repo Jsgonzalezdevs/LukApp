@@ -296,7 +296,7 @@ export const fechaBogotaHoy = (): string => {
 export const contextoDe = async (cliente: ClienteAdmin, objetivoId: string) => {
   const { data: objetivo, error: errorObjetivo } = await cliente
     .from('perfiles')
-    .select('rol, email, usuario')
+    .select('rol, email, usuario, rol_personalizado_id')
     .eq('id', objetivoId)
     .single();
 
@@ -322,6 +322,7 @@ export const contextoDe = async (cliente: ClienteAdmin, objetivoId: string) => {
     objetivoRol: (objetivo?.rol === 'admin' ? 'admin' : 'usuario') as 'admin' | 'usuario',
     totalAdmins: count ?? 0,
     existe: objetivo !== null,
+    objetivoTieneRol: Boolean(objetivo?.rol_personalizado_id),
     objetivoEmail: objetivo?.email ?? '',
     objetivoUsuario: objetivo?.usuario ?? '',
   };

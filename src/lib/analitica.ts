@@ -65,9 +65,13 @@ export const hostDeReferente = (
   const host = url.hostname.replace(/^www\./, '').toLowerCase();
   if (host === '') return null;
 
-  // Moverse dentro del propio sitio no es una fuente de tráfico. Contarlo
-  // pondría a juliangonzalez.lat como su propio mayor referente.
-  if (host === propio.replace(/^www\./, '').toLowerCase()) return null;
+  // Moverse dentro del propio sitio, subdominios incluidos (mi.lukapp.app), no
+  // es una fuente de tráfico: LukApp saldría como su propio mayor referente.
+  const dominio = propio.replace(/^www\./, '').toLowerCase();
+  if (host === dominio || host.endsWith(`.${dominio}`)) return null;
+
+  // Es la vuelta de «Continuar con Google», no una búsqueda.
+  if (host === 'accounts.google.com') return null;
 
   return host;
 };

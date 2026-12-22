@@ -104,6 +104,15 @@ describe('useSincronizacion', () => {
     expect(viejo).not.toHaveBeenCalled();
     expect(nuevo).toHaveBeenCalledTimes(1);
   });
+  it('sin nada por subir relee cada dos minutos, no cada treinta segundos', async () => {
+    const recargar = vi.fn().mockResolvedValue(undefined);
+    renderHook(() => useSincronizacion({ activo: true, recargar, insistir: false }));
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(recargar).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(recargar).toHaveBeenCalledTimes(1);
+  });
+
   it('reintenta periódicamente una cola mientras la app permanece abierta', async () => {
     const recargar = vi.fn().mockResolvedValue(undefined);
     const { unmount } = renderHook(() => useSincronizacion({ activo: true, recargar }));

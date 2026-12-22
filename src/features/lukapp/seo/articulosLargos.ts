@@ -15,6 +15,7 @@ export const ARTICULOS_LARGOS: readonly ArticuloSeo[] = [
     slug: 'app-para-controlar-gastos',
     fecha: FECHA,
     titulo: 'App para controlar gastos: cómo elegir una que sí vas a usar',
+    tituloSeo: 'Cómo elegir una app para controlar tus gastos',
     descripcion: 'Qué debe tener una app para controlar gastos en Colombia: registro rápido, presupuestos, privacidad, pesos colombianos y un plan gratis de verdad.',
     resumen: 'Casi todo el mundo ha descargado alguna vez una app para controlar gastos y la ha abandonado a las dos semanas. El problema rara vez es la falta de funciones: es que anotar cada compra cuesta más esfuerzo del que la app devuelve. Esta guía te ayuda a elegir una que encaje con tu forma de vivir y a usarla lo suficiente para que te sirva.',
     secciones: [
@@ -51,7 +52,7 @@ export const ARTICULOS_LARGOS: readonly ArticuloSeo[] = [
       },
       {
         titulo: 'Qué hace distinta a LukApp',
-        texto: 'LukApp es una app de finanzas personales hecha en y para Colombia. Puedes decir «almuerzo de 18 mil con la tarjeta» y la app identifica el monto, la categoría y la cuenta; también puedes escribirlo como un mensaje o tomarle una foto al recibo. Si prefieres registrar un mes completo de una vez, puedes importar el extracto PDF de tu banco.\n\nAdemás de los presupuestos por categoría, tiene cajitas para apartar plata sin sacarla del banco, control de tarjetas de crédito con fecha de corte y de pago, deudas, pagos recurrentes y una calculadora del 4x1000. Luki, el asesor con inteligencia artificial, responde preguntas sobre tus propios números, como cuánto puedes gastar hoy sin afectar tus pagos.\n\nEl plan Gratis es para siempre e incluye registro manual, por texto y por foto sin límite. Funciona como app de Android desde Google Play y en cualquier celular o computador desde el navegador.',
+        texto: 'LukApp es una app de finanzas personales hecha en y para Colombia. Puedes decir «almuerzo de 18 mil con la tarjeta» y la app identifica el monto, la categoría y la cuenta; también puedes escribirlo como un mensaje o tomarle una foto al recibo. Si prefieres registrar un mes completo de una vez, puedes importar el extracto PDF de tu banco.\n\nAdemás de los presupuestos por categoría, tiene cajitas para apartar plata sin sacarla del banco, control de tarjetas de crédito con fecha de corte y de pago, deudas, pagos recurrentes y el seguimiento de tu cupo exento del 4x1000. Luki, el asesor con inteligencia artificial, responde preguntas sobre tus propios números, como cuánto puedes gastar hoy sin afectar tus pagos.\n\nEl plan Gratis es para siempre e incluye registro manual, por texto y por foto sin límite. Funciona como app de Android desde Google Play y en cualquier celular o computador desde el navegador.',
       },
     ],
     faq: [
@@ -65,7 +66,8 @@ export const ARTICULOS_LARGOS: readonly ArticuloSeo[] = [
     slug: 'organizar-gastos-en-pareja',
     fecha: FECHA,
     titulo: 'Finanzas en pareja: cómo organizar los gastos sin pelear',
-    descripcion: 'Guía práctica de finanzas en pareja: cómo dividir gastos 50/50 o proporcional, qué compartir, cómo llevar las cuentas juntos y conversar de plata sin peleas.',
+    tituloSeo: 'Finanzas en pareja: cómo dividir los gastos',
+    descripcion: 'Cómo dividir gastos en pareja, a partes iguales o según el ingreso, qué compartir, cómo llevar las cuentas juntos y hablar de plata sin peleas.',
     resumen: 'La plata es una de las principales causas de discusión en pareja, y casi nunca es por falta de dinero: es por falta de acuerdos. Organizar las finanzas en pareja no significa juntar todo en una sola cuenta. Significa decidir juntos qué se comparte, cómo se divide y cómo van a saber, sin adivinar, quién pagó qué.',
     secciones: [
       {
@@ -109,6 +111,7 @@ export const ARTICULOS_LARGOS: readonly ArticuloSeo[] = [
     slug: 'cuentas-del-hogar',
     fecha: FECHA,
     titulo: 'Cómo llevar las cuentas de la casa: guía del presupuesto del hogar',
+    tituloSeo: 'Cuentas de la casa: guía del presupuesto del hogar',
     descripcion: 'Cómo organizar las cuentas del hogar en Colombia: arriendo, servicios, mercado, imprevistos y ahorro, con un método simple para toda la familia.',
     resumen: 'Llevar las cuentas de la casa es distinto a llevar tus gastos personales: hay más personas, más pagos fijos y más imprevistos. La buena noticia es que el método es el mismo para un apartamento de dos personas que para una familia de cinco: saber cuánto entra, apartar primero lo obligatorio y darle un límite a lo demás.',
     secciones: [
@@ -143,7 +146,7 @@ export const ARTICULOS_LARGOS: readonly ArticuloSeo[] = [
       },
       {
         titulo: 'Las cuentas de la casa en LukApp',
-        texto: 'En LukApp puedes registrar los pagos que se repiten cada mes para que se anoten solos, poner un presupuesto a cada categoría y apartar plata en cajitas —por ejemplo, una para imprevistos y otra para la prima del colegio— sin sacarla del banco. El inicio te muestra el dinero disponible: tu saldo menos lo reservado y lo que tienes por pagar.\n\nSi los gastos de la casa se comparten, un espacio compartido permite que todos anoten lo que pagan y que la app calcule quién le debe a quién. El plan Gratis incluye un espacio de hasta cuatro personas.',
+        texto: 'En LukApp puedes registrar los pagos que se repiten cada mes para confirmarlos con un toque cuando llega la fecha, poner un presupuesto a cada categoría y apartar plata en cajitas —por ejemplo, una para imprevistos y otra para la prima del colegio— sin sacarla del banco. El inicio te muestra el dinero disponible: tu saldo menos lo reservado y lo que tienes por pagar.\n\nSi los gastos de la casa se comparten, un espacio compartido permite que todos anoten lo que pagan y que la app calcule quién le debe a quién. El plan Gratis incluye un espacio de hasta cuatro personas.',
       },
     ],
     faq: [
@@ -157,6 +160,7 @@ export const ARTICULOS_LARGOS: readonly ArticuloSeo[] = [
     slug: 'cuenta-exenta-4x1000',
     fecha: FECHA,
     titulo: 'Cuenta exenta del 4x1000: cómo funciona el cupo de 350 UVT',
+    tituloSeo: 'Cuenta exenta del 4x1000: cupo de 350 UVT',
     descripcion: 'Cómo funciona la exención del 4x1000 (GMF) en Colombia: el cupo mensual de 350 UVT, cuánto es en pesos en 2026 y qué cambió desde diciembre de 2024.',
     resumen: 'El gravamen a los movimientos financieros, más conocido como 4x1000, cobra $4 por cada $1.000 que mueves en ciertas operaciones. Pero cada persona tiene un cupo mensual de retiros exentos. Entender cómo funciona ese cupo, y lo que cambió desde diciembre de 2024, puede ahorrarte plata cada mes.',
     secciones: [
@@ -187,8 +191,8 @@ export const ARTICULOS_LARGOS: readonly ArticuloSeo[] = [
         ],
       },
       {
-        titulo: 'Calcula tu cupo con LukApp',
-        texto: 'LukApp tiene una calculadora del 4x1000 en la portada y dentro de la app. Te muestra cuánto pagarías en una operación y cuánto del cupo exento llevas usado en el mes, con la UVT del año. Como registras tus movimientos por cuenta, es más fácil ver cuándo te acercas al tope.\n\nEsta información es orientativa. Las condiciones de cada exención dependen de la normativa vigente y de tu entidad financiera; ante dudas, consulta con tu banco o con un profesional tributario.',
+        titulo: 'Lleva la cuenta de tu cupo en LukApp',
+        texto: 'En LukApp, la pantalla Impuesto 4x1000 te muestra cuánto del cupo exento llevas usado en el mes y, si te pasas, cuánto pagarías aproximadamente, con la UVT del año. Como registras tus movimientos por cuenta, es más fácil ver cuándo te acercas al tope.\n\nEsta información es orientativa. Las condiciones de cada exención dependen de la normativa vigente y de tu entidad financiera; ante dudas, consulta con tu banco o con un profesional tributario.',
       },
     ],
     faq: [
@@ -202,8 +206,9 @@ export const ARTICULOS_LARGOS: readonly ArticuloSeo[] = [
     slug: 'registrar-gastos-por-voz',
     fecha: FECHA,
     titulo: 'Registrar gastos por voz: la forma más rápida de llevar tus cuentas',
-    descripcion: 'Cómo funciona registrar gastos por voz con inteligencia artificial, por qué ayuda a no abandonar tu presupuesto y cómo hacerlo en LukApp en pesos colombianos.',
-    resumen: 'La razón número uno por la que la gente deja de llevar sus gastos es que anotarlos es tedioso. Registrar gastos por voz cambia eso: dices lo que compraste en una frase, como se lo contarías a un amigo, y la app hace el resto. Tres segundos en lugar de un formulario.',
+    tituloSeo: 'Registrar gastos por voz: cómo funciona',
+    descripcion: 'Cómo funciona registrar gastos por voz con inteligencia artificial, por qué ayuda a no abandonar el presupuesto y cómo hacerlo en LukApp.',
+    resumen: 'Mucha gente deja de llevar sus gastos porque anotarlos es tedioso. Registrar gastos por voz cambia eso: dices lo que compraste en una frase, como se lo contarías a un amigo, y la app hace el resto. Tres segundos en lugar de un formulario.',
     secciones: [
       {
         titulo: 'Cómo funciona',

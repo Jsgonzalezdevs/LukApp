@@ -13,6 +13,8 @@
 import { onCLS, onFCP, onINP, onLCP, onTTFB, type Metric } from 'web-vitals';
 import { VERSION } from '../version';
 import { esDominioAppPrincipal } from '../features/lukapp/lib/dominios';
+import { esPwaInstalada } from './pwaInstalada';
+import { pantallaInicial } from '../arranque/pantallaInicial';
 import { rechazoAnalitica } from './visita';
 import {
   CONEXIONES,
@@ -30,8 +32,9 @@ const RUTA = '/api/rendimiento';
 const RUTAS_INTERNAS = ['/superadmin', '/estadisticas'];
 
 /**
- * La misma decisión que toma RaizAplicacion para mostrar la portada o la app,
- * para que «portada» en el panel sea lo que de verdad se vio.
+ * La misma decisión que toma el arranque, para que «portada» en el panel sea lo
+ * que de verdad se vio. Las páginas de producto y las legales cuentan con el
+ * blog: son contenido, y sumadas a la app la harían ver más rápida de lo que es.
  */
 export const superficieDe = (
   ruta: string,
@@ -39,9 +42,8 @@ export const superficieDe = (
 ): Superficie | null => {
   const limpia = ruta.replace(/\/+$/, '') || '/';
   if (RUTAS_INTERNAS.some((r) => limpia === r || limpia.startsWith(`${r}/`))) return null;
-  if (limpia === '/blog' || limpia.startsWith('/blog/')) return 'blog';
-  if (!contexto.dominioApp && !contexto.instalada && (limpia === '/' || limpia === '/finanzas')) return 'portada';
-  return 'app';
+  const pantalla = pantallaInicial(limpia, contexto);
+  return pantalla === 'portada' || pantalla === 'app' ? pantalla : 'blog';
 };
 
 type RecursoCargado = Pick<PerformanceResourceTiming, 'name' | 'startTime' | 'encodedBodySize'>;
@@ -78,11 +80,6 @@ const conexionActual = (): Conexion | null => {
   return (CONEXIONES as readonly string[]).includes(tipo ?? '') ? (tipo as Conexion) : null;
 };
 
-const estaInstalada = (): boolean =>
-  (window as Window & { __LUKAPP_NATIVE__?: boolean }).__LUKAPP_NATIVE__ === true ||
-  window.matchMedia?.('(display-mode: standalone)').matches === true ||
-  (navigator as Navigator & { standalone?: boolean }).standalone === true;
-
 const nuevaVista = (): string => {
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
@@ -103,7 +100,7 @@ const mandar = (cuerpo: string): void => {
 };
 
 export const medirRendimiento = (): void => {
-  const instalada = estaInstalada();
+  const instalada = esPwaInstalada();
   const superficie = superficieDe(window.location.pathname, { dominioApp: esDominioAppPrincipal(), instalada });
   if (!superficie) return;
 

@@ -119,7 +119,7 @@ const sincronizar = async (clave: string) => {
  * servidor. `clave` cambia cuando conviene volver a sincronizar (otro día, o
  * ya anotó hoy): ahí se aplica un protector pendiente y se mira qué premios hay.
  */
-export const useRachaServidor = (clave: string): EstadoServidor => {
+export const useRachaServidor = (clave: string | null): EstadoServidor => {
   const [, forzar] = useState(0);
 
   useEffect(() => {
@@ -129,7 +129,7 @@ export const useRachaServidor = (clave: string): EstadoServidor => {
   }, []);
 
   useEffect(() => {
-    if (claveSincronizada === clave) return;
+    if (clave === null || claveSincronizada === clave) return;
     // Si ya hay una sincronización en curso se encadena en vez de descartarse:
     // anotar el primer movimiento del día cambia la clave justo en ese momento.
     const previa = enVuelo ?? Promise.resolve();
