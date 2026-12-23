@@ -128,6 +128,16 @@ Importar extractos sirve para traer movimientos que faltan, no para corregir un 
 - Marca qué cuentas están en una entidad financiera. Las de bajo monto (como Nequi) se marcan con el lápiz de la cuenta.`,
   },
   {
+    id: 'whatsapp',
+    claves: ['whatsapp', 'wasap', 'bot', 'chat'],
+    texto: `WHATSAPP (Más > WhatsApp):
+- Conectar mi WhatsApp > Abrir WhatsApp > enviar el mensaje que ya sale escrito. Se hace una sola vez.
+- Después se anota escribiéndole al bot («almuerzo 18 mil») o con una nota de voz. Responde qué anotó; Deshacer lo borra.
+- No hace traslados, abonos ni cambios de saldo: eso va en la app.
+- Desconectar está en la misma pantalla, o escribiendo «desconectar» en el chat.
+- Si WhatsApp no aparece en Más, todavía no está activo.`,
+  },
+  {
     id: 'ajustes',
     claves: ['categoria', 'periodo', 'quincena', 'semanal', 'dia de inicio', 'tema', 'oscuro', 'claro', 'modo', 'ocultar', 'privacidad', 'guia', 'tutorial', 'respaldo', 'copia', 'backup', 'restaurar', 'informe', 'reporte', 'nombres repetidos', 'persona', 'contacto', 'revisar movimientos', 'atajo', 'automatico', 'apple', 'iphone'],
     texto: `MÁS (ajustes y herramientas):

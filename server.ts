@@ -18,6 +18,7 @@ import { rutasExtractosVoz } from './server_lib/rutas/extractosVoz.ts';
 import { rutasAsesor } from './server_lib/rutas/asesor.ts';
 import { rutasRendimiento } from './server_lib/rutas/rendimiento.ts';
 import { rutasEventos } from './server_lib/rutas/eventos.ts';
+import { rutasWhatsapp } from './server_lib/rutas/whatsapp.ts';
 import { capturarExcepcionRuta, middlewareRegistroEventos } from './server_lib/registroEventos.ts';
 
 dotenv.config();
@@ -73,7 +74,13 @@ app.use('/api', cors({
 // fallos. Solo mira la respuesta cuando ya salió: no frena ninguna petición.
 app.use(middlewareRegistroEventos(process.env.npm_package_version ?? null));
 
-app.use('/api', rateLimiter(120, 60000));
+// Meta manda los mensajes de todas las personas desde sus mismas IP: con el
+// límite general, un rato movido dejaría a todos sin bot. Lo que cuida ese
+// webhook es la firma, y dentro cada persona tiene su propio freno.
+const limiteGeneral = rateLimiter(120, 60000);
+const limiteWhatsapp = rateLimiter(1200, 60000);
+app.use('/api', (req, res, next) =>
+  (req.path === '/whatsapp/webhook' ? limiteWhatsapp : limiteGeneral)(req, res, next));
 // Las acciones que alteran cuentas no necesitan el límite amplio del resto de
 // la API. Es una segunda barrera ante automatización y fuerza bruta.
 app.use(['/api/crear-usuario', '/api/editar-usuario', '/api/solicitudes-superadmin', '/api/superadmin/legal/terminos', '/api/superadmin/racha'], rateLimiter(12, 60000));
@@ -122,6 +129,7 @@ app.use(rutasPagosGoogle);
 app.use(rutasExtractosVoz);
 app.use(rutasRendimiento);
 app.use(rutasEventos);
+app.use(rutasWhatsapp);
 // Va al final: contesta JSON sin el texto interno y deja el motivo real en la
 // Auditoría. Sin esto Express respondía HTML con la pila del error.
 app.use(capturarExcepcionRuta);

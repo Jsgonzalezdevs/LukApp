@@ -56,6 +56,8 @@ const IGNORADAS = [
   /^\/api\/registro-eventos/,
   /^\/api\/visita$/,
   /^\/api\/rendimiento$/,
+  // Llega uno por cada «entregado» y «leído»; la ruta anota lo que importa.
+  /^\/api\/whatsapp\/webhook$/,
 ];
 
 /** Nombres legibles de las escrituras más comunes; las demás salen como «POST /api/…». */
@@ -74,6 +76,8 @@ const NOMBRES: [RegExp, string][] = [
   [/^POST \/api\/atajos\/llave$/, 'Creó una llave de atajo'],
   [/^POST \/api\/atajos\/revocar$/, 'Revocó una llave de atajo'],
   [/^POST \/api\/atajo\/movimiento$/, 'Registró un movimiento desde un atajo'],
+  [/^POST \/api\/whatsapp\/codigo$/, 'Pidió un código para WhatsApp'],
+  [/^POST \/api\/whatsapp\/desconectar$/, 'Desconectó su WhatsApp'],
   [/^POST \/api\/racha\/avisos$/, 'Cambió los avisos de racha'],
   [/^POST \/api\/pagos\/wompi\/checkout$/, 'Abrió el pago con Wompi'],
   [/^POST \/api\/pagos\/wompi\/webhook$/, 'Wompi notificó un pago'],

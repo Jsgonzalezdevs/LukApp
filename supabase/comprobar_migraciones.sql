@@ -88,7 +88,8 @@ with comprobacion(migracion, aplicada) as (values
   ('20261206120000_rendimiento_web', to_regclass('public.rendimiento_web') is not null),
   ('20261209120000_registro_eventos', to_regclass('public.registro_eventos') is not null),
   ('20261210120000_cerrar_permisos_perfiles_y_mantenimiento', not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'perfiles' and policyname = 'perfiles_editar_apodo')
-                                                             and not has_table_privilege('authenticated', 'public.perfiles', 'update'))
+                                                             and not has_table_privilege('authenticated', 'public.perfiles', 'update')),
+  ('20261223120000_whatsapp_bot', to_regclass('public.whatsapp_vinculos') is not null and to_regclass('public.whatsapp_codigos') is not null)
 )
 select migracion as falta
   from comprobacion

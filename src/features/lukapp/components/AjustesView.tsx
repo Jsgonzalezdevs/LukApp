@@ -1,7 +1,7 @@
 import { IconoSimbolo } from './IconoSimbolo';
 import React, { useState } from 'react';
 import { ChevronRight, Clock } from 'lucide-react';
-import { PANELES_AJUSTES } from '../sections';
+import { panelesVisibles } from '../lib/botWhatsapp';
 import type { PanelAjustes } from '../sections';
 import { useRecordatorioRacha } from '../data/usePreferencias';
 import { TarjetaPremium } from './TarjetaPremium';
@@ -41,6 +41,7 @@ const ICONOS: Record<PanelAjustes, string> = {
   extractos: '📥',
   revisiones: '🧭',
   atajos: '💳',
+  whatsapp: '💬',
   gmf: '🏛️',
   nombres: '👥',
   contraseña: '🔑',
@@ -52,7 +53,7 @@ const ICONOS: Record<PanelAjustes, string> = {
 /** Los bloques en que se parte la lista. Agrupar por tema hace que no haya
  * que leer las filas para encontrar una. */
 const BLOQUES: ReadonlyArray<{ titulo: string; paneles: readonly PanelAjustes[] }> = [
-  { titulo: 'Preferencias', paneles: ['categorias', 'periodo', 'atajos'] },
+  { titulo: 'Preferencias', paneles: ['categorias', 'periodo', 'whatsapp', 'atajos'] },
   { titulo: 'Tus datos', paneles: ['revisiones', 'nombres', 'respaldo'] },
   { titulo: 'Comunidad', paneles: ['funciones-solicitadas'] },
 ];
@@ -147,7 +148,7 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
         <h2 className="px-1 pb-2 text-[13px] text-[var(--fin-ink-faint)]">{bloque.titulo}</h2>
         <ul className="overflow-hidden rounded-[var(--fin-r-card)] bg-[var(--fin-card)]">
           {bloque.paneles.map((id, i) => {
-            const def = PANELES_AJUSTES.find((p) => p.id === id);
+            const def = panelesVisibles().find((p) => p.id === id);
             if (!def) return null;
             return (
               <Fila

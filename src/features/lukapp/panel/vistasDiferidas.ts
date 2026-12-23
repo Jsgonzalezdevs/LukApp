@@ -65,6 +65,8 @@ export const BuscadorMovimientos = lazy(() => import('../components/BuscadorMovi
 
 export const PanelAtajos = lazy(() => import('../components/PanelAtajos').then((modulo) => ({ default: modulo.PanelAtajos })));
 
+export const PanelWhatsapp = lazy(() => import('../components/PanelWhatsapp').then((modulo) => ({ default: modulo.PanelWhatsapp })));
+
 export const FuncionesSolicitadasView = lazy(() => import('../components/FuncionesSolicitadasView').then((modulo) => ({ default: modulo.FuncionesSolicitadasView })));
 
 export const CuentaView = lazy(() => import('../components/CuentaView').then((modulo) => ({ default: modulo.CuentaView })));

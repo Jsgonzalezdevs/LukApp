@@ -1,4 +1,5 @@
 import { PANELES_AJUSTES, type PanelAjustes, type SectionId } from '../sections';
+import { panelesVisibles } from './botWhatsapp';
 
 const EN_DINERO: readonly PanelAjustes[] = ['metas', 'extractos', 'compartido', 'dividir-cuenta', 'vaquitas', 'gmf'];
 const EN_MES: readonly PanelAjustes[] = ['recurrentes', 'forecast', 'topes'];
@@ -21,6 +22,7 @@ const ALIAS: Partial<Record<PanelAjustes, string>> = {
   gmf: 'impuesto cuatro por mil 4x1000',
   respaldo: 'backup exportar recuperar restaurar datos',
   compartido: 'pareja familia proyecto grupo',
+  whatsapp: 'bot chat mensaje nota de voz luki',
 };
 
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
@@ -29,7 +31,7 @@ export const buscarFunciones = (texto: string) => {
   const palabras = normalizar(texto).split(/\s+/).filter(Boolean);
   if (palabras.length === 0) return [];
   const funciones = [
-    ...PANELES_AJUSTES.map((p) => ({ id: p.id as string, titulo: p.label as string, ayuda: p.ayuda as string, ruta: rutaDePanel(p.id), seccion: seccionDePanel(p.id), alias: ALIAS[p.id] ?? '' })),
+    ...panelesVisibles().map((p) => ({ id: p.id as string, titulo: p.label as string, ayuda: p.ayuda as string, ruta: rutaDePanel(p.id), seccion: seccionDePanel(p.id), alias: ALIAS[p.id] ?? '' })),
     { id: 'calendario', titulo: 'Calendario financiero', ayuda: 'Pagos e ingresos futuros', ruta: '/calendario', seccion: 'mes' as const, alias: 'agenda fechas vencimientos' },
     { id: 'dinero', titulo: 'Cuentas, tarjetas y ahorros', ayuda: 'Dónde tienes tu dinero y cuánto debes', ruta: '/dinero', seccion: 'dinero' as const, alias: 'bancos efectivo billetera deudas' },
   ];

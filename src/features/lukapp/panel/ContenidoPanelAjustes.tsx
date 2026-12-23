@@ -16,7 +16,7 @@ import type { Transaction } from '../types';
 import {
   AnalistaView, BandejaRevision, CategoriasEditor, ContactosView, CuentaView, DivisionCuentasModal,
   EspaciosCompartidosView, FuncionesSolicitadasView, MetasView, PanelAtajos, PanelGmf, PanelPeriodo,
-  PanelRespaldo, PasswordRecoveryView, PresupuestosView, RecurrentesView, VaquitasModal,
+  PanelRespaldo, PanelWhatsapp, PasswordRecoveryView, PresupuestosView, RecurrentesView, VaquitasModal,
 } from './vistasDiferidas';
 
 type Fijar<T> = React.Dispatch<React.SetStateAction<T>>;
@@ -160,6 +160,8 @@ export const ContenidoPanelAjustes: React.FC<{
         />
       ) : panelAjustes === 'atajos' ? (
         <PanelAtajos />
+      ) : panelAjustes === 'whatsapp' ? (
+        <PanelWhatsapp />
       ) : panelAjustes === 'gmf' ? (
         <PanelGmf
           transacciones={transacciones}
