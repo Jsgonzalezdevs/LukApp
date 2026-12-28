@@ -6,6 +6,7 @@
  */
 import React, { useState } from 'react';
 import { type Perfil } from './tipos';
+import { ORDEN_INICIAL, siguienteOrden, type ColumnaUsuarios, type OrdenUsuarios } from './ordenarUsuarios';
 import { tokenSesion } from './sesion';
 import { obtenerSupabase } from '../../features/lukapp/data/supabase';
 import { apiUrl } from '../../lib/api';
@@ -16,6 +17,7 @@ export const useUsuariosAdmin = ({ onIniciarAsesoria, onNavigateTo }: { onInicia
   const [usuarios, setUsuarios] = useState<Perfil[]>([]);
   const [loadingUsuarios, setLoadingUsuarios] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [orden, setOrden] = useState<OrdenUsuarios>(ORDEN_INICIAL);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editando, setEditando] = useState<Perfil | null>(null);
   const [borrando, setBorrando] = useState<Perfil | null>(null);
@@ -248,6 +250,8 @@ export const useUsuariosAdmin = ({ onIniciarAsesoria, onNavigateTo }: { onInicia
     }
   };
 
+  const ordenarPor = (columna: ColumnaUsuarios) => setOrden((actual) => siguienteOrden(actual, columna));
+
   const filteredUsuarios = usuarios.filter(
     (u) =>
       u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -261,6 +265,8 @@ export const useUsuariosAdmin = ({ onIniciarAsesoria, onNavigateTo }: { onInicia
     setLoadingUsuarios,
     searchTerm,
     setSearchTerm,
+    orden,
+    ordenarPor,
     isModalOpen,
     setIsModalOpen,
     editando,

@@ -197,6 +197,18 @@ describe('SuperadminPanel', () => {
     volcar('busqueda', container);
     fireEvent.change(screen.getByPlaceholderText('Buscar por correo o usuario...'), { target: { value: '' } });
 
+    // Ordenar al tocar los títulos: abre por registro, lo más nuevo primero.
+    const correos = () => [...container.querySelectorAll('tbody tr')].map((fila) => fila.querySelector('p:last-child')!.textContent);
+    const titulo = (nombre: string) => screen.getByRole('columnheader', { name: nombre });
+    expect(correos()).toEqual(['beto@correo.co', 'ana@correo.co', 'admin@lukapp.co']);
+    expect(titulo('Registro').getAttribute('aria-sort')).toBe('descending');
+    fireEvent.click(within(titulo('Último acceso')).getByRole('button'));
+    expect(correos()).toEqual(['admin@lukapp.co', 'beto@correo.co', 'ana@correo.co']);
+    expect(titulo('Último acceso').getAttribute('aria-sort')).toBe('descending');
+    expect(titulo('Registro').getAttribute('aria-sort')).toBe('none');
+    fireEvent.click(within(titulo('Último acceso')).getByRole('button'));
+    expect(correos()).toEqual(['beto@correo.co', 'admin@lukapp.co', 'ana@correo.co']);
+
     // Crear: contraseña débil, luego una válida que el servidor rechaza.
     fireEvent.click(screen.getByRole('button', { name: /Nuevo Usuario/ }));
     expect(screen.getByText('Crear Nuevo Usuario')).toBeTruthy();

@@ -1,7 +1,7 @@
 import type { Perfil } from './superadmin.types';
 
 // El panel tiene su propia forma de rol; para exportar basta el nombre.
-type RolConNombre = { id: string; nombre: string };
+export type RolConNombre = { id: string; nombre: string };
 
 /**
  * Exporta la lista de usuarios del superadmin a un .xlsx de verdad.
@@ -28,7 +28,7 @@ export const fechaSerialExcel = (iso: string): number | null => {
   return (ms + DESFASE_COLOMBIA_MS) / 86_400_000 + 25_569;
 };
 
-const nombreRol = (perfil: Perfil, roles: RolConNombre[]): string => {
+export const nombreRol = (perfil: Perfil, roles: RolConNombre[]): string => {
   if (perfil.rol === 'admin') return 'Admin';
   if (perfil.rol_personalizado_id) {
     return roles.find((r) => r.id === perfil.rol_personalizado_id)?.nombre ?? 'Rol desconocido';

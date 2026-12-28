@@ -1,5 +1,8 @@
 import React from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
+  ChevronsUpDown,
   ShieldAlert,
   Edit2,
   Trash2,
@@ -14,8 +17,39 @@ import {
 } from 'lucide-react';
 import { type Perfil, type RolPersonalizado } from './tipos';
 import { formatearUltimoAcceso } from './formato';
+import { ordenarUsuarios, type ColumnaUsuarios, type OrdenUsuarios } from './ordenarUsuarios';
 import { type UsuariosAdmin } from './usuarios';
 import { descargarUsuariosExcel } from '../exportarUsuarios';
+
+const COLUMNAS: ReadonlyArray<{ clave: ColumnaUsuarios; titulo: string }> = [
+  { clave: 'usuario', titulo: 'Usuario' },
+  { clave: 'rol', titulo: 'Rol' },
+  { clave: 'registro', titulo: 'Registro' },
+  { clave: 'acceso', titulo: 'Último acceso' },
+];
+
+const TituloOrdenable: React.FC<{
+  titulo: string;
+  columna: ColumnaUsuarios;
+  orden: OrdenUsuarios;
+  ordenarPor: (columna: ColumnaUsuarios) => void;
+}> = ({ titulo, columna, orden, ordenarPor }) => {
+  const activa = orden.columna === columna;
+  const Flecha = !activa ? ChevronsUpDown : orden.direccion === 'asc' ? ArrowUp : ArrowDown;
+  return (
+    <th className="px-6 py-1.5" aria-sort={!activa ? 'none' : orden.direccion === 'asc' ? 'ascending' : 'descending'}>
+      <button
+        type="button"
+        onClick={() => ordenarPor(columna)}
+        title={`Ordenar por ${titulo.toLowerCase()}`}
+        className={`-mx-2 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 font-bold uppercase tracking-wider transition-colors hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 ${activa ? 'text-[var(--fin-ink)]' : ''}`}
+      >
+        {titulo}
+        <Flecha aria-hidden="true" className={`h-3 w-3 ${activa ? '' : 'opacity-50'}`} />
+      </button>
+    </th>
+  );
+};
 
 export const PestanaUsuarios: React.FC<{
   u: UsuariosAdmin;
@@ -25,7 +59,8 @@ export const PestanaUsuarios: React.FC<{
   /** Abre Auditoría con lo que hizo esta persona. Solo llega si se puede ver la auditoría. */
   verActividad?: (email: string) => void;
 }> = ({ u, roles, puede, abrirRacha, verActividad }) => {
-  const { loadingUsuarios, searchTerm, setSearchTerm, setBorrando, setImpersonando, abrirCrear, abrirEditar, filteredUsuarios } = u;
+  const { loadingUsuarios, searchTerm, setSearchTerm, setBorrando, setImpersonando, abrirCrear, abrirEditar, filteredUsuarios, orden, ordenarPor } = u;
+  const usuariosVisibles = ordenarUsuarios(filteredUsuarios, orden, roles);
 
   return (
     <div>
@@ -38,15 +73,15 @@ export const PestanaUsuarios: React.FC<{
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row">
-        {/* Exporta lo que se ve: si hay búsqueda activa, solo esas filas. */}
+        {/* Exporta lo que se ve: si hay búsqueda activa, solo esas filas, y en el orden elegido. */}
         <button
-          onClick={() => descargarUsuariosExcel(filteredUsuarios, roles)}
-          disabled={loadingUsuarios || filteredUsuarios.length === 0}
+          onClick={() => descargarUsuariosExcel(usuariosVisibles, roles)}
+          disabled={loadingUsuarios || usuariosVisibles.length === 0}
           title="Descargar correos y datos de los usuarios en Excel"
           className="flex items-center justify-center gap-2 rounded-xl border border-[var(--fin-line)] bg-[var(--fin-card)] px-4 py-2.5 text-xs font-bold text-[var(--fin-ink)] transition-colors hover:bg-[var(--fin-soft)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Download className="h-4 w-4" />
-          Exportar a Excel ({filteredUsuarios.length})
+          Exportar a Excel ({usuariosVisibles.length})
         </button>
         {puede('crear_usuario') && (
           <button
@@ -85,15 +120,14 @@ export const PestanaUsuarios: React.FC<{
             <table className="w-full text-left text-xs">
               <thead className="bg-[var(--fin-soft)]/50 text-[10px] font-bold uppercase tracking-wider text-[var(--fin-ink-soft)]">
                 <tr>
-                  <th className="px-6 py-3.5">Usuario</th>
-                  <th className="px-6 py-3.5">Rol</th>
-                  <th className="px-6 py-3.5">Registro</th>
-                  <th className="px-6 py-3.5">Último acceso</th>
+                  {COLUMNAS.map(({ clave, titulo }) => (
+                    <TituloOrdenable key={clave} columna={clave} titulo={titulo} orden={orden} ordenarPor={ordenarPor} />
+                  ))}
                   <th className="px-6 py-3.5 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--fin-line)]">
-                {filteredUsuarios.map((u) => (
+                {usuariosVisibles.map((u) => (
                   <tr key={u.id} className="transition-colors hover:bg-[var(--fin-soft)]/30">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
