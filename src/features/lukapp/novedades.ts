@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.18.1', fecha: '2026-12-28', texto: 'Por dentro: juntamos varias mejoras que veníamos preparando y dejamos LukApp lista para sus próximas funciones. Por fuera todo sigue igual; cuando estrenemos algo, te lo contamos aquí. 🦦' },
   { version: '12.18.0', fecha: '2026-12-23', texto: 'Ahora también puedes anotar por WhatsApp: escríbele al bot «almuerzo 18 mil», o mándale una nota de voz, y el gasto queda en LukApp con su categoría y su cuenta. Te responde qué anotó y, si algo quedó mal, tocas «Deshacer». Conéctalo una sola vez en Más → WhatsApp; no guardamos tu número. 💬' },
   { version: '12.17.0', fecha: '2026-12-18', texto: 'En la app de Android, LukApp ya puede anotar por ti: activa Ajustes → Registro automático y, cuando Bancolombia, Nequi, DaviPlata, Davivienda o Nu te avisen una compra, un pago o una transferencia, lo verás en Inicio listo para confirmar con el monto, el comercio y la cuenta de ese banco. Solo se leen las notificaciones de los bancos, el texto no sale de tu celular y nada se guarda hasta que lo confirmes. 🔔' },
   { version: '12.16.0', fecha: '2026-12-16', texto: 'Crear tu cuenta ahora es más rápido: en vez de buscar el enlace en el correo, escribes ahí mismo el código de 6 dígitos que te mandamos (o lo pegas, o tu celular te lo sugiere) y entras de una. Si te equivocas te lo decimos al instante, y si no te llega puedes pedir otro en un minuto. El enlace del correo sigue funcionando. ✉️' },
