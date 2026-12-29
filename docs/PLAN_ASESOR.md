@@ -6,9 +6,9 @@ ahí se marcan sus casillas y se anota la versión en la tabla.
 
 | Fase | Qué gana la persona | Dónde se toca | Estado |
 | --- | --- | --- | --- |
-| 1. Fecha de hoy | Luki sabe en qué día y mes está | Servidor | Pendiente |
+| 1. Fecha de hoy | Luki sabe en qué día y mes está | Servidor, web, Android | Publicada, v12.23.2; falta verla con la IA real |
 | 2. Datos según la pregunta | Respuestas exactas por comercio, categoría, cuenta y fechas | Servidor | Pendiente |
-| 3. Guardar 👍 y 👎 | Sabemos qué respuestas fallan y las corregimos | Servidor, web, Android, base de datos | Pendiente |
+| 3. Guardar 👍 y 👎 | Sabemos qué respuestas fallan y las corregimos | Servidor, web, Android, base de datos | En curso: el 👎 con motivo llegó en la v12.23.0 |
 | 4. Memoria con permiso | Luki recuerda lo que la persona acepta | Servidor, web, Android | Pendiente |
 | 5. Pagos que vienen | Luki avisa antes de que falte plata | Servidor | Pendiente |
 | 6. Límite gratis | Decidir con datos si 5 consultas al mes bastan | Configuración del plan | Pendiente |
@@ -32,10 +32,13 @@ desplegar el servidor. La 3 y la 4 necesitan además publicar la app de Android.
 **Problema:** las instrucciones del modelo no dicen la fecha. «¿Cuánto me queda
 este mes?» se contesta adivinando.
 
-- [ ] Agregar a las instrucciones de `server_lib/rutas/asesor.ts` la fecha de
+- [x] Agregar a las instrucciones de `server_lib/rutas/asesor.ts` la fecha de
       Bogotá, el día de la semana y los días que quedan del mes (`bogotaDate`).
-- [ ] Hacer lo mismo en `/api/finanzas-insights-ia`.
-- [ ] Probar el cambio de día: a las 8 p. m. de Colombia el servidor, en UTC, ya
+- [x] Hacer lo mismo en `/api/finanzas-insights-ia`, con fechas concretas porque
+      esas sugerencias se guardan y se leen después.
+- [x] Que el motor local de web y Android no conteste «¿cuántos días quedan del
+      mes?» como si fuera un gasto.
+- [x] Probar el cambio de día: a las 8 p. m. de Colombia el servidor, en UTC, ya
       está en mañana.
 
 **Listo cuando:** «¿qué día es hoy?» y «¿cuántos días quedan del mes?» se
@@ -71,13 +74,16 @@ documentos conserva saldos, presupuestos y gasto por categoría del mes.
 **Problema:** la valoración vive en la memoria de la pantalla y se pierde al
 cerrarla, en `AsesorView.tsx` y en `ModeloAsesor.kt`.
 
+> La v12.23.0 ya guarda el 👎 con su motivo en `registro_eventos` y se lee en la
+> Auditoría. Falta el 👍, que la valoración siga ahí al reabrir el chat y el
+> porcentaje útil. Antes de crear otra tabla, revisar si esa alcanza.
+
 - [ ] Migración: tabla de valoraciones con usuario, `idConsulta`, útil o no,
       motivo y fecha; RLS por dueño, una por respuesta y retención de 90 días,
       igual que `telemetria_ia`.
 - [ ] Incluirla en el borrado de cuenta (`server_lib/rutas/cuenta.ts`).
 - [ ] Ruta para guardar, cambiar y quitar la valoración.
-- [ ] En el 👎, preguntar el motivo con botones: «Dato equivocado», «No respondió
-      lo que pregunté», «Muy general», «Otro».
+- [x] En el 👎, preguntar el motivo con botones (v12.23.0, `src/lib/reporteAsesor.ts`).
 - [ ] Conectar web y Android.
 - [ ] Mostrar en el superadmin el porcentaje útil y los motivos.
 
@@ -143,3 +149,8 @@ este repositorio es público: se consultan en Supabase filtrando por `creado_en`
 ## Bitácora
 
 Una línea por fase cerrada: fecha, versión, qué se comprobó y qué quedó pendiente.
+
+- **2026-12-29, v12.23.2, fase 1:** pruebas de noche en Colombia, último día del
+  mes, cambio de año y febrero bisiesto. Pendiente: preguntarle a Luki en
+  producción. En Android, el arreglo del motor local llega con la próxima
+  versión de Google Play; la fecha para la IA ya les llega desde el servidor.

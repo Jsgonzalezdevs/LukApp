@@ -350,6 +350,8 @@ fun detectarMovimiento(
 }
 
 private val RE_CANCELAR = js("""^(cancelar|salir|otro tema|terminar|terminar consulta)[.!?]*$""")
+private val RE_PREGUNTA_FECHA = js("""^(y |oye |luki )*(que (dia|fecha) es( hoy)?|hoy que (dia|fecha) es|(a|en) que (dia|fecha|mes) estamos( hoy)?|en que mes vamos|cual es la fecha( de hoy)?)$""")
+private val RE_PREGUNTA_DIAS_DEL_MES = js("""^(y |oye |luki )*cuantos dias (le |me |nos )?(quedan?|faltan?)( (del?|de este|a este|al|en el|en este|este) mes| para (que )?(acabar|terminar|cerrar|se acabe|se termine|termine|acabe)( el| este)? mes| para (el )?fin de mes)$""")
 private val RE_SIN_MOVIMIENTO = js("""\b(no gaste|no pague|no compre|tengo ahorrados?|mi sueldo|gano)\b""")
 private val RE_SALUDO = js("""^(hola|buenas|buenos dias|buenas tardes|buenas noches|saludos|que tal|q tal)""")
 private val RE_QUIEN_ERES = js("""quien (eres|sos)|que eres|como te llamas""")
@@ -545,6 +547,18 @@ private fun mesAnteriorJs(anio: Int, mes: Int, dia: Int): String {
  * @param disponibleDiarioCop el disponible diario que ya calculó el motor financiero; si
  *   falta se reparte el saldo de las cuentas entre los días que quedan.
  */
+/** Origen: `lib/asesorBot.ts` (`responderFecha`). Sin esto, «¿cuántos días quedan del mes?» se buscaba como un gasto. */
+private fun responderFecha(norm: String, ahora: Instant): String? {
+    val hoy = bogotaDate(ahora)
+    if (RE_PREGUNTA_FECHA.containsMatchIn(norm)) return "Hoy es **${fechaCompleta(hoy)}**."
+    if (!RE_PREGUNTA_DIAS_DEL_MES.containsMatchIn(norm)) return null
+    return when (val dias = diasRestantesDelMes(hoy)) {
+        0 -> "Hoy es el **último día del mes**."
+        1 -> "Después de hoy queda **1 día** del mes."
+        else -> "Después de hoy quedan **$dias días** del mes."
+    }
+}
+
 fun responderAsesor(
     texto: String,
     transacciones: List<Transaccion>,
@@ -574,6 +588,7 @@ fun responderAsesor(
     if (RE_CANCELAR.containsMatchIn(norm)) {
         return AsesorResponse("Cerramos la consulta. Puedes preguntarme por tus cuentas o registrar un movimiento.", newContext, suggestions = SUGERENCIAS_FALLBACK)
     }
+    responderFecha(norm, ahora)?.let { return AsesorResponse(it, newContext) }
     // Mantener la decisión completa: dividirla puede convertir una alternativa
     // de pago en un gasto y perder la negación que aparecía antes del monto.
     val consultaSinMovimiento = esConsultaOPlan(norm) || RE_SIN_MOVIMIENTO.containsMatchIn(norm)

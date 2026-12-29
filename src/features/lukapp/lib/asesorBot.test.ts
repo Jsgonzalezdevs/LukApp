@@ -22,6 +22,27 @@ afterEach(() => {
 
 const CTX_VACIO: AsesorContext = { ultimoAsunto: null, ultimaFecha: null };
 
+describe('preguntas sobre la fecha', () => {
+  const preguntar = (texto: string) => responderAsesor(texto, [], [], {}, [], LEXICO_VACIO, CTX_VACIO).text;
+
+  it('dice el día de Colombia, también de noche', () => {
+    vi.setSystemTime(new Date('2026-12-01T01:00:00Z'));
+    expect(preguntar('¿Qué día es hoy?')).toMatch(/lunes,? 30 de noviembre de 2026/);
+    expect(preguntar('¿Cuántos días quedan del mes?')).toBe('Hoy es el **último día del mes**.');
+  });
+
+  it.each(['¿Cuántos días quedan del mes?', 'cuantos dias faltan para que se acabe el mes', '¿Cuántos días faltan para fin de mes?', 'cuantos dias quedan de este mes'])('cuenta los días que quedan: «%s»', (texto) => {
+    expect(preguntar(texto)).toBe('Después de hoy quedan **11 días** del mes.');
+  });
+
+  it('no deja a medias una pregunta que pide algo más que la fecha', () => {
+    const compuesta = preguntar('¿Cuántos días quedan del mes y cuánto llevo en comida?');
+    expect(compuesta).toContain('**11 días**');
+    expect(compuesta).toContain('Por otro lado');
+    expect(preguntar('¿Cuánto me queda este mes?')).not.toMatch(/días/);
+  });
+});
+
 describe('consultas con montos no son movimientos', () => {
   const consulta = 'Mira que tengo una Deuda de mi tarjeta de credito, actualmente trabajo, gano un minimo, quiero saber si me recomiendas pagar la tarjeta con lo que tengo de ahorros para una macbook o si mejor pago como 70000 que es mensualmente (Pero mi contrato termina en enero)';
 

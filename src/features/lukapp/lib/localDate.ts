@@ -134,6 +134,22 @@ export const monthLabel = (isoDate: string): string => {
   return `${MONTHS_LONG[m - 1]} ${y}`;
 };
 
+const FECHA_COMPLETA = new Intl.DateTimeFormat('es-CO', {
+  timeZone: 'UTC',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/** "martes, 29 de diciembre de 2026". */
+export const fechaCompleta = (isoDate: string): string =>
+  FECHA_COMPLETA.format(new Date(`${isoDate}T00:00:00Z`));
+
+/** Días que faltan para acabar el mes, sin contar el de la fecha: 0 el último día. */
+export const diasRestantesDelMes = (isoDate: string): number =>
+  daysBetween(isoDate, `${shiftMonth(isoDate.slice(0, 7), 1)}-01`) - 1;
+
 /** 'YYYY-MM' key, for filtering a month's transactions. */
 export const monthKey = (isoDate: string): string => isoDate.slice(0, 7);
 

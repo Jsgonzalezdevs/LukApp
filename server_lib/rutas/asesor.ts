@@ -17,6 +17,7 @@ import { RESPUESTA_TEMA_TECNICO, clasificarAlcanceAsesor } from '../../src/lib/a
 import { bogotaDate } from '../../src/features/lukapp/lib/localDate.ts';
 import { buscarContextoDocumentalIA, envolverContextoDocumentalIA } from '../contextoDocumentalIA.ts';
 import { consultarModeloIA } from '../consultaIA.ts';
+import { contextoFechaIA } from '../fechaAsesor.ts';
 import { consumirCupo, devolverCupo, estadoPlanDe } from '../planes.ts';
 import { crearRutasConocimientoIA } from '../rutasConocimientoIA.ts';
 import { detectarHallazgos, elegirHallazgo, esCharlaBreve, hallazgoDePregunta, seguimientosDeRespaldo } from '../hallazgoAsesor.ts';
@@ -475,10 +476,13 @@ rutasAsesor.post('/api/asesor-ia', async (req, res) => {
     : undefined;
   const guiaDetallada = guiaLukAppPara(`${preguntaParaModelo}\n${String(ultimoDelUsuario?.content ?? ultimoDelUsuario?.text ?? '').slice(0, 300)}`);
 
+  // Una sola lectura: el texto se arma dos veces y no puede cambiar de día entre una y otra.
+  const fechaDeHoy = contextoFechaIA();
   const armarSystemPrompt = (contextoParaModelo: string) => `Eres Luki, un asesor financiero personal experto para Colombia dentro de LukApp: un amigo contador cercano, confiable y profesional.
 Tu tono es cálido, humano, empático, claro y directo. Habla como un buen amigo que sabe de finanzas, sin sonar robótico, frío ni regañón.
 IDIOMA OBLIGATORIO: Responde SIEMPRE 100% en ESPAÑOL (español de Colombia / latinoamericano). NUNCA respondas ni pienses en inglés.
 ESTILO DIRECTO: NO incluyas etiquetas <think>, monólogos internos, introducciones ni explicaciones de tu proceso de pensamiento. Ve directo a la respuesta en español.
+${fechaDeHoy}
 Tienes acceso al expediente financiero real del usuario:
 ${contextoParaModelo}
 ${memoriaParaModelo ? `
@@ -914,6 +918,7 @@ rutasAsesor.post('/api/finanzas-insights-ia', async (req, res) => {
   }
 
   const systemPrompt = `Eres el asesor financiero personal y proactivo de una persona en Colombia dentro de LukApp.
+${contextoFechaIA()}
 Recibes un expediente financiero detallado, construido desde el historial completo de ESA persona: movimientos recientes, tendencias de todos los meses, cuentas, deudas, tarjetas, metas, presupuestos y pagos recurrentes.
 Analiza solo la información suministrada. No inventes cifras ni asumas movimientos que no aparecen. Si faltan datos, dilo con claridad. Genera entre 2 y 4 sugerencias concretas, personalizadas y accionables, sin necesidad de que la persona pregunte por chat.
 
@@ -931,7 +936,8 @@ Reglas obligatorias:
 2. Menciona evidencia concreta cuando exista (fecha, categoría, monto, cuota o tendencia), pero no repitas datos innecesarios.
 3. Prioriza riesgos de liquidez, pagos próximos, deudas, metas atrasadas, presupuestos y hábitos recurrentes antes que consejos genéricos.
 4. Tono directo, empático y colombiano. Máximo 36 palabras por detalle.
-5. No recomiendes inversiones de alto riesgo ni prometas resultados.`;
+5. No recomiendes inversiones de alto riesgo ni prometas resultados.
+6. Estas sugerencias se guardan y se leen después: escribe fechas concretas («el 5 de enero»), nunca «hoy», «mañana» ni «quedan 3 días».`;
 
   // El perfil entero pesaba ~7.000 tokens: casi toda la cuota por minuto de
   // Groq en una recomendación que nadie pidió por chat.

@@ -50,6 +50,19 @@ class AsesorBotTest {
     private fun assertMatch(patron: String, texto: String) =
         assertTrue("«$texto» no calza con /$patron/i", Regex(patron, RegexOption.IGNORE_CASE).containsMatchIn(texto))
 
+    // ── preguntas sobre la fecha ────────────────────────────────────────────
+
+    @Test
+    fun `dice la fecha de Colombia y los dias que quedan del mes`() {
+        assertEquals("Hoy es **jueves, 20 de agosto de 2026**.", preguntar("¿Qué día es hoy?").text)
+        for (texto in listOf("¿Cuántos días quedan del mes?", "cuantos dias faltan para que se acabe el mes", "¿Cuántos días faltan para fin de mes?")) {
+            assertEquals("Después de hoy quedan **11 días** del mes.", preguntar(texto).text)
+        }
+        // 8 p. m. del 30 de noviembre en Bogotá: en UTC ya es diciembre.
+        val noche = responderAsesor("¿Cuántos días quedan del mes?", emptyList(), emptyList(), emptyMap(), emptyList(), LEXICO_VACIO, CTX_VACIO, ahora = Instant.parse("2026-12-01T01:00:00Z"))
+        assertEquals("Hoy es el **último día del mes**.", noche.text)
+    }
+
     // ── consultas con montos no son movimientos ─────────────────────────────
 
     private val consultaLarga = "Mira que tengo una Deuda de mi tarjeta de credito, actualmente trabajo, gano un minimo, quiero saber si me recomiendas pagar la tarjeta con lo que tengo de ahorros para una macbook o si mejor pago como 70000 que es mensualmente (Pero mi contrato termina en enero)"

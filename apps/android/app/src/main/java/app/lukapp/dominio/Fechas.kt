@@ -105,5 +105,15 @@ fun monthKeyLabel(mes: String): String = monthLabel(mes)
 /** Origen: `lib/localDate.ts` (`monthKeyShort`). */
 fun monthKeyShort(mes: String): String = mesCorto(mes.split("-")[1].toInt())
 
+private val DIAS_SEMANA = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+/** Origen: `lib/localDate.ts` (`fechaCompleta`). "martes, 29 de diciembre de 2026". */
+fun fechaCompleta(isoDate: String): String = deIso(isoDate).let {
+    "${DIAS_SEMANA[it.dayOfWeek.value - 1]}, ${it.dayOfMonth} de ${mesLargo(it.monthValue)} de ${it.year}"
+}
+
+/** Origen: `lib/localDate.ts` (`diasRestantesDelMes`). Sin contar el de la fecha: 0 el último día. */
+fun diasRestantesDelMes(isoDate: String): Int = daysBetween(isoDate, "${shiftMonth(isoDate.take(7), 1)}-01") - 1
+
 /** «17 nov 2026»: el día completo, para campos de fecha. */
 fun fechaLarga(isoDate: String): String = partesFecha(isoDate).let { (y, m, d) -> "$d ${mesCorto(m)} $y" }

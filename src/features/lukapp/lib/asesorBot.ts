@@ -10,7 +10,7 @@ import { analizarTopesRenta } from './tributarioColombia';
 import { UVT_POR_DEFECTO } from './gmf';
 import { continuarDeuda, esFraseDeSituacion, type ConversacionDeuda, type OpcionesDeuda } from './conversacionDeuda';
 import { promedioMensual, serieMensual, ultimosMeses } from './tendencias';
-import { bogotaDate, shiftMonth } from './localDate';
+import { bogotaDate, diasRestantesDelMes, fechaCompleta, shiftMonth } from './localDate';
 
 export interface AsesorContext {
   ultimoAsunto: string | null;
@@ -315,6 +315,24 @@ export const detectarMovimiento = (
   return { intent, newContext, propuesta: null };
 };
 
+// Anclados a la frase entera: una pregunta que pide algo más que la fecha sigue
+// su camino y no se contesta a medias.
+const PREGUNTA_FECHA = /^(y |oye |luki )*(que (dia|fecha) es( hoy)?|hoy que (dia|fecha) es|(a|en) que (dia|fecha|mes) estamos( hoy)?|en que mes vamos|cual es la fecha( de hoy)?)$/;
+const PREGUNTA_DIAS_DEL_MES = /^(y |oye |luki )*cuantos dias (le |me |nos )?(quedan?|faltan?)( (del?|de este|a este|al|en el|en este|este) mes| para (que )?(acabar|terminar|cerrar|se acabe|se termine|termine|acabe)( el| este)? mes| para (el )?fin de mes)$/;
+
+/**
+ * Sin esto, «¿cuántos días quedan del mes?» entraba por «cuánto» y se buscaba
+ * como si fuera un gasto: «no has gastado nada en Cuántos quedan del mes».
+ */
+function responderFecha(norm: string, ahora: Date = new Date()): string | null {
+  const hoy = bogotaDate(ahora);
+  if (PREGUNTA_FECHA.test(norm)) return `Hoy es **${fechaCompleta(hoy)}**.`;
+  if (!PREGUNTA_DIAS_DEL_MES.test(norm)) return null;
+  const dias = diasRestantesDelMes(hoy);
+  if (dias === 0) return 'Hoy es el **último día del mes**.';
+  return dias === 1 ? 'Después de hoy queda **1 día** del mes.' : `Después de hoy quedan **${dias} días** del mes.`;
+}
+
 export function responderAsesor(
   texto: string,
   transacciones: readonly Transaction[],
@@ -342,6 +360,8 @@ export function responderAsesor(
   if (/^(cancelar|salir|otro tema|terminar|terminar consulta)[.!?]*$/.test(norm)) {
     return { text: 'Cerramos la consulta. Puedes preguntarme por tus cuentas o registrar un movimiento.', newContext, suggestions: SUGERENCIAS_FALLBACK };
   }
+  const fecha = responderFecha(norm);
+  if (fecha) return { text: fecha, newContext };
   // Mantener la decisión completa: dividirla puede convertir una alternativa
   // de pago en un gasto y perder la negación que aparecía antes del monto.
   const consultaSinMovimiento = esConsultaOPlan(norm) || /\b(no gaste|no pague|no compre|tengo ahorrados?|mi sueldo|gano)\b/.test(norm);
