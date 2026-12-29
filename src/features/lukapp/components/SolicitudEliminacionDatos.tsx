@@ -13,7 +13,19 @@ const TIPOS_DE_DATO = [
   'Archivos y extractos importados',
 ] as const;
 
-type Alcance = 'total' | 'parcial';
+type Alcance = 'cuenta' | 'total' | 'parcial';
+
+const SOLICITUD: Record<Alcance, string> = {
+  cuenta: 'Eliminar mi cuenta de LukApp y todos los datos asociados a ella.',
+  total: 'Eliminar todos mis datos de LukApp y conservar mi cuenta activa.',
+  parcial: 'Eliminar solo una parte de mis datos y conservar mi cuenta activa.',
+};
+
+/**
+ * Google Play exige un enlace para pedir el borrado de la cuenta sin volver a
+ * instalar la app: `/eliminar-datos#cuenta` abre la página con eso ya elegido.
+ */
+const alcanceInicial = (): Alcance => (window.location.hash === '#cuenta' ? 'cuenta' : 'total');
 
 const enlaceDeCorreo = ({ correo, alcance, tipos, detalle }: {
   correo: string;
@@ -21,30 +33,30 @@ const enlaceDeCorreo = ({ correo, alcance, tipos, detalle }: {
   tipos: string[];
   detalle: string;
 }): string => {
-  const alcanceTexto = alcance === 'total'
-    ? 'Eliminar todos mis datos de LukApp y conservar mi cuenta activa.'
-    : 'Eliminar solo una parte de mis datos y conservar mi cuenta activa.';
-  const datosSolicitados = alcance === 'total'
-    ? 'Todos los datos asociados a mi uso de LukApp.'
-    : tipos.join(', ');
+  const asunto = alcance === 'cuenta' ? 'Solicitud de eliminación de cuenta — LukApp' : 'Solicitud de eliminación de datos — LukApp';
+  const datosSolicitados = alcance === 'parcial'
+    ? tipos.join(', ')
+    : 'Todos los datos asociados a mi uso de LukApp.';
   const cuerpo = [
-    'Solicitud de eliminación de datos — LukApp',
+    asunto,
     '',
     `Correo para responder: ${correo}`,
-    `Solicitud: ${alcanceTexto}`,
+    `Solicitud: ${SOLICITUD[alcance]}`,
     `Datos que deseo eliminar: ${datosSolicitados}`,
     detalle ? `Detalle adicional: ${detalle}` : '',
     '',
-    'Entiendo que esta solicitud no elimina mi cuenta.',
+    alcance === 'cuenta'
+      ? 'Entiendo que esta solicitud elimina mi cuenta y que no se puede deshacer.'
+      : 'Entiendo que esta solicitud no elimina mi cuenta.',
   ].filter(Boolean).join('\n');
 
-  return `mailto:${CORREO_PROTECCION_DATOS}?subject=${encodeURIComponent('Solicitud de eliminación de datos — LukApp')}&body=${encodeURIComponent(cuerpo)}`;
+  return `mailto:${CORREO_PROTECCION_DATOS}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 };
 
 /** Página pública: evita requerir acceso a la cuenta para ejercer este derecho. */
 export const SolicitudEliminacionDatos: React.FC = () => {
   const [correo, setCorreo] = useState('');
-  const [alcance, setAlcance] = useState<Alcance>('total');
+  const [alcance, setAlcance] = useState<Alcance>(alcanceInicial);
   const [tipos, setTipos] = useState<string[]>([]);
   const [detalle, setDetalle] = useState('');
   const [error, setError] = useState('');
@@ -86,9 +98,9 @@ export const SolicitudEliminacionDatos: React.FC = () => {
             <span className="inline-flex items-center gap-2 rounded-full bg-[#772aea]/10 px-3 py-1.5 text-xs font-bold text-[#772aea]">
               <ShieldCheck size={14} aria-hidden /> Control de tus datos
             </span>
-            <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-5xl">Solicita eliminar tus datos</h1>
+            <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-5xl">Solicita eliminar tu cuenta o tus datos</h1>
             <p className="mt-4 text-base leading-7 text-[#6b6560]">
-              Puedes pedir que eliminemos una parte o todos tus datos de LukApp sin borrar tu cuenta.
+              Puedes pedir que eliminemos tu cuenta de LukApp con todo lo que tiene, o solo tus datos y conservar la cuenta.
               Esta página es pública: no necesitas iniciar sesión para usarla.
             </p>
           </div>
@@ -114,7 +126,12 @@ export const SolicitudEliminacionDatos: React.FC = () => {
 
             <fieldset>
               <legend className="text-sm font-bold">¿Qué quieres eliminar?</legend>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <label className={`cursor-pointer rounded-2xl border p-4 transition ${alcance === 'cuenta' ? 'border-[#772aea] bg-[#772aea]/5 ring-2 ring-[#772aea]/10' : 'border-[#e5ded5] hover:bg-[#fbf9f6]'}`}>
+                  <input className="sr-only" type="radio" name="alcance" value="cuenta" checked={alcance === 'cuenta'} onChange={() => setAlcance('cuenta')} />
+                  <span className="block text-sm font-bold">Mi cuenta completa</span>
+                  <span className="mt-1 block text-xs leading-5 text-[#6b6560]">Eliminaremos tu cuenta de LukApp y todos sus datos.</span>
+                </label>
                 <label className={`cursor-pointer rounded-2xl border p-4 transition ${alcance === 'total' ? 'border-[#772aea] bg-[#772aea]/5 ring-2 ring-[#772aea]/10' : 'border-[#e5ded5] hover:bg-[#fbf9f6]'}`}>
                   <input className="sr-only" type="radio" name="alcance" value="total" checked={alcance === 'total'} onChange={() => setAlcance('total')} />
                   <span className="block text-sm font-bold">Todos mis datos</span>
@@ -154,7 +171,11 @@ export const SolicitudEliminacionDatos: React.FC = () => {
             </label>
 
             <div className="rounded-2xl bg-[#f4f0eb] p-4 text-sm leading-6 text-[#514b46]">
-              <strong className="text-[#1c1917]">Tu cuenta seguirá activa.</strong> Esta solicitud elimina datos, no tu cuenta. Si necesitas eliminar la cuenta completa, puedes hacerlo desde los ajustes de LukApp.
+              {alcance === 'cuenta' ? (
+                <><strong className="text-[#1c1917]">Esto no se puede deshacer.</strong> Escríbenos desde el correo de tu cuenta para saber que eres tú. Si todavía tienes LukApp, también puedes eliminarla al instante en Más → Cuenta → Eliminar cuenta.</>
+              ) : (
+                <><strong className="text-[#1c1917]">Tu cuenta seguirá activa.</strong> Esta solicitud elimina datos, no tu cuenta. Si quieres eliminarla también, elige «Mi cuenta completa».</>
+              )}
             </div>
 
             {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:bg-red-500/10 dark:text-red-300" role="alert">{error}</p>}

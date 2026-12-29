@@ -7,7 +7,10 @@ plugins {
 }
 
 // La versión sale de src/version.ts para que web y Android nunca digan cosas distintas.
-val versionLukApp: String = rootDir.resolve("../../src/version.ts").readText()
+// Se lee con `providers` y no con readText(): así la caché de configuración sabe que depende de estos archivos. Con
+// readText() un AAB con código nuevo salió numerado con la versión anterior, y Play lo habría rechazado o confundido.
+fun leer(ruta: String): String? = providers.fileContents(layout.settingsDirectory.file(ruta)).asText.orNull
+val versionLukApp: String = leer("../../src/version.ts")!!
     .let { Regex("""export const VERSION = '(\d+\.\d+\.\d+)'""").find(it)!!.groupValues[1] }
 
 // Mismo esquema que la app Expo (10.14.0 → 1014000) para que Play acepte la nativa como actualización.
@@ -17,14 +20,14 @@ val codigoVersion: Int = versionLukApp.split(".").map(String::toInt)
 // Los valores públicos (URL de Supabase, clave publishable, client id web de Google) se
 // leen fuera del repositorio: lukapp.properties primero y, si falta, el .env de la app Expo.
 val configuracion = Properties().apply {
-    rootDir.resolve("../mobile/.env").takeIf { it.exists() }?.readLines()?.forEach { linea ->
+    leer("../mobile/.env")?.lines()?.forEach { linea ->
         val (clave, valor) = linea.split("=", limit = 2).takeIf { it.size == 2 } ?: return@forEach
         when (clave.trim()) {
             "EXPO_PUBLIC_SUPABASE_URL" -> setProperty("SUPABASE_URL", valor.trim())
             "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -> setProperty("SUPABASE_KEY", valor.trim())
         }
     }
-    rootDir.resolve("lukapp.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    leer("lukapp.properties")?.let { load(it.reader()) }
 }
 fun config(clave: String, porDefecto: String = ""): String =
     (System.getenv("LUKAPP_$clave") ?: configuracion.getProperty(clave) ?: porDefecto)

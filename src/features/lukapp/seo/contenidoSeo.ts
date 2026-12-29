@@ -263,8 +263,8 @@ export const paginasLegales = (): PaginaSeo[] => {
     descripcion: 'Términos y condiciones, política de privacidad y uso de datos de LukApp, la app de finanzas personales para Colombia.',
   };
   const eliminar = {
-    titulo: 'Solicita eliminar tus datos | LukApp',
-    descripcion: 'Pide que eliminemos una parte o todos tus datos de LukApp sin borrar tu cuenta. No necesitas iniciar sesión.',
+    titulo: 'Solicita eliminar tu cuenta o tus datos | LukApp',
+    descripcion: 'Pide que eliminemos tu cuenta de LukApp, o solo una parte o todos tus datos. No necesitas iniciar sesión.',
   };
   return [
     {
@@ -274,7 +274,7 @@ export const paginasLegales = (): PaginaSeo[] => {
     },
     {
       ruta: '/eliminar-datos', ...eliminar, tipoOg: 'website', cuerpoSeo: false,
-      interiorHtml: '<h1>Solicita eliminar tus datos</h1><p class="seo-resumen">Puedes pedir que eliminemos una parte o todos tus datos de LukApp sin borrar tu cuenta. Esta página es pública: no necesitas iniciar sesión para usarla.</p>',
+      interiorHtml: '<h1>Solicita eliminar tu cuenta o tus datos</h1><p class="seo-resumen">Puedes pedir que eliminemos tu cuenta de LukApp con todo lo que tiene, o solo tus datos y conservar la cuenta. Esta página es pública: no necesitas iniciar sesión para usarla.</p>',
       datos: paginaWeb('/eliminar-datos', eliminar.titulo, eliminar.descripcion),
     },
   ];

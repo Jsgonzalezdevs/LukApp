@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.22.3', fecha: '2026-12-29', texto: '¿Ya no tienes la app y quieres irte del todo? Ahora puedes pedir que borremos tu cuenta completa desde lukapp.app/eliminar-datos, sin instalar nada ni iniciar sesión. Antes ahí solo podías pedir que borráramos tus datos. 🔐' },
   { version: '12.22.2', fecha: '2026-12-29', texto: 'Por dentro: un ajuste pequeño en nuestras notas de trabajo. Por fuera todo sigue igual. 🦦' },
   { version: '12.22.1', fecha: '2026-12-29', texto: 'Por dentro: ordenamos lo que sigue para que Luki te conozca mejor y te responda con más precisión. Por fuera todo sigue igual; cuando estrenemos algo, te lo contamos aquí. 🦦' },
   { version: '12.22.0', fecha: '2026-12-29', texto: 'Pregúntale a Luki «¿cuánta plata tengo hoy?» y ahora sí te contesta eso: el total y cuánto hay en cada cuenta y en cada ahorro, con los mismos saldos que ves en Dinero. Antes te mostraba los ingresos y gastos de todo tu historial. 🦦' },
