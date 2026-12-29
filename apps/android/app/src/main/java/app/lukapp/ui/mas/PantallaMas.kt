@@ -27,8 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.lukapp.BuildConfig
 import app.lukapp.ui.acceso.SelectorTema
 import app.lukapp.ui.comun.Emoji
 import app.lukapp.ui.comun.pulsable
@@ -153,6 +156,11 @@ fun PantallaMas(
                 Fila("👋", "Cerrar sesión", null, linea = false, colorTitulo = c.salio, alPulsar = alCerrarSesion) {}
             }
         }
+        // Igual que AjustesView.tsx: la versión a mano, sin entrar a Cuenta.
+        Text(
+            "LukApp v${BuildConfig.VERSION_NAME.removePrefix("v").removeSuffix("-debug")}", Modifier.fillMaxWidth(),
+            style = LukApp.tipo.xs.copy(fontSize = 11.sp), color = c.inkFaint, textAlign = TextAlign.Center,
+        )
     }
 }
 

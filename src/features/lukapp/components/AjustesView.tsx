@@ -5,6 +5,7 @@ import { panelesVisibles } from '../lib/botWhatsapp';
 import type { PanelAjustes } from '../sections';
 import { useRecordatorioRacha } from '../data/usePreferencias';
 import { TarjetaPremium } from './TarjetaPremium';
+import { VERSION_ETIQUETA } from '../../../version';
 
 interface AjustesViewProps {
   onBuscarFunciones?: () => void;
@@ -415,6 +416,9 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
         ) : null}
       </div>
     </section>
+
+    {/* A mano sin entrar a Cuenta: es lo primero que se pregunta en un reporte. */}
+    <p className="text-center text-[11px] tabular-nums text-[var(--fin-ink-faint)]">LukApp {VERSION_ETIQUETA}</p>
   </div>
   );
 };

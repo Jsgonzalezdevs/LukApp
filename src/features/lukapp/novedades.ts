@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.20.2', fecha: '2026-12-29', texto: '¿Qué versión de LukApp tienes? Ahora la ves en letra pequeña al final de Más, sin tener que entrar a tu cuenta. Si algo falla y nos escribes, ese número nos ayuda a encontrar el problema más rápido. 🔎' },
   { version: '12.20.1', fecha: '2026-12-29', texto: 'El panel de superadmin estrena menú: las secciones ya no se amontonan en una fila que había que deslizar. En computador están a un lado, ordenadas por grupos, y en celular se abren desde un solo botón. 🗂️' },
   { version: '12.20.0', fecha: '2026-12-29', texto: 'El panel de superadmin ahora abre con un Resumen: cuántos usuarios hay en total, cuántos usaron LukApp en los últimos 30 días, cuántos son nuevos y cuántos tienen Premium, además de los movimientos anotados, las preguntas a Luki, las visitas y los fallos. Toca una cifra para ver su detalle. 📊' },
   { version: '12.19.1', fecha: '2026-12-29', texto: '¿Prestas tu celular o lo comparten en casa? Ahora, cuando alguien más entra con su cuenta en el mismo aparato, LukApp empieza de cero para esa persona: ve su propia bienvenida y no hereda tus ajustes. Y cuando tú vuelves a entrar, los tuyos regresan contigo. 📱' },
