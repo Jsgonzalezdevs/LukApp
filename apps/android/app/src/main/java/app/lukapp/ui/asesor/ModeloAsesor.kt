@@ -128,10 +128,14 @@ class ModeloAsesor(
     private var memoria = emptyList<ClienteAsesor.DatoMemoria>()
     private var recordar = true
     private val candado = Mutex()
+    /** El id con que quedó guardado cada mensaje de la pantalla. Lo que se habla sin cuenta no está aquí. */
+    private val idsGuardados = mutableMapOf<String, String>()
 
     /** Insignia «Premium» del encabezado. Va ANTES del `init`: sin sesión la consulta termina al instante y la escribe. */
     val premium = MutableStateFlow(false)
     val valoraciones = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    /** Las que llegaron con la conversación guardada: al reabrirla, la pantalla no debe saltar hasta un 👎 viejo. */
+    val valoracionesPrevias = MutableStateFlow<Set<String>>(emptySet())
     /** Cómo va el reporte de cada respuesta marcada con 👎. Sin entrada: todavía no eligió motivo. */
     val reportes = MutableStateFlow<Map<String, EstadoReporte>>(emptyMap())
     /** Lo que Luki cuenta al abrir, antes de que la persona escriba (v11.16.0). Vacío si no hay sesión o falló. */
@@ -180,7 +184,9 @@ class ModeloAsesor(
                 }
                 // Con lo visual dentro: así el historial y el SuperAdmin conservan la vista.
                 val texto = if (m.esUsuario) m.texto else serializarRespuestaVisual(RespuestaVisualAsesor(m.texto, m.bloques, m.sugerencias, m.hallazgo))
-                if (cliente.guardarMensaje(id, !m.esUsuario, texto, m.proveedor)) {
+                val guardado = cliente.guardarMensaje(id, !m.esUsuario, texto, m.proveedor)
+                if (guardado != null) {
+                    if (guardado.isNotEmpty()) idsGuardados[m.id] = guardado
                     val ahora = java.time.Instant.now().toString()
                     conversaciones.update { l -> l.map { if (it.id == id) it.copy(actualizadoEn = ahora) else it }.sortedByDescending { it.actualizadoEn } }
                 }
@@ -206,6 +212,10 @@ class ModeloAsesor(
                         bloques = visual?.bloques.orEmpty(), hallazgo = visual?.hallazgo,
                     )
                 }
+                valoraciones.value = guardados.mapNotNull { g -> g.util?.let { g.id to it } }.toMap()
+                valoracionesPrevias.value = valoraciones.value.keys
+                reportes.value = guardados.filter { it.util == false && it.conMotivo }.associate { it.id to EstadoReporte.ENVIADO }
+                guardados.forEach { idsGuardados[it.id] = it.id }
                 escribiendoId.value = null
                 conversacionId.value = c.id; recordar = c.recordar; contexto = AsesorContext(); historialAbierto.value = false
                 // Aquí no están las cuentas: la consulta en curso se rehace al enviar el próximo mensaje.
@@ -223,8 +233,27 @@ class ModeloAsesor(
         viewModelScope.launch { conexion.value = if (cliente.disponible()) ConexionIA.EN_LINEA else ConexionIA.LOCAL }
     }
 
-    /** Útil (true) / no útil (false) por mensaje. Vive solo en pantalla; lo que se envía es el reporte, con [reportar]. */
-    fun valorar(id: String, util: Boolean) = valoraciones.update { if (it[id] == util) it - id else it + (id to util) }
+    /**
+     * Útil (true) / no útil (false) por mensaje; tocar el mismo la quita. Queda guardada con la conversación: el [candado]
+     * hace que espere a que la respuesta termine de guardarse y que dos toques seguidos lleguen en orden.
+     */
+    fun valorar(id: String, util: Boolean) {
+        val anterior = valoraciones.value[id]
+        val nueva = util.takeIf { it != anterior }
+        fun poner(m: Map<String, Boolean>, v: Boolean?) = if (v == null) m - id else m + (id to v)
+        valoraciones.update { poner(it, nueva) }
+        valoracionesPrevias.update { it - id }
+        reportes.update { if (it[id] == EstadoReporte.ENVIANDO) it else it - id }
+        viewModelScope.launch {
+            candado.withLock {
+                val guardado = idsGuardados[id] ?: return@withLock
+                if (cliente.valorar(guardado, nueva)) return@withLock
+                // Si entretanto cambió de opinión, manda el último toque.
+                valoraciones.update { if (it[id] == nueva) poner(it, anterior) else it }
+                toast.value = "No se pudo guardar tu valoración."
+            }
+        }
+    }
 
     /** Manda al equipo la respuesta marcada con 👎, con la pregunta que la originó. */
     fun reportar(id: String, motivo: MotivoReporte) {
@@ -234,7 +263,8 @@ class ModeloAsesor(
         val pregunta = l.subList(0, i).lastOrNull { it.esUsuario }?.texto
         reportes.update { it + (id to EstadoReporte.ENVIANDO) }
         viewModelScope.launch {
-            val ok = cliente.reportar(motivo, pregunta, l[i].texto)
+            // Con el candado: el 👎 pudo quedar en camino y su motivo tiene que llegar después.
+            val ok = candado.withLock { cliente.reportar(motivo, pregunta, l[i].texto, idsGuardados[id]) }
             reportes.update { it + (id to if (ok) EstadoReporte.ENVIADO else EstadoReporte.FALLO) }
         }
     }

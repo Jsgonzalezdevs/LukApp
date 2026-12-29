@@ -186,7 +186,8 @@ class ClienteAsesor(private val supabase: SupabaseClient, private val http: Http
     }
 
     data class Conversacion(val id: String, val titulo: String, val recordar: Boolean, val actualizadoEn: String)
-    data class Mensaje(val id: String, val rol: String, val texto: String, val proveedor: String?)
+    /** `util`: 👍 true, 👎 false, null sin valorar. `conMotivo`: ese 👎 ya se reportó. */
+    data class Mensaje(val id: String, val rol: String, val texto: String, val proveedor: String?, val util: Boolean? = null, val conMotivo: Boolean = false)
     data class DatoMemoria(val clave: String, val valor: String)
 
     private suspend fun leer(ruta: String): JsonObject? = try {
@@ -210,7 +211,7 @@ class ClienteAsesor(private val supabase: SupabaseClient, private val http: Http
 
     suspend fun mensajes(conversacionId: String): List<Mensaje>? = (leer("/api/asesor/conversaciones/$conversacionId/mensajes")?.get("mensajes") as? kotlinx.serialization.json.JsonArray)?.mapNotNull {
         val o = it as? JsonObject ?: return@mapNotNull null
-        Mensaje(o.texto("id") ?: return@mapNotNull null, o.texto("rol").orEmpty(), o.texto("texto").orEmpty(), o.texto("proveedor"))
+        Mensaje(o.texto("id") ?: return@mapNotNull null, o.texto("rol").orEmpty(), o.texto("texto").orEmpty(), o.texto("proveedor"), (o["util"] as? JsonPrimitive)?.booleanOrNull, o.texto("motivo_valoracion") != null)
     }
 
     private suspend fun escribir(ruta: String, cuerpo: JsonObject): JsonObject? = try {
@@ -228,16 +229,22 @@ class ClienteAsesor(private val supabase: SupabaseClient, private val http: Http
         return Conversacion(o.texto("id") ?: return null, o.texto("titulo").orEmpty(), (o["recordar"] as? JsonPrimitive)?.booleanOrNull != false, o.texto("actualizado_en") ?: java.time.Instant.now().toString())
     }
 
-    suspend fun guardarMensaje(conversacionId: String, esAsistente: Boolean, texto: String, proveedor: String?): Boolean =
+    /** El id con que quedó guardado, para poder valorarlo; vacío si el servidor no lo dijo y null si no se guardó. */
+    suspend fun guardarMensaje(conversacionId: String, esAsistente: Boolean, texto: String, proveedor: String?): String? =
         escribir("/api/asesor/mensajes", buildJsonObject {
             put("conversacionId", conversacionId); put("rol", if (esAsistente) "assistant" else "user"); put("texto", texto)
             if (proveedor != null) put("proveedor", proveedor)
-        }) != null
+        })?.let { it.texto("id").orEmpty() }
+
+    /** `POST /api/asesor/mensajes/:id/valoracion`: 👍 true, 👎 false, null la quita. */
+    suspend fun valorar(mensajeId: String, util: Boolean?): Boolean =
+        escribir("/api/asesor/mensajes/$mensajeId/valoracion", buildJsonObject { put("util", util) }) != null
 
     /** `POST /api/asesor/reportes`: true solo si el servidor confirmó que lo guardó. */
-    suspend fun reportar(motivo: app.lukapp.dominio.MotivoReporte, pregunta: String?, respuesta: String): Boolean =
+    suspend fun reportar(motivo: app.lukapp.dominio.MotivoReporte, pregunta: String?, respuesta: String, mensajeId: String?): Boolean =
         escribir("/api/asesor/reportes", buildJsonObject {
             put("motivo", motivo.clave); if (pregunta != null) put("pregunta", pregunta); put("respuesta", respuesta)
+            if (mensajeId != null) put("mensajeId", mensajeId)
         }) != null
 
     private fun objeto(texto: String): JsonObject? = runCatching { Json.parseToJsonElement(texto).jsonObject }.getOrNull()

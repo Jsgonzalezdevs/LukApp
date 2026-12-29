@@ -8,7 +8,7 @@ ahí se marcan sus casillas y se anota la versión en la tabla.
 | --- | --- | --- | --- |
 | 1. Fecha de hoy | Luki sabe en qué día y mes está | Servidor, web, Android | Publicada, v12.23.2; falta verla con la IA real |
 | 2. Datos según la pregunta | Respuestas exactas por comercio, categoría, cuenta y fechas | Servidor, web, Android | Publicada, v12.24.0; falta verla con la IA real |
-| 3. Guardar 👍 y 👎 | Sabemos qué respuestas fallan y las corregimos | Servidor, web, Android, base de datos | En curso: el 👎 con motivo llegó en la v12.23.0 |
+| 3. Guardar 👍 y 👎 | Sabemos qué respuestas fallan y las corregimos | Servidor, web, Android, base de datos | Publicada, v12.25.0; falta probarla en un celular |
 | 4. Memoria con permiso | Luki recuerda lo que la persona acepta | Servidor, web, Android | Pendiente |
 | 5. Pagos que vienen | Luki avisa antes de que falte plata | Servidor | Pendiente |
 | 6. Límite gratis | Decidir con datos si 5 consultas al mes bastan | Configuración del plan | Pendiente |
@@ -85,16 +85,18 @@ cerrarla, en `AsesorView.tsx` y en `ModeloAsesor.kt`.
 
 > La v12.23.0 ya guarda el 👎 con su motivo en `registro_eventos` y se lee en la
 > Auditoría. Falta el 👍, que la valoración siga ahí al reabrir el chat y el
-> porcentaje útil. Antes de crear otra tabla, revisar si esa alcanza.
+> porcentaje útil. No alcanzaba: borra la actividad a los 30 días y no deja
+> cambiar de opinión.
 
-- [ ] Migración: tabla de valoraciones con usuario, `idConsulta`, útil o no,
-      motivo y fecha; RLS por dueño, una por respuesta y retención de 90 días,
-      igual que `telemetria_ia`.
-- [ ] Incluirla en el borrado de cuenta (`server_lib/rutas/cuenta.ts`).
-- [ ] Ruta para guardar, cambiar y quitar la valoración.
+- [x] Migración: en vez de otra tabla, tres columnas en `ia_mensajes` (útil o no,
+      motivo y fecha). Ya tiene RLS por dueño, hay una por respuesta y vive lo
+      mismo que la conversación.
+- [x] Borrado de cuenta: los mensajes ya se van en cascada, y la valoración con
+      ellos.
+- [x] Ruta para guardar, cambiar y quitar la valoración.
 - [x] En el 👎, preguntar el motivo con botones (v12.23.0, `src/lib/reporteAsesor.ts`).
-- [ ] Conectar web y Android.
-- [ ] Mostrar en el superadmin el porcentaje útil y los motivos.
+- [x] Conectar web y Android.
+- [x] Mostrar en el superadmin el porcentaje útil y los motivos.
 
 **Listo cuando:** una valoración hecha en web y otra en Android aparecen en el
 superadmin y siguen ahí al reabrir la conversación.
@@ -167,3 +169,7 @@ Una línea por fase cerrada: fecha, versión, qué se comprobó y qué quedó pe
   seguimientos da las mismas cifras en la web y en Android, y una prueba de la ruta
   completa revisa lo que recibe el modelo, con y sin documentos. Pendiente:
   preguntarle a Luki en producción y publicar la app de Android.
+- **2026-12-29, v12.25.0, fase 3:** pruebas de la ruta (respuestas ajenas, cambiar,
+  quitar, apps viejas), de la web (orden de los toques, fallo, reabrir el chat) y
+  del panel. En Android solo se comprobó que compila y que pasan sus pruebas: falta
+  tocarlo en un celular. Lo que se habla sin cuenta no se guarda y no cuenta.

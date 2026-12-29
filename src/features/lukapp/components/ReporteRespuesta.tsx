@@ -5,11 +5,17 @@ import { MOTIVOS_REPORTE, type MotivoReporte } from '../../../lib/reporteAsesor'
  * Sale al tocar 👎. Nada se envía hasta elegir un motivo, y antes se dice qué
  * va en el reporte: la pregunta y la respuesta pueden tener cifras de la persona.
  */
-export const ReporteRespuesta: React.FC<{ onEnviar: (motivo: MotivoReporte) => Promise<boolean> }> = ({ onEnviar }) => {
-  const [estado, setEstado] = useState<'eligiendo' | 'enviando' | 'enviado' | 'fallo'>('eligiendo');
+export const ReporteRespuesta: React.FC<{
+  onEnviar: (motivo: MotivoReporte) => Promise<boolean>;
+  /** Al reabrir el chat: ya se había reportado, no se vuelve a preguntar. */
+  motivoGuardado?: boolean;
+  /** Solo si la persona acaba de tocar 👎; al reabrir un chat no debe saltar la pantalla. */
+  bajar?: boolean;
+}> = ({ onEnviar, motivoGuardado = false, bajar = true }) => {
+  const [estado, setEstado] = useState<'eligiendo' | 'enviando' | 'enviado' | 'fallo'>(motivoGuardado ? 'enviado' : 'eligiendo');
   // Sale debajo de los botones, que suelen estar justo encima del campo de texto: sin bajar, parece que el 👎 no hizo nada.
   const caja = useRef<HTMLElement>(null);
-  useEffect(() => { caja.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [estado]);
+  useEffect(() => { if (bajar) caja.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [estado, bajar]);
 
   if (estado === 'enviado') {
     return <p role="status" className="mt-2 text-[13px] text-[var(--fin-ink-soft)]">Gracias, lo recibimos y lo vamos a revisar. 🦦</p>;

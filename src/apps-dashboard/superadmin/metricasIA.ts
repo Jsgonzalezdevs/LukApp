@@ -55,6 +55,7 @@ export const useMetricasIAAdmin = () => {
           diagnosticoTelemetria:  typeof data.diagnosticoTelemetria === 'string' ? data.diagnosticoTelemetria : null,
           peticionesRecientes:    Array.isArray(data.peticionesRecientes) ? data.peticionesRecientes : [],
           consumoPorUsuario:      Array.isArray(data.consumoPorUsuario) ? data.consumoPorUsuario : [],
+          valoraciones:           Array.isArray(data.valoraciones?.motivos) ? data.valoraciones : null,
         };
         setMetricasIA(sano);
       }

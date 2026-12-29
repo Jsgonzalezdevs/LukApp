@@ -15,12 +15,17 @@ export const MOTIVOS_REPORTE = [
 export type MotivoReporte = (typeof MOTIVOS_REPORTE)[number]['clave'];
 
 export const RUTA_REPORTE_ASESOR = '/api/asesor/reportes';
+/** Guarda, cambia o quita el 👍 o 👎 de una respuesta ya guardada. */
+export const rutaValoracion = (mensajeId: string): string => `/api/asesor/mensajes/${mensajeId}/valoracion`;
 /** Con este nombre queda en la Auditoría. */
 export const ACCION_REPORTE_ASESOR = 'Reportó una respuesta de Luki';
 
 /** Tope de `registro_eventos.detalle` en la base. */
 const MAX_DETALLE = 1000;
 const MAX_PREGUNTA = 250;
+
+export const esMotivoReporte = (valor: unknown): valor is MotivoReporte =>
+  MOTIVOS_REPORTE.some((motivo) => motivo.clave === valor);
 
 const cortar = (texto: string, maximo: number): string =>
   texto.length <= maximo ? texto : `${texto.slice(0, maximo - 1)}…`;

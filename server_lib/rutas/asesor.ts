@@ -11,11 +11,12 @@ import { INSTRUCCIONES_BLOQUES_ASESOR, extraerPropuestaModelo, extraerSeguimient
 import { LIMITE_TOKENS_DIARIOS_REFERENCIA_GROQ_GRATIS, cuotaMinutoVigente } from '../usoProveedorIA.ts';
 import { MAX_CARACTERES_MEMORIA_ASESOR, MAX_CARACTERES_PERFIL_INSIGHTS, MAX_CARACTERES_PREGUNTA_ASESOR, MAX_TOKENS_RESPUESTA_ASESOR, acotarHistorialAsesor, armarExpediente, caracteresContextoDisponibles, compactarParaIA, insightsSiguenVigentes, recortarConMuestras } from '../presupuestoAsesor.ts';
 import { MAX_FILAS_TELEMETRIA_IA_HOY, asegurarDiaActualMetricas, cargarTelemetriaIADeHoy, consumoPorUsuarioDesdePeticiones, cuotaProveedorDesdeFila, metricasIA, registrarUsoIA } from '../telemetriaIA.ts';
-import { ACCION_REPORTE_ASESOR, RUTA_REPORTE_ASESOR, detalleDeReporte } from '../../src/lib/reporteAsesor.ts';
+import { ACCION_REPORTE_ASESOR, RUTA_REPORTE_ASESOR, detalleDeReporte, esMotivoReporte, rutaValoracion } from '../../src/lib/reporteAsesor.ts';
 import { clienteDePeticion, versionDePeticion } from '../registroEventos.ts';
 import { RESPUESTA_TEMA_TECNICO, clasificarAlcanceAsesor } from '../../src/lib/alcanceAsesor.ts';
 import { bogotaDate } from '../../src/features/lukapp/lib/localDate.ts';
 import { buscarContextoDocumentalIA, envolverContextoDocumentalIA } from '../contextoDocumentalIA.ts';
+import { esIdMensaje, guardarValoracion, resumirValoraciones } from '../valoraciones.ts';
 import { consultarModeloIA } from '../consultaIA.ts';
 import { contextoConsultaIA, libroDeDatos } from '../consultaAsesor.ts';
 import { contextoFechaIA } from '../fechaAsesor.ts';
@@ -167,6 +168,10 @@ rutasAsesor.get('/api/metricas-ia', async (req, res) => {
     : 0;
 
   const cuotaMinuto = cuotaMinutoVigente(cuotaProveedor, Date.now());
+  const valoraciones = await resumirValoraciones(cliente).catch((causa) => {
+    console.error('[metricas-ia] No se pudieron contar las valoraciones:', causa);
+    return null;
+  });
 
   return res.status(200).json({
     success: true,
@@ -191,6 +196,7 @@ rutasAsesor.get('/api/metricas-ia', async (req, res) => {
     diagnosticoTelemetria,
     peticionesRecientes,
     consumoPorUsuario,
+    valoraciones,
   });
 });
 
@@ -327,7 +333,7 @@ rutasAsesor.get('/api/asesor/conversaciones/:id/mensajes', async (req, res) => {
 
   const { data, error } = await cliente
     .from('ia_mensajes')
-    .select('id,rol,texto,proveedor,creado_en')
+    .select('id,rol,texto,proveedor,creado_en,util,motivo_valoracion')
     .eq('conversacion_id', conversacion.id)
     .eq('usuario_id', quien.userId)
     .order('creado_en', { ascending: true })
@@ -346,10 +352,29 @@ rutasAsesor.post('/api/asesor/mensajes', async (req, res) => {
   if (typeof conversacionId !== 'string' || !['user', 'assistant'].includes(rol) || typeof texto !== 'string' || !texto.trim()) return res.status(400).json({ error: 'Mensaje inválido.' });
   const { data: conversacion } = await cliente.from('ia_conversaciones').select('id').eq('id', conversacionId).eq('usuario_id', quien.userId).maybeSingle();
   if (!conversacion) return res.status(404).json({ error: 'Conversación no encontrada.' });
-  const { error } = await cliente.from('ia_mensajes').insert({ conversacion_id: conversacionId, usuario_id: quien.userId, rol, texto: texto.slice(0, 12000), proveedor: typeof proveedor === 'string' ? proveedor.slice(0, 80) : null });
+  const { data: guardado, error } = await cliente.from('ia_mensajes').insert({ conversacion_id: conversacionId, usuario_id: quien.userId, rol, texto: texto.slice(0, 12000), proveedor: typeof proveedor === 'string' ? proveedor.slice(0, 80) : null }).select('id').single();
   if (error) return res.status(500).json({ error: 'No se pudo guardar el mensaje.' });
   await cliente.from('ia_conversaciones').update({ actualizado_en: new Date().toISOString() }).eq('id', conversacionId).eq('usuario_id', quien.userId);
-  return res.status(201).json({ ok: true });
+  // Con el id la app puede valorar esta respuesta sin reabrir la conversación.
+  return res.status(201).json({ ok: true, id: guardado?.id });
+});
+
+rutasAsesor.post(rutaValoracion(':id'), rateLimiter(30, 60_000), async (req, res) => {
+  const cliente = clienteAdmin();
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  if (!cliente || !token) return res.status(401).json({ error: 'Debes iniciar sesión.' });
+  const quien = await exigirUsuario(cliente, token);
+  if ('status' in quien) return res.status(quien.status).json({ error: quien.error });
+  const { util } = (req.body ?? {}) as { util?: unknown };
+  const valido = (valor: unknown): valor is boolean | null => valor === null || typeof valor === 'boolean';
+  if (!esIdMensaje(req.params.id) || !valido(util)) return res.status(400).json({ error: 'Valoración inválida.' });
+  try {
+    const guardada = await guardarValoracion(cliente, quien.userId, req.params.id, util);
+    return guardada ? res.json({ ok: true }) : res.status(404).json({ error: 'No encontramos esa respuesta.' });
+  } catch (error) {
+    console.error('[asesor] No se pudo guardar la valoración:', error);
+    return res.status(500).json({ error: 'No se pudo guardar tu valoración.' });
+  }
 });
 
 rutasAsesor.get('/api/asesor/memoria', async (req, res) => {
@@ -746,6 +771,13 @@ rutasAsesor.post(RUTA_REPORTE_ASESOR, rateLimiter(10, 60_000), async (req, res) 
   if (error) {
     console.error('[asesor] No se pudo guardar el reporte:', error);
     return res.status(500).json({ error: 'No se pudo guardar el reporte.' });
+  }
+  // El reporte ya quedó: si el motivo no se puede anotar en el mensaje, solo se
+  // pierde en el porcentaje del panel y no se le dice a la persona que falló.
+  const { mensajeId, motivo } = req.body ?? {};
+  if (usuarioId && esIdMensaje(mensajeId) && esMotivoReporte(motivo)) {
+    await guardarValoracion(cliente, usuarioId, mensajeId, false, motivo)
+      .catch((causa) => console.error('[asesor] No se pudo anotar el motivo en el mensaje:', causa));
   }
   return res.status(201).json({ recibido: true });
 });

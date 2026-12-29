@@ -62,6 +62,8 @@ export interface MetricasIAResponse {
   diagnosticoTelemetria: string | null;
   peticionesRecientes: PeticionIA[];
   consumoPorUsuario: Array<{ usuarioEmail: string; consultas: number; exitosas: number; locales: number; tokens: number }>;
+  /** null si no se pudieron contar. */
+  valoraciones: { dias: number; utiles: number; noUtiles: number; motivos: Array<{ clave: string; etiqueta: string; veces: number }> } | null;
 }
 
 export type TabSuperadmin = 'resumen' | 'usuarios' | 'roles' | 'facturacion' | 'ia-tokens' | 'visitantes' | 'rendimiento' | 'auditoria' | 'legal';

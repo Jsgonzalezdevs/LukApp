@@ -14,6 +14,37 @@ import { formatearFechaHoraConsulta, safeNum, safeNumDesconocido } from './forma
 import { type MetricasIAAdmin } from './metricasIA';
 import { ContextoIAPanel } from '../ContextoIAPanel';
 
+/** Qué tan útil le parece Luki a la gente: solo totales, sin nombres ni preguntas. */
+const TarjetaValoraciones: React.FC<{ v: NonNullable<MetricasIAAdmin['metricasIA']>['valoraciones'] }> = ({ v }) => {
+  const total = v ? v.utiles + v.noUtiles : 0;
+  return (
+    <section aria-label="Valoración de respuestas" className="rounded-3xl border border-[var(--fin-line)] bg-[var(--fin-card)] p-6 shadow-sm">
+      <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--fin-ink-soft)]">Respuestas útiles · últimos {v?.dias ?? 30} días</h3>
+      {!v ? (
+        <p className="mt-3 text-sm text-[var(--fin-ink-soft)]">No se pudieron contar las valoraciones.</p>
+      ) : total === 0 ? (
+        <p className="mt-3 text-sm text-[var(--fin-ink-soft)]">Todavía nadie ha valorado una respuesta.</p>
+      ) : (
+        <>
+          <p className="mt-3 text-3xl font-extrabold tabular-nums tracking-tight text-[var(--fin-ink)]">{Math.round(v.utiles / total * 100)}%</p>
+          {/* Con pocas valoraciones el porcentaje engaña: el total va siempre al lado. */}
+          <p className="mt-1 text-[11px] text-[var(--fin-ink-soft)]">👍 {safeNum(v.utiles)} · 👎 {safeNum(v.noUtiles)} · {safeNum(total)} en total</p>
+          {v.motivos.length > 0 && (
+            <ul className="mt-4 space-y-1.5 text-xs text-[var(--fin-ink)]">
+              {v.motivos.map((motivo) => (
+                <li key={motivo.clave} className="flex justify-between gap-3">
+                  <span>{motivo.etiqueta}</span>
+                  <strong className="tabular-nums">{safeNum(motivo.veces)}</strong>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+};
+
 export const PestanaIATokens: React.FC<{ m: MetricasIAAdmin; rol: 'admin' | 'usuario' }> = ({ m, rol }) => {
   const { metricasIA, loadingMetricasIA, setConsultaDetalle, fetchMetricasIA } = m;
 
@@ -112,6 +143,8 @@ export const PestanaIATokens: React.FC<{ m: MetricasIAAdmin; rol: 'admin' | 'usu
               </p>
             </div>
           </div>
+
+          <TarjetaValoraciones v={metricasIA.valoraciones} />
 
           {/* Estado del Proveedor & Barra de Cuota */}
           <div className="rounded-3xl border border-[var(--fin-line)] bg-[var(--fin-card)] p-6 shadow-sm">

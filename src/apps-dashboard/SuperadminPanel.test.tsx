@@ -48,6 +48,7 @@ const METRICAS = {
   solicitudesProveedorRestantesDia: 999, porcentajeCapacidadTokens: 91.5, cuotaProveedorObservadaEn: '2026-11-27T12:31:51Z',
   latenciaPromedioMs: 1840, costoEstimadoCop: 0, origenMetricas: 'supabase', diagnosticoTelemetria: null,
   consumoPorUsuario: [{ usuarioEmail: 'ana@correo.co', consultas: 2, exitosas: 1, locales: 1, tokens: 7356 }],
+  valoraciones: { dias: 30, utiles: 3, noUtiles: 1, motivos: [{ clave: 'cifras', etiqueta: '🔢 Cifras equivocadas', veces: 1 }] },
   peticionesRecientes: [
     { id: 'p1', timestamp: '2026-11-27T12:31:51Z', usuarioEmail: 'ana@correo.co', proveedor: 'Groq', modelo: 'openai/gpt-oss-20b', promptTokens: 6936, completionTokens: 420, totalTokens: 7356, duracionMs: 1840, exito: true, promptText: '¿Cómo voy este mes?', respuestaTexto: JSON.stringify([{ id: 'a', titulo: 'Vas bien', detalle: 'Gastaste menos que en octubre.', tono: 'bien' }]) },
     { id: 'p2', timestamp: '2026-11-27T13:00:00Z', usuarioEmail: 'ana@correo.co', proveedor: 'Ninguno', modelo: 'local', promptTokens: 30, completionTokens: 0, totalTokens: 30, duracionMs: 12000, exito: false, motivo: 'groq:429', promptText: 'hola' },
@@ -307,6 +308,10 @@ describe('SuperadminPanel', () => {
     await screen.findByText('Groq Cloud');
     await waitFor(() => expect(llamadas.some((l) => l.ruta === '/api/superadmin/ia/conocimiento')).toBe(true));
     await act(async () => { await Promise.resolve(); });
+    const util = screen.getByRole('region', { name: 'Valoración de respuestas' });
+    expect(util.textContent).toContain('75%');
+    expect(util.textContent).toContain('4 en total');
+    expect(util.textContent).toContain('🔢 Cifras equivocadas1');
     volcar('ia-tokens', container);
     fireEvent.click(screen.getAllByRole('button', { name: /Chat/ })[0]);
     await screen.findByText('Vas bien');

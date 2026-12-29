@@ -33,12 +33,12 @@ import app.lukapp.ui.tema.LukApp
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ReporteRespuesta(estado: EstadoReporte?, alEnviar: (MotivoReporte) -> Unit) {
+fun ReporteRespuesta(estado: EstadoReporte?, bajar: Boolean, alEnviar: (MotivoReporte) -> Unit) {
     val c = LukApp.colores
     // Los motivos salen debajo de los botones, casi siempre tapados por el campo de texto: sin bajar, parece que el 👎
     // no hizo nada. Se espera un cuadro para que ya tengan su sitio.
     val aLaVista = remember { BringIntoViewRequester() }
-    LaunchedEffect(estado) { withFrameNanos { }; aLaVista.bringIntoView() }
+    LaunchedEffect(estado, bajar) { if (bajar) { withFrameNanos { }; aLaVista.bringIntoView() } }
     if (estado == EstadoReporte.ENVIADO) {
         Text("Gracias, lo recibimos y lo vamos a revisar. 🦦", Modifier.bringIntoViewRequester(aLaVista), style = LukApp.tipo.de(13, 500, 1.4f), color = c.inkSoft)
         return

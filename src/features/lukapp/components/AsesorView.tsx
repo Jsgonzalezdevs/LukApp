@@ -42,7 +42,7 @@ import type { LexicoAprendido } from '../lib/aprendizaje';
 import { hacerCatalogo, type CategoriaPersonal } from '../categorias';
 
 import { apiUrl, precalentarApi } from '../../../lib/api';
-import { RUTA_REPORTE_ASESOR, type MotivoReporte } from '../../../lib/reporteAsesor';
+import { RUTA_REPORTE_ASESOR, rutaValoracion, type MotivoReporte } from '../../../lib/reporteAsesor';
 import { ReporteRespuesta } from './ReporteRespuesta';
 import { obtenerSupabase } from '../data/supabase';
 import { bogotaDate, daysBetween, etiquetaConexion, type EstadoConexion } from '../lib/localDate';
@@ -90,6 +90,8 @@ interface MensajePersistido {
   rol: 'user' | 'assistant';
   texto: string;
   proveedor?: string | null;
+  util?: boolean | null;
+  motivo_valoracion?: string | null;
 }
 
 interface AsesorViewProps {
@@ -284,6 +286,12 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
   const [hablandoId, setHablandoId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Map<string, 'like' | 'dislike'>>(new Map());
+  /** Los 👎 que llegaron con la conversación guardada, y si ya traían motivo. */
+  const [reportesPrevios, setReportesPrevios] = useState<Map<string, boolean>>(new Map());
+  /** El id con que quedó guardado cada mensaje; null si no se pudo guardar. */
+  const idsGuardadosRef = useRef<Map<string, Promise<string | null>>>(new Map());
+  /** Las valoraciones se mandan de a una: dos toques seguidos no pueden llegar al revés. */
+  const colaValoracionesRef = useRef<Promise<unknown>>(Promise.resolve());
   const [conexion, setConexion] = useState<EstadoConexion>('despertando');
   const [intentandoDespertar, setIntentandoDespertar] = useState(false);
   const [modalVaquitasAbierto, setModalVaquitasAbierto] = useState(false);
@@ -387,6 +395,10 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
         };
       });
       setMessages(recuperados.length > 0 ? recuperados : [MENSAJE_INICIAL]);
+      const valorados = guardados.filter((mensaje) => typeof mensaje.util === 'boolean');
+      setFeedback(new Map(valorados.map((mensaje) => [mensaje.id, mensaje.util ? 'like' : 'dislike'])));
+      setReportesPrevios(new Map(valorados.filter((mensaje) => !mensaje.util).map((mensaje) => [mensaje.id, Boolean(mensaje.motivo_valoracion)])));
+      idsGuardadosRef.current = new Map(guardados.map((mensaje) => [mensaje.id, Promise.resolve(mensaje.id)]));
       conversacionIdRef.current = conversacion.id;
       setConversacionId(conversacion.id);
       setRecordar(conversacion.recordar !== false);
@@ -442,8 +454,14 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
     return () => { activo = false; };
   }, [cabecerasIA]);
 
-  const guardarMensaje = async (mensaje: Message) => {
-    if (!recordar || !obtenerSupabase()) return;
+  const guardarMensaje = (mensaje: Message): Promise<void> => {
+    if (!recordar || !obtenerSupabase()) return Promise.resolve();
+    const guardado = persistirMensaje(mensaje);
+    idsGuardadosRef.current.set(mensaje.id, guardado);
+    return guardado.then(() => undefined);
+  };
+
+  const persistirMensaje = async (mensaje: Message): Promise<string | null> => {
     try {
       const headers = await cabecerasIA();
       let id = conversacionIdRef.current;
@@ -464,17 +482,20 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
         }
         id = await creandoConversacionRef.current;
       }
-      if (!id) return;
+      if (!id) return null;
       const guardado = await fetch(apiUrl('/api/asesor/mensajes'), { method: 'POST', headers, body: JSON.stringify({ conversacionId: id, rol: mensaje.role === 'bot' ? 'assistant' : 'user', texto: serializarRespuestaVisual({ texto: mensaje.text, bloques: mensaje.bloques ?? [], seguimientos: mensaje.role === 'bot' ? mensaje.suggestions : undefined, hallazgo: mensaje.hallazgo }), proveedor: mensaje.provider }) });
       if (guardado.ok) {
         const ahora = new Date().toISOString();
         setConversaciones((actuales) => actuales
           .map((item) => item.id === id ? { ...item, actualizado_en: ahora } : item)
           .sort((a, b) => b.actualizado_en.localeCompare(a.actualizado_en)));
+        const idMensaje = (await guardado.json())?.id;
+        return typeof idMensaje === 'string' ? idMensaje : null;
       }
     } catch {
       // La persistencia nunca debe bloquear una consulta.
     }
+    return null;
   };
 
   const mostrarToast = (mensaje: string) => {
@@ -518,12 +539,15 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
     if (!respuesta) return false;
     const pregunta = messages.slice(0, i).reverse().find((m) => m.role === 'user')?.text;
     try {
+      // El 👎 pudo quedar en camino: su motivo tiene que llegar después.
+      await colaValoracionesRef.current;
+      const mensajeId = await idsGuardadosRef.current.get(msgId);
       const cliente = obtenerSupabase();
       const sesion = cliente ? (await cliente.auth.getSession()).data.session : null;
       const r = await fetch(apiUrl(RUTA_REPORTE_ASESOR), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(sesion ? { Authorization: `Bearer ${sesion.access_token}` } : {}) },
-        body: JSON.stringify({ motivo, pregunta, respuesta: respuesta.text }),
+        body: JSON.stringify({ motivo, pregunta, respuesta: respuesta.text, ...(mensajeId ? { mensajeId } : {}) }),
       });
       return r.ok;
     } catch {
@@ -534,15 +558,37 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
   const handleFeedback = (msgId: string, tipo: 'like' | 'dislike') => {
     haptic.trigger('selection');
     audio.play('selection');
-    setFeedback((prev) => {
+    const anterior = feedback.get(msgId);
+    const nuevo = anterior === tipo ? undefined : tipo;
+    const poner = (valor: 'like' | 'dislike' | undefined) => (prev: Map<string, 'like' | 'dislike'>) => {
       const next = new Map(prev);
-      if (next.get(msgId) === tipo) {
-        next.delete(msgId);
-      } else {
-        next.set(msgId, tipo);
-      }
+      if (valor) next.set(msgId, valor);
+      else next.delete(msgId);
+      return next;
+    };
+    setFeedback(poner(nuevo));
+    setReportesPrevios((prev) => {
+      if (!prev.has(msgId)) return prev;
+      const next = new Map(prev);
+      next.delete(msgId);
       return next;
     });
+    // El saludo, y todo lo que se habla sin cuenta, no está guardado: ahí la marca vive en pantalla.
+    const guardado = idsGuardadosRef.current.get(msgId);
+    if (!guardado) return;
+    colaValoracionesRef.current = colaValoracionesRef.current.then(async () => {
+      const id = await guardado;
+      if (!id) return;
+      const llego = await fetch(apiUrl(rutaValoracion(id)), {
+        method: 'POST',
+        headers: await cabecerasIA(),
+        body: JSON.stringify({ util: nuevo ? nuevo === 'like' : null }),
+      }).then((r) => r.ok, () => false);
+      if (llego) return;
+      // Si entretanto cambió de opinión, manda el último toque.
+      setFeedback((prev) => (prev.get(msgId) === nuevo ? poner(anterior)(prev) : prev));
+      mostrarToast('No se pudo guardar tu valoración.');
+    }).catch(() => undefined);
   };
 
   const handleCopiar = async (msgId: string, texto: string) => {
@@ -1528,7 +1574,11 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
                     </div>
                   )}
                   {msg.role === 'bot' && feedback.get(msg.id) === 'dislike' && (
-                    <ReporteRespuesta onEnviar={(motivo) => enviarReporte(msg.id, motivo)} />
+                    <ReporteRespuesta
+                      onEnviar={(motivo) => enviarReporte(msg.id, motivo)}
+                      motivoGuardado={reportesPrevios.get(msg.id) === true}
+                      bajar={!reportesPrevios.has(msg.id)}
+                    />
                   )}
                   {msg.role === 'bot' && msg.id === idUltimaRespuesta && !pensando && msg.id !== escribiendoId && msg.suggestions && msg.suggestions.length > 0 && (
                     <SeguimientosAsesor seguimientos={msg.suggestions} onElegir={(texto) => void handleSend(texto)} deshabilitado={pensando} />

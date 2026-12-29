@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.25.0', fecha: '2026-12-29', texto: 'Tu 👍 y tu 👎 a las respuestas de Luki ahora se guardan: si vuelves a abrir una conversación, siguen ahí. Nos sirven para saber qué respuestas ayudan y cuáles hay que mejorar. En la app de Android lo verás cuando actualices en Google Play. 🦦' },
   { version: '12.24.0', fecha: '2026-12-29', texto: 'Pregúntale a Luki «¿cuánto llevo en Rappi?», «¿cuánto gasté la semana pasada?» o «¿cuánto gasté con Nequi en noviembre?» y te responde con la cifra exacta, comparada con el período anterior. Después puedes seguir con «¿y el mes pasado?» y sabe de qué le hablas. En la app de Android lo verás cuando actualices en Google Play. 🦦' },
   { version: '12.23.2', fecha: '2026-12-29', texto: 'Luki ya sabe qué día es hoy: pregúntale «¿cuántos días quedan del mes?» y te contesta bien. También entiende mejor cuando le hablas de «este mes» o «el mes pasado», y no compara un mes que va por la mitad como si ya hubiera terminado. 📅' },
   { version: '12.23.1', fecha: '2026-12-29', texto: '¿Luki se equivocó? Toca 👎 en su respuesta y la pantalla te lleva directo a elegir qué pasó, para que nos llegue y lo revisemos. Solo recibimos esa pregunta y esa respuesta. En la app de Android lo verás cuando actualices en Google Play. 🦦' },

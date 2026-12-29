@@ -80,6 +80,7 @@ fun PantallaAsesor(
     val error by modelo.error.collectAsState()
     val valoraciones by modelo.valoraciones.collectAsState()
     val reportes by modelo.reportes.collectAsState()
+    val valoracionesPrevias by modelo.valoracionesPrevias.collectAsState()
     val premium by modelo.premium.collectAsState()
     val resumen by modelo.resumenProactivo.collectAsState()
     val escribiendoId by modelo.escribiendoId.collectAsState()
@@ -179,7 +180,7 @@ fun PantallaAsesor(
                             )
                         }
                         if (!m.esUsuario && m.texto.isNotBlank()) AccionesMensaje(m.texto, valoraciones[m.id], pensando, { u -> modelo.valorar(m.id, u) }, { modelo.regenerar(m.id, vista) }, hablandoId == m.id, { lector.alternar(m.id, m.texto.replace("**", "")) })
-                        if (!m.esUsuario && valoraciones[m.id] == false) ReporteRespuesta(reportes[m.id]) { motivo -> modelo.reportar(m.id, motivo) }
+                        if (!m.esUsuario && valoraciones[m.id] == false) ReporteRespuesta(reportes[m.id], bajar = m.id !in valoracionesPrevias) { motivo -> modelo.reportar(m.id, motivo) }
                         m.accion?.let { EfectoMovimiento(it, "Revisar y editar movimiento", vista) { alRevisarMovimiento(it) } }
                         m.acciones.forEachIndexed { i, a -> EfectoMovimiento(a, "Revisar y editar movimiento ${i + 1}", vista) { alRevisarMovimiento(a) } }
                         if (m.propuesta != null && !escribiendo) TarjetaPropuesta(m, vista, vista.catalogo, alEditar = { f -> modelo.editarPropuesta(m.id, f) }, alConfirmar = { modelo.confirmarPropuesta(m.id, alFijarPresupuesto, alCrearMeta) })
