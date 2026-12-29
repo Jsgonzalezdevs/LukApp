@@ -87,7 +87,7 @@ superadmin y siguen ahí al reabrir la conversación.
 ## Fase 4. Memoria con permiso
 
 **Problema:** `ia_memoria_usuario` se lee y se puede olvidar, pero nada la
-escribe: está vacía.
+escribe.
 
 - [ ] Ruta para guardar un dato, con máximo de 20 por persona.
 - [ ] Que el modelo pueda proponer un `recuerdo` corto (día de pago, objetivo,
@@ -117,29 +117,28 @@ con su fecha y monto, y deja de mostrarlo al registrarlo.
 
 ## Fase 6. Límite gratis
 
-**Problema:** el plan Normal da 5 consultas al mes. Hay muy poco uso todavía para
-saber si ese tope espanta a la gente.
+**Problema:** el plan Normal da 5 consultas al mes. Todavía no sabemos si
+ese tope espanta a la gente.
 
 - [ ] Esperar 30 días con las fases 1 a 3 publicadas.
 - [ ] Mirar cuántas personas llegan al tope, cuántas vuelven otro día y qué
       porcentaje de respuestas es útil.
 - [ ] Decidir: dejarlo, subirlo o dar más consultas el primer mes. **La decisión
-      es de Julián.**
+      es del dueño del producto.**
 
-**Listo cuando:** la decisión queda escrita aquí con los números que la apoyan.
+**Listo cuando:** la decisión queda escrita aquí, sin cifras de uso.
 
 ## Cómo sabremos que funcionó
 
 Se mide solo con totales, sin leer conversaciones. Se compara el 2026-12-29 con
-30 días después de publicar la fase 3.
+30 días después de publicar la fase 3. Las cifras **no se escriben aquí**, porque
+este repositorio es público: se consultan en Supabase filtrando por `creado_en`.
 
-| Medida | 2026-12-29 | 30 días después |
-| --- | --- | --- |
-| Personas que han abierto conversación | 20 | |
-| Personas que preguntaron en más de un día | 7 | |
-| Preguntas en total | 167 | |
-| Respuestas valoradas como útiles | Sin datos | |
-| Datos en memoria | 0 | |
+- [ ] Personas que han abierto conversación (`ia_conversaciones`).
+- [ ] Personas que preguntaron en más de un día (`ia_mensajes`).
+- [ ] Preguntas en total (`ia_mensajes`).
+- [ ] Porcentaje de respuestas valoradas como útiles (fase 3).
+- [ ] Datos guardados en memoria (`ia_memoria_usuario`).
 
 ## Bitácora
 

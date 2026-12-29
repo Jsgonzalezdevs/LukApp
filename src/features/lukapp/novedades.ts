@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.22.2', fecha: '2026-12-29', texto: 'Por dentro: un ajuste pequeño en nuestras notas de trabajo. Por fuera todo sigue igual. 🦦' },
   { version: '12.22.1', fecha: '2026-12-29', texto: 'Por dentro: ordenamos lo que sigue para que Luki te conozca mejor y te responda con más precisión. Por fuera todo sigue igual; cuando estrenemos algo, te lo contamos aquí. 🦦' },
   { version: '12.22.0', fecha: '2026-12-29', texto: 'Pregúntale a Luki «¿cuánta plata tengo hoy?» y ahora sí te contesta eso: el total y cuánto hay en cada cuenta y en cada ahorro, con los mismos saldos que ves en Dinero. Antes te mostraba los ingresos y gastos de todo tu historial. 🦦' },
   { version: '12.21.0', fecha: '2026-12-29', texto: 'Crear tu cuenta desde la app de Android ahora es igual que en la web: escribes ahí mismo el código de 6 dígitos que te llega al correo, o lo pegas, y entras de una. Si no te llega, puedes pedir otro en un minuto. Lo verás cuando actualices LukApp en Google Play. ✉️' },
