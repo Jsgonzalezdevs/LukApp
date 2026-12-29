@@ -297,6 +297,7 @@ export const seguimientosDeRespaldo = (bloques: readonly BloqueAsesor[], hallazg
   for (const bloque of bloques) {
     if (bloque.tipo === 'barras_categorias' && bloque.items[0]) propuestas.push(`¿Cómo bajo lo de ${bloque.items[0].nombre}?`);
     if (bloque.tipo === 'cifras') propuestas.push(bloque.balanceCop > 0 ? '¿Cuánto puedo ahorrar este mes?' : '¿Qué gastos puedo recortar?');
+    if (bloque.tipo === 'saldos_cuentas') propuestas.push('¿Cuánto entró y salió este mes?');
     if (bloque.tipo === 'tendencia') propuestas.push('¿En qué mes me fue mejor y por qué?');
   }
   propuestas.push('¿Cuánto puedo gastar al día?', 'Ayúdame a armar mi presupuesto', '¿Pagaré 4x1000 este mes?');

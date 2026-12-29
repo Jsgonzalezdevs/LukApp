@@ -17,14 +17,23 @@ export type TonoAlertaAsesor = 'bien' | 'atento' | 'neutral';
 /** Lo que el modelo pide. "historico" suma todo el historial. */
 export type SolicitudBloqueAsesor =
   | { tipo: 'cifras'; mes?: string }
+  | { tipo: 'saldos_cuentas' }
   | { tipo: 'barras_categorias'; mes?: string; top?: number }
   | { tipo: 'tendencia'; meses?: number }
   | { tipo: 'alerta'; tono: TonoAlertaAsesor; titulo: string; detalle: string }
   | { tipo: 'accion'; etiqueta: string; seccion: SeccionAccionAsesor };
 
+export interface SaldoCuentaAsesor {
+  nombre: string;
+  /** "ahorro" son las cajitas: plata propia, pero apartada. */
+  grupo: 'cuenta' | 'ahorro';
+  saldoCop: number;
+}
+
 /** Lo que la app pinta, ya con las cifras puestas por el servidor. */
 export type BloqueAsesor =
   | { tipo: 'cifras'; periodo: string; ingresosCop: number; gastosCop: number; balanceCop: number }
+  | { tipo: 'saldos_cuentas'; totalCop: number; items: SaldoCuentaAsesor[] }
   | { tipo: 'barras_categorias'; periodo: string; items: { nombre: string; valorCop: number }[] }
   | { tipo: 'tendencia'; items: { mes: string; etiqueta: string; ingresosCop: number; gastosCop: number; balanceCop: number }[] }
   | { tipo: 'alerta'; tono: TonoAlertaAsesor; titulo: string; detalle: string }
@@ -92,6 +101,8 @@ export const validarSolicitudBloque = (valor: unknown): SolicitudBloqueAsesor | 
   switch (valor.tipo) {
     case 'cifras':
       return esMes(valor.mes) ? { tipo: 'cifras', mes: valor.mes } : { tipo: 'cifras' };
+    case 'saldos_cuentas':
+      return { tipo: 'saldos_cuentas' };
     case 'barras_categorias': {
       const top = limitar(entero(valor.top) ?? 4, 1, 6);
       return esMes(valor.mes) ? { tipo: 'barras_categorias', mes: valor.mes, top } : { tipo: 'barras_categorias', top };
@@ -160,6 +171,8 @@ const validarItemsCategoria = (valor: unknown): { nombre: string; valorCop: numb
   return items.length > 0 ? items : null;
 };
 
+export const MAX_SALDOS_ASESOR = 12;
+
 /** Revalida un bloque ya resuelto, porque el mensaje vuelve desde la base de datos. */
 export const validarBloque = (valor: unknown): BloqueAsesor | null => {
   if (!esObjeto(valor)) return null;
@@ -170,6 +183,19 @@ export const validarBloque = (valor: unknown): BloqueAsesor | null => {
       const balanceCop = entero(valor.balanceCop);
       if (ingresosCop === null || gastosCop === null || balanceCop === null) return null;
       return { tipo: 'cifras', periodo: cadena(valor.periodo, 40), ingresosCop, gastosCop, balanceCop };
+    }
+    case 'saldos_cuentas': {
+      const totalCop = entero(valor.totalCop);
+      if (totalCop === null || !Array.isArray(valor.items)) return null;
+      const items = valor.items
+        .filter(esObjeto)
+        .flatMap((item): SaldoCuentaAsesor[] => {
+          const nombre = cadena(item.nombre, 60);
+          const saldoCop = entero(item.saldoCop);
+          return nombre && saldoCop !== null ? [{ nombre, grupo: item.grupo === 'ahorro' ? 'ahorro' : 'cuenta', saldoCop }] : [];
+        })
+        .slice(0, MAX_SALDOS_ASESOR);
+      return items.length > 0 ? { tipo: 'saldos_cuentas', totalCop, items } : null;
     }
     case 'barras_categorias': {
       const items = validarItemsCategoria(valor.items);
@@ -286,7 +312,10 @@ export const extraerSeguimientosModelo = (crudo: string, excluir: readonly strin
 // Un monto en pesos: "$750.000", "16.7 M", "3,2 millones", "480.200 COP". Los
 // porcentajes no cuentan: "ahorras el 50 %" no choca con ninguna tarjeta.
 const MONTO_EN_TEXTO = /\$\s?\d|\d[\d.,]*\s?(?:m|mm|millones?|mil|k)\b|\d{1,3}(?:[.,]\d{3})+|\d[\d.,]*\s?cop\b/i;
-const BLOQUES_CON_CIFRAS = new Set<BloqueAsesor['tipo']>(['cifras', 'barras_categorias', 'tendencia']);
+const BLOQUES_CON_CIFRAS = new Set<BloqueAsesor['tipo']>(['cifras', 'saldos_cuentas', 'barras_categorias', 'tendencia']);
+
+/** Lo que queda cuando todo el texto del modelo eran montos que ya están en las tarjetas. */
+export const TEXTO_SOLO_TARJETAS = 'Aquí tienes tu resumen.';
 
 /**
  * Si la respuesta trae tarjetas o barras, las cifras ya están ahí y vienen del
@@ -297,10 +326,14 @@ const BLOQUES_CON_CIFRAS = new Set<BloqueAsesor['tipo']>(['cifras', 'barras_cate
 export const quitarMontosRepetidos = (texto: string, bloques: readonly BloqueAsesor[]): string => {
   if (!bloques.some((bloque) => BLOQUES_CON_CIFRAS.has(bloque.tipo))) return texto;
   const frases = texto.split(/(?<=[.!?])\s+|\n+/);
-  const sinMontos = frases.filter((frase) => !MONTO_EN_TEXTO.test(frase.replace(/\*\*/g, '')));
+  const tieneMonto = (frase: string) => MONTO_EN_TEXTO.test(frase.replace(/\*\*/g, ''));
+  // «Detallado por cuenta:» sin la lista que anunciaba queda colgando: si se
+  // va lo que seguía, se va también el anuncio.
+  const sinMontos = frases.filter((frase, indice) =>
+    !tieneMonto(frase) && !(/:\**\s*$/.test(frase) && indice + 1 < frases.length && tieneMonto(frases[indice + 1])));
   if (sinMontos.length === frases.length) return texto;
   const resultado = sinMontos.join(' ').replace(/\s+/g, ' ').trim();
-  return resultado || 'Aquí tienes tu resumen.';
+  return resultado || TEXTO_SOLO_TARJETAS;
 };
 
 // Nombres de la trastienda que la persona nunca ve en la app.
@@ -366,8 +399,9 @@ export const INSTRUCCIONES_BLOQUES_ASESOR = `FORMATO DE SALIDA OBLIGATORIO: resp
 "propuesta" es opcional y va SOLO cuando recomiendes crear un tope o una meta concreta: {"tipo":"presupuesto","categoria":"nombre exacto de una categoría del expediente","montoCop":numero} o {"tipo":"meta","nombre":"máx 4 palabras","objetivoCop":numero,"fechaObjetivo":"AAAA-MM-DD" o null}. La app la muestra como tarjeta editable y la persona decide si la guarda; tú nunca digas que ya quedó creada. Calcula el monto desde el expediente (por ejemplo, lo que gastó en esa categoría en meses normales).
 "bloques" es opcional (máximo ${MAX_BLOQUES_ASESOR}) y sirve para que la app muestre la respuesta de forma visual. Tipos permitidos:
 - {"tipo":"cifras","mes":"AAAA-MM" o "historico"}: tarjetas de ingresos, gastos y balance. La app pone las cifras reales; tú NO escribes montos aquí ni en "texto".
+- {"tipo":"saldos_cuentas"}: la plata que tiene HOY en cada cuenta y el total. Úsalo si pregunta cuánto dinero, plata o saldo tiene; "cifras" es lo que entró y salió, NO lo que tiene.
 - {"tipo":"barras_categorias","mes":"AAAA-MM" o "historico","top":4}: barras de las categorías con más gasto.
 - {"tipo":"tendencia","meses":4}: comparación de los últimos meses.
 - {"tipo":"alerta","tono":"bien"|"atento"|"neutral","titulo":"máx 8 palabras","detalle":"máx 30 palabras"}: un aviso o logro puntual. Solo cifras que estén en el expediente.
 - {"tipo":"accion","etiqueta":"máx 4 palabras","seccion":"inicio"|"dinero"|"mes"}: botón para ir a esa sección.
-Si usas "cifras", "barras_categorias" o "tendencia", el campo "texto" NO lleva montos en pesos (la app los muestra y borra las frases que los repitan): da solo la lectura o el consejo. Usa bloques solo cuando aporten (resúmenes, comparaciones, alertas). Para saludos o charla, "bloques" va vacío. Si omites "mes", la app usa el mes más reciente con datos. Nunca escribas HTML, código ni tipos que no estén en esta lista.`;
+Si usas "cifras", "saldos_cuentas", "barras_categorias" o "tendencia", el campo "texto" NO lleva montos en pesos (la app los muestra y borra las frases que los repitan): da solo la lectura o el consejo. Usa bloques solo cuando aporten (resúmenes, comparaciones, alertas). Para saludos o charla, "bloques" va vacío. Si omites "mes", la app usa el mes más reciente con datos. Nunca escribas HTML, código ni tipos que no estén en esta lista.`;

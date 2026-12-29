@@ -27,6 +27,7 @@ import kotlin.math.min
 const val FORMATO_BLOQUES_ASESOR = "luki-bloques-v1"
 const val MAX_BLOQUES_ASESOR = 3
 const val MAX_SEGUIMIENTOS_ASESOR = 3
+const val MAX_SALDOS_ASESOR = 12
 
 enum class SeccionAccionAsesor(val clave: String) { INICIO("inicio"), DINERO("dinero"), MES("mes") }
 enum class TonoAsesor(val clave: String) { BIEN("bien"), ATENTO("atento"), NEUTRAL("neutral") }
@@ -34,8 +35,12 @@ enum class TonoAsesor(val clave: String) { BIEN("bien"), ATENTO("atento"), NEUTR
 data class ItemCategoriaAsesor(val nombre: String, val valorCop: Long)
 data class MesTendenciaAsesor(val mes: String, val etiqueta: String, val ingresosCop: Long, val gastosCop: Long, val balanceCop: Long)
 
+/** [ahorro] son las cajitas: plata propia, pero apartada. */
+data class SaldoCuentaAsesor(val nombre: String, val ahorro: Boolean, val saldoCop: Long)
+
 sealed interface BloqueAsesor {
     data class Cifras(val periodo: String, val ingresosCop: Long, val gastosCop: Long, val balanceCop: Long) : BloqueAsesor
+    data class SaldosCuentas(val totalCop: Long, val items: List<SaldoCuentaAsesor>) : BloqueAsesor
     data class BarrasCategorias(val periodo: String, val items: List<ItemCategoriaAsesor>) : BloqueAsesor
     data class Tendencia(val items: List<MesTendenciaAsesor>) : BloqueAsesor
     data class Alerta(val tono: TonoAsesor, val titulo: String, val detalle: String) : BloqueAsesor
@@ -110,6 +115,15 @@ fun validarBloque(valor: JsonElement?): BloqueAsesor? {
             val gastos = entero(o["gastosCop"]) ?: return null
             val balance = entero(o["balanceCop"]) ?: return null
             BloqueAsesor.Cifras(cadena(o["periodo"], 40), ingresos, gastos, balance)
+        }
+        "saldos_cuentas" -> {
+            val total = entero(o["totalCop"]) ?: return null
+            val items = (o["items"] as? JsonArray)?.mapNotNull { it.objeto() }.orEmpty().mapNotNull {
+                val nombre = cadena(it["nombre"], 60)
+                val saldo = entero(it["saldoCop"])
+                if (nombre.isEmpty() || saldo == null) null else SaldoCuentaAsesor(nombre, cadena(it["grupo"], 10) == "ahorro", saldo)
+            }.take(MAX_SALDOS_ASESOR)
+            if (items.isNotEmpty()) BloqueAsesor.SaldosCuentas(total, items) else null
         }
         "barras_categorias" -> validarItemsCategoria(o["items"])?.let { BloqueAsesor.BarrasCategorias(cadena(o["periodo"], 40), it) }
         "tendencia" -> {
@@ -208,6 +222,10 @@ fun validarHallazgos(valor: JsonElement?, maximo: Int = 3): List<HallazgoAsesor>
 private fun aJson(b: BloqueAsesor): JsonObject = buildJsonObject {
     when (b) {
         is BloqueAsesor.Cifras -> { put("tipo", "cifras"); put("periodo", b.periodo); put("ingresosCop", b.ingresosCop); put("gastosCop", b.gastosCop); put("balanceCop", b.balanceCop) }
+        is BloqueAsesor.SaldosCuentas -> {
+            put("tipo", "saldos_cuentas"); put("totalCop", b.totalCop)
+            put("items", buildJsonArray { b.items.forEach { add(buildJsonObject { put("nombre", it.nombre); put("grupo", if (it.ahorro) "ahorro" else "cuenta"); put("saldoCop", it.saldoCop) }) } })
+        }
         is BloqueAsesor.BarrasCategorias -> {
             put("tipo", "barras_categorias"); put("periodo", b.periodo)
             put("items", buildJsonArray { b.items.forEach { add(buildJsonObject { put("nombre", it.nombre); put("valorCop", it.valorCop) }) } })

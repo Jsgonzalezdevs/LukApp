@@ -910,6 +910,8 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
             finanzasContext,
             memoriaUsuario: recordar ? memoria.map((dato) => `${dato.clave}: ${dato.valor}`) : [],
             idConsulta,
+            // Esta versión sabe pintar la tarjeta de saldos; a las viejas les llegan escritos.
+            tarjetaSaldos: true,
             // Así Luki no repite en la misma conversación algo que ya señaló.
             hallazgosVistos: [...resumenProactivo, ...messages.map((mensaje) => mensaje.hallazgo)].flatMap((hallazgo) => (hallazgo ? [hallazgo.id] : [])),
           }),

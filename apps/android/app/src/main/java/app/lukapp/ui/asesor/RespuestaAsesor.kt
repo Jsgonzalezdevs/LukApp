@@ -170,6 +170,30 @@ private fun Marco(contenido: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.card).border(1.dp, c.line, RoundedCornerShape(16.dp)).padding(12.dp)) { contenido() }
 }
 
+/** Cuánto hay hoy y dónde. El saldo es neutro, no verde: ese color dice «entró». */
+@Composable
+private fun Saldos(b: BloqueAsesor.SaldosCuentas) {
+    val c = LukApp.colores
+    val grupos = listOf("🏦 En tus cuentas" to b.items.filter { !it.ahorro }, "🐷 En tus ahorros" to b.items.filter { it.ahorro })
+    Marco {
+        Text("Lo que tienes hoy", style = LukApp.tipo.de(11, 700, 1.3f), color = c.inkSoft)
+        Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            Text(formatCop(b.totalCop), style = LukApp.tipo.de(24, 800, 1.25f), color = if (b.totalCop < 0) c.salio else c.ink)
+            Text("COP", Modifier.padding(bottom = 4.dp), style = LukApp.tipo.de(10, 700, 1.2f), color = c.inkSoft)
+        }
+        grupos.filter { it.second.isNotEmpty() }.forEach { (titulo, items) ->
+            Box(Modifier.padding(top = 12.dp, bottom = 10.dp).fillMaxWidth().height(1.dp).background(c.line))
+            Text(titulo, style = LukApp.tipo.de(11, 700, 1.3f), color = c.inkSoft)
+            items.forEach { item ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(item.nombre, Modifier.weight(1f), style = LukApp.tipo.de(13, 600, 1.4f), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(formatCop(item.saldoCop), style = LukApp.tipo.de(13, 700, 1.4f), color = if (item.saldoCop < 0) c.salio else c.ink)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun Barras(b: BloqueAsesor.BarrasCategorias) {
     val c = LukApp.colores
@@ -242,6 +266,7 @@ private fun Bloque(b: BloqueAsesor, alIrASeccion: (SeccionAccionAsesor) -> Unit)
             TarjetaCifra("Gastos", b.gastosCop, false)
             TarjetaCifra("Balance", b.balanceCop, b.balanceCop >= 0)
         }
+        is BloqueAsesor.SaldosCuentas -> Saldos(b)
         is BloqueAsesor.BarrasCategorias -> Barras(b)
         is BloqueAsesor.Tendencia -> Tendencia(b)
         is BloqueAsesor.Alerta -> Row(

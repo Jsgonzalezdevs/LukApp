@@ -70,6 +70,14 @@ class BloquesAsesorTest {
         assertEquals(BloqueAsesor.Cifras("x", 750_000, 2, -1), validarBloque(json("""{"tipo":"cifras","periodo":"x","ingresosCop":749999.6,"gastosCop":2,"balanceCop":-1}""")))
     }
 
+    @Test fun losSaldosDeHoySeLeenYSobrevivenAlGuardado() {
+        val bloque = validarBloque(json("""{"tipo":"saldos_cuentas","totalCop":1500000,"items":[{"nombre":"Nequi","grupo":"cuenta","saldoCop":1200000},{"nombre":"Viaje","grupo":"ahorro","saldoCop":300000},{"nombre":"Dañada","saldoCop":"1"}]}"""))
+        assertEquals(BloqueAsesor.SaldosCuentas(1_500_000, listOf(SaldoCuentaAsesor("Nequi", false, 1_200_000), SaldoCuentaAsesor("Viaje", true, 300_000))), bloque)
+        val r = RespuestaVisualAsesor("Hoy tienes **$ 1.500.000** en total.", listOf(bloque!!))
+        assertEquals(r, leerRespuestaVisual(serializarRespuestaVisual(r)))
+        assertNull(validarBloque(json("""{"tipo":"saldos_cuentas","totalCop":0,"items":[]}""")))
+    }
+
     @Test fun unaTendenciaDeUnSoloMesNoSeMuestraYUnaAccionSinSeccionConocidaTampoco() {
         assertNull(validarBloque(json("""{"tipo":"tendencia","items":[{"mes":"2026-11","etiqueta":"nov 26"}]}""")))
         assertNull(validarBloque(json("""{"tipo":"accion","etiqueta":"Ir","seccion":"superadmin"}""")))

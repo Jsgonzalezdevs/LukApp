@@ -139,6 +139,37 @@ const TarjetaCifra: React.FC<{ etiqueta: string; cifra: CifraResumen; tono: 'ing
   );
 };
 
+/** Cuánto hay hoy y dónde. El saldo es neutro, no verde: ese color dice «entró». */
+const SaldosCuentas: React.FC<{ bloque: Extract<BloqueAsesor, { tipo: 'saldos_cuentas' }> }> = ({ bloque }) => {
+  const grupos = [
+    { titulo: '🏦 En tus cuentas', items: bloque.items.filter((item) => item.grupo === 'cuenta') },
+    { titulo: '🐷 En tus ahorros', items: bloque.items.filter((item) => item.grupo === 'ahorro') },
+  ].filter((grupo) => grupo.items.length > 0);
+  const color = (valor: number) => (valor < 0 ? 'text-[var(--fin-out)]' : 'text-[var(--fin-ink)]');
+  return (
+    <div className="rounded-2xl border border-[var(--fin-line)] bg-[var(--fin-card)] p-4">
+      <p className="text-[11px] font-bold text-[var(--fin-ink-soft)]">Lo que tienes hoy</p>
+      <p className={`mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-2xl font-extrabold leading-tight tabular-nums ${color(bloque.totalCop)}`}>
+        <span className="break-words">{formatoCop(bloque.totalCop)}</span>
+        <span className="text-[10px] font-bold tracking-wide text-[var(--fin-ink-soft)]">COP</span>
+      </p>
+      {grupos.map((grupo) => (
+        <div key={grupo.titulo} className="mt-3 border-t border-[var(--fin-line)] pt-2.5">
+          <p className="text-[11px] font-bold text-[var(--fin-ink-soft)]">{grupo.titulo}</p>
+          <ul>
+            {grupo.items.map((item, indice) => (
+              <li key={`${item.nombre}-${indice}`} className="flex items-baseline justify-between gap-3 py-1 text-[13px]">
+                <span className="min-w-0 truncate font-semibold text-[var(--fin-ink)]">{item.nombre}</span>
+                <span className={`shrink-0 font-bold tabular-nums ${color(item.saldoCop)}`}>{formatoCop(item.saldoCop)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const BarrasCategorias: React.FC<{ periodo: string; items: { nombre: string; valorCop: number }[] }> = ({ periodo, items }) => {
   const mayor = Math.max(...items.map((item) => item.valorCop), 1);
   return (
@@ -206,6 +237,8 @@ const Bloque: React.FC<{ bloque: BloqueAsesor; onIrASeccion?: (seccion: SeccionA
           </div>
         </div>
       );
+    case 'saldos_cuentas':
+      return <SaldosCuentas bloque={bloque} />;
     case 'barras_categorias':
       return <BarrasCategorias periodo={bloque.periodo} items={bloque.items} />;
     case 'tendencia':

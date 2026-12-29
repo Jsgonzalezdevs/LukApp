@@ -11,6 +11,19 @@ const hallazgo = {
   pregunta: 'Ayúdame a ponerle tope a Salud',
 };
 
+describe('saldos de hoy', () => {
+  it('muestra el total y cada cuenta, sin tarjetas de ingresos ni gastos', () => {
+    render(<RespuestaAsesor texto="Hoy tienes **$ 1.100.000** en total." bloques={[{
+      tipo: 'saldos_cuentas', totalCop: 1_100_000,
+      items: [{ nombre: 'Nequi', grupo: 'cuenta', saldoCop: 800_000 }, { nombre: 'Viaje', grupo: 'ahorro', saldoCop: 300_000 }],
+    }]} />);
+    expect(screen.getByText('Lo que tienes hoy')).toBeTruthy();
+    expect(screen.getByText('Nequi').parentElement?.textContent).toContain('800.000');
+    expect(screen.getByText('Viaje').parentElement?.textContent).toContain('300.000');
+    expect(screen.queryByText('Ingresos')).toBeNull();
+  });
+});
+
 describe('sugerencias del Asesor', () => {
   it('muestra lo que Luki notó y su pregunta envía la consulta', () => {
     const onPreguntar = vi.fn();

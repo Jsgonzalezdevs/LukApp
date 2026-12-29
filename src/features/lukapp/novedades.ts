@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.22.0', fecha: '2026-12-29', texto: 'Pregúntale a Luki «¿cuánta plata tengo hoy?» y ahora sí te contesta eso: el total y cuánto hay en cada cuenta y en cada ahorro, con los mismos saldos que ves en Dinero. Antes te mostraba los ingresos y gastos de todo tu historial. 🦦' },
   { version: '12.21.0', fecha: '2026-12-29', texto: 'Crear tu cuenta desde la app de Android ahora es igual que en la web: escribes ahí mismo el código de 6 dígitos que te llega al correo, o lo pegas, y entras de una. Si no te llega, puedes pedir otro en un minuto. Lo verás cuando actualices LukApp en Google Play. ✉️' },
   { version: '12.20.4', fecha: '2026-12-29', texto: 'LukApp abre más rápido en la web: ahora ves tus cuentas de una con lo que ya está guardado en tu aparato, mientras lo demás se actualiza por detrás. Y si estás sin señal, ya no te saca a la pantalla de entrada. Ojo: tu 2026 en LukApp está en Mes solo hasta el 30 de diciembre. ⚡' },
   { version: '12.20.3', fecha: '2026-12-29', texto: '¿Ya viste tu 2026 en LukApp? Tu año contado como historia está en Mes solo hasta el 30 de diciembre: el 31 se despide. Ábrelo y comparte tu imagen antes de que se vaya. 🎉' },

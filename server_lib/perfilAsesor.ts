@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import { CATEGORY_LABELS } from '../src/features/lukapp/types.ts';
+import { ES_PASIVO, type Cajita, type CajitaMovimiento, type CajitaTipo } from '../src/features/lukapp/data/modelos.ts';
+import { resumenDeCajitas } from '../src/features/lukapp/lib/cajitas.ts';
+import { CATEGORY_LABELS, type Transaction } from '../src/features/lukapp/types.ts';
 
 export type FilaFinanciera = Record<string, unknown>;
 
@@ -39,6 +41,46 @@ const sumaPorClave = (filas: readonly { clave: string; montoCop: number }[]): re
   return [...acumulado.entries()]
     .map(([clave, montoCop]) => ({ clave, montoCop }))
     .sort((a, b) => Math.abs(b.montoCop) - Math.abs(a.montoCop) || a.clave.localeCompare(b.clave));
+};
+
+/**
+ * Cuánto hay hoy en cada cuenta. Usa la misma función que pinta Dinero: si el
+ * servidor sumara por su lado, Luki y la app darían cifras distintas para la
+ * misma pregunta (tarjetas con signo invertido, compras emparejadas,
+ * movimientos históricos que no tocan el saldo).
+ */
+const calcularSaldosHoy = (datos: DatosPerfilFinanciero) => {
+  const cajitas = datos.cajitas.map((fila) => ({
+    id: String(fila.id ?? ''),
+    nombre: texto(fila.nombre, 100),
+    tipo: (typeof fila.tipo === 'string' && fila.tipo in ES_PASIVO ? fila.tipo : 'cajita') as CajitaTipo,
+    archivedAt: fila.archived_at ? String(fila.archived_at) : null,
+    metaCop: null,
+  }) as Cajita);
+  const movimientos = datos.movimientosCajitas.map((fila) => ({
+    id: String(fila.id ?? ''),
+    cajitaId: String(fila.cajita_id ?? ''),
+    kind: fila.kind,
+    deltaCop: numero(fila.delta_cop),
+    occurredOn: fila.occurred_on,
+  }) as CajitaMovimiento);
+  const transacciones = datos.transacciones.map((fila) => ({
+    id: String(fila.id ?? ''),
+    kind: fila.kind,
+    amountCop: numero(fila.amount_cop),
+    occurredOn: fila.occurred_on,
+    cuentaId: fila.cuenta_id ? String(fila.cuenta_id) : null,
+    afectaSaldo: fila.afecta_saldo !== false,
+  }) as Transaction);
+  const saldos = resumenDeCajitas(cajitas, movimientos, transacciones).filter(({ cajita }) => cajita.nombre);
+  const propios = saldos.filter(({ cajita }) => !ES_PASIVO[cajita.tipo]);
+  return {
+    totalCop: propios.reduce((total, { saldoCop }) => total + saldoCop, 0),
+    cuentas: propios.map(({ cajita, saldoCop }) => ({ nombre: cajita.nombre, tipo: cajita.tipo, saldoCop })),
+    deudas: saldos
+      .filter(({ cajita }) => ES_PASIVO[cajita.tipo])
+      .map(({ cajita, saldoCop }) => ({ nombre: cajita.nombre, tipo: cajita.tipo, debeCop: Math.abs(saldoCop) })),
+  };
 };
 
 /**
@@ -176,6 +218,8 @@ export const construirPerfilFinancieroCompleto = (datos: DatosPerfilFinanciero):
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 
   return {
+    // Va primero: el recorte del expediente conserva el comienzo.
+    saldosHoy: calcularSaldosHoy(datos),
     cobertura: {
       transacciones: transacciones.length,
       movimientosDeCuentas: movimientosCajitas.length,

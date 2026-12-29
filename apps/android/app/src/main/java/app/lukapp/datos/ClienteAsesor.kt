@@ -143,6 +143,8 @@ class ClienteAsesor(private val supabase: SupabaseClient, private val http: Http
                 put("memoriaUsuario", buildJsonArray { memoria.forEach { add(JsonPrimitive(it)) } })
                 put("idConsulta", idConsulta)
                 // Así Luki no repite en la misma conversación algo que ya señaló.
+                // Esta versión sabe pintar la tarjeta de saldos; a las viejas les llegan escritos.
+                put("tarjetaSaldos", JsonPrimitive(true))
                 put("hallazgosVistos", buildJsonArray { hallazgosVistos.forEach { add(JsonPrimitive(it)) } })
             }
             val r = http.post("${BuildConfig.API_URL}/api/asesor-ia") {

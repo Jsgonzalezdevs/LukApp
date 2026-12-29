@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { construirPerfilFinancieroCompleto } from './perfilAsesor';
-import { resolverBloquesAsesor } from './resolverBloquesAsesor';
+import { pideSaldosDeHoy, priorizarSaldos, resolverBloquesAsesor, saldosComoTexto } from './resolverBloquesAsesor';
 import { interpretarRespuestaModelo, leerRespuestaVisual, quitarDetallesInternos, quitarMontosRepetidos, RESPUESTA_SIN_DETALLES_INTERNOS, serializarRespuestaVisual } from '../src/lib/bloquesAsesor';
 
 const perfil = construirPerfilFinancieroCompleto({
@@ -71,6 +71,78 @@ describe('resolverBloquesAsesor', () => {
   });
 });
 
+describe('saldos de hoy', () => {
+  const conSaldos = construirPerfilFinancieroCompleto({
+    cajitas: [
+      { id: 'nequi', nombre: 'Nequi', tipo: 'cuenta' },
+      { id: 'viaje', nombre: 'Viaje', tipo: 'cajita' },
+      { id: 'vacia', nombre: 'Vacía', tipo: 'cuenta' },
+      { id: 'vieja', nombre: 'Vieja', tipo: 'cuenta', archived_at: '2026-01-01T00:00:00Z' },
+      { id: 'visa', nombre: 'Visa', tipo: 'tarjeta' },
+    ],
+    categorias: [],
+    transacciones: [
+      { id: 't1', occurred_on: '2026-11-02', kind: 'ingreso', amount_cop: 900_000, category: 'ingreso', cuenta_id: 'nequi' },
+      { id: 't2', occurred_on: '2026-11-03', kind: 'gasto', amount_cop: 200_000, category: 'comida', cuenta_id: 'nequi' },
+      { id: 't3', occurred_on: '2025-11-03', kind: 'gasto', amount_cop: 5_000_000, category: 'comida', cuenta_id: 'nequi', afecta_saldo: false },
+      { id: 't4', occurred_on: '2026-11-04', kind: 'gasto', amount_cop: 80_000, category: 'comida', cuenta_id: 'visa' },
+    ],
+    movimientosCajitas: [
+      { id: 'm1', cajita_id: 'nequi', kind: 'ajuste', delta_cop: 100_000, occurred_on: '2026-10-01' },
+      { id: 'm2', cajita_id: 'viaje', kind: 'deposito', delta_cop: 300_000, occurred_on: '2026-10-01' },
+      { id: 'm3', cajita_id: 'vieja', kind: 'ajuste', delta_cop: 999_000, occurred_on: '2025-10-01' },
+      { id: 't4', cajita_id: 'visa', kind: 'compra', delta_cop: 80_000, occurred_on: '2026-11-04' },
+    ],
+    metas: [], presupuestos: [], recurrentes: [],
+  });
+  const esperado = {
+    tipo: 'saldos_cuentas',
+    totalCop: 1_100_000,
+    items: [{ nombre: 'Nequi', grupo: 'cuenta', saldoCop: 800_000 }, { nombre: 'Viaje', grupo: 'ahorro', saldoCop: 300_000 }],
+  };
+
+  it('suma lo que hay en cada cuenta como Dinero: sin archivadas, tarjetas ni movimientos históricos', () => {
+    const [saldos] = resolverBloquesAsesor([{ tipo: 'saldos_cuentas' }], conSaldos);
+    expect(saldos).toEqual(esperado);
+    expect(conSaldos.saldosHoy).toMatchObject({ deudas: [{ nombre: 'Visa', debeCop: 80_000 }] });
+    expect(leerRespuestaVisual(serializarRespuestaVisual({ texto: 'Hola', bloques: [saldos] }))?.bloques).toEqual([esperado]);
+  });
+
+  it('cambia las tarjetas de ingresos y gastos que pidió el modelo por los saldos', () => {
+    const solicitudes = priorizarSaldos([{ tipo: 'cifras', mes: 'historico' }], conSaldos);
+    expect(resolverBloquesAsesor(solicitudes, conSaldos)).toEqual([esperado]);
+  });
+
+  it('sin cuentas no inventa saldos y deja lo que pidió el modelo', () => {
+    expect(priorizarSaldos([{ tipo: 'cifras' }], null)).toEqual([{ tipo: 'cifras' }]);
+  });
+
+  it('con muchas cuentas junta el resto y la lista sigue sumando el total', () => {
+    const cuentas = Array.from({ length: 20 }, (_, i) => ({ nombre: `C${i}`, tipo: 'cuenta', saldoCop: 1_000 }));
+    const [bloque] = resolverBloquesAsesor([{ tipo: 'saldos_cuentas' }], { saldosHoy: { totalCop: 20_000, cuentas } });
+    if (bloque.tipo !== 'saldos_cuentas') throw new Error('se esperaba el bloque de saldos');
+    expect(bloque.items).toHaveLength(12);
+    expect(bloque.items.reduce((total, item) => total + item.saldoCop, 0)).toBe(20_000);
+  });
+
+  it('a las apps viejas les llegan los saldos escritos', () => {
+    const [bloque] = resolverBloquesAsesor([{ tipo: 'saldos_cuentas' }], conSaldos);
+    if (bloque.tipo !== 'saldos_cuentas') throw new Error('se esperaba el bloque de saldos');
+    expect(saldosComoTexto(bloque)).toMatch(/1\.100\.000[\s\S]*Nequi[\s\S]*800\.000[\s\S]*Viaje[\s\S]*300\.000/);
+  });
+
+  it.each([
+    'No me estas entendiendo quiero solo os valores con el dinero que tengo hoy',
+    '¿Cuánto tengo?', '¿Cuánta plata tengo en total?', 'cuanto tengo en nequi', 'Dame el saldo de mis cuentas',
+    'mis saldos', 'Detallado por cuenta', '¿Cuánto dinero hay en mis cuentas?',
+  ])('reconoce que pide saldos: %s', (pregunta) => expect(pideSaldosDeHoy(pregunta)).toBe(true));
+
+  it.each([
+    '¿Cuánto tengo que pagar este mes?', '¿Cuánto tengo para gastar hoy?', '¿Cuánto dinero gasté hoy?', '¿Cuánto debo en mis tarjetas?',
+    'Dame mi resumen', '¿Cómo agrego dinero a una cuenta?', '¿Qué gastos tengo por cuenta?', 'Hola',
+  ])('no confunde otra pregunta: %s', (pregunta) => expect(pideSaldosDeHoy(pregunta)).toBe(false));
+});
+
 describe('respuesta guardada', () => {
   it('sobrevive al viaje por la base de datos', () => {
     const bloques = resolverBloquesAsesor([{ tipo: 'cifras' }, { tipo: 'alerta', tono: 'atento', titulo: 'Ojo', detalle: 'Gastaste todo lo que entró.' }], perfil);
@@ -96,6 +168,10 @@ describe('quitarMontosRepetidos', () => {
     expect(quitarMontosRepetidos('Gastaste $369.933. Bien.', cifras)).toBe('Bien.');
     expect(quitarMontosRepetidos('Salud se llevó 340.000. Ojo.', cifras)).toBe('Ojo.');
     expect(quitarMontosRepetidos('Van 6000 COP en bus. Camina más.', cifras)).toBe('Camina más.');
+  });
+
+  it('no deja colgando el anuncio de una lista que se quitó', () => {
+    expect(quitarMontosRepetidos('Detallado por cuenta:\n- Nequi: $800.000\n- Viaje: $300.000', cifras)).toBe('Aquí tienes tu resumen.');
   });
 
   it('conserva porcentajes y textos sin montos', () => {

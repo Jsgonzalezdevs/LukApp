@@ -7,7 +7,7 @@ import { Router } from 'express';
 import { CONTEXTO_PRODUCTO_LUKAPP } from '../../src/lib/contextoProductoIA.ts';
 import { type ClienteAdmin, clienteAdmin, exigirAdmin, exigirConfiguracionSegura, exigirPermiso, exigirUsuario, rateLimiter } from '../nucleo.ts';
 import { type FilaFinanciera, construirPerfilFinancieroCompleto, huellaPerfilFinanciero } from '../perfilAsesor.ts';
-import { INSTRUCCIONES_BLOQUES_ASESOR, extraerPropuestaModelo, extraerSeguimientosModelo, interpretarRespuestaModelo, quitarDetallesInternos, quitarMontosRepetidos, serializarRespuestaVisual } from '../../src/lib/bloquesAsesor.ts';
+import { INSTRUCCIONES_BLOQUES_ASESOR, extraerPropuestaModelo, extraerSeguimientosModelo, interpretarRespuestaModelo, quitarDetallesInternos, quitarMontosRepetidos, serializarRespuestaVisual, TEXTO_SOLO_TARJETAS } from '../../src/lib/bloquesAsesor.ts';
 import { LIMITE_TOKENS_DIARIOS_REFERENCIA_GROQ_GRATIS, cuotaMinutoVigente } from '../usoProveedorIA.ts';
 import { MAX_CARACTERES_MEMORIA_ASESOR, MAX_CARACTERES_PERFIL_INSIGHTS, MAX_CARACTERES_PREGUNTA_ASESOR, MAX_TOKENS_RESPUESTA_ASESOR, acotarHistorialAsesor, caracteresContextoDisponibles, compactarParaIA, insightsSiguenVigentes, recortarConMuestras } from '../presupuestoAsesor.ts';
 import { MAX_FILAS_TELEMETRIA_IA_HOY, asegurarDiaActualMetricas, cargarTelemetriaIADeHoy, consumoPorUsuarioDesdePeticiones, cuotaProveedorDesdeFila, metricasIA, registrarUsoIA } from '../telemetriaIA.ts';
@@ -20,7 +20,7 @@ import { crearRutasConocimientoIA } from '../rutasConocimientoIA.ts';
 import { detectarHallazgos, elegirHallazgo, esCharlaBreve, hallazgoDePregunta, seguimientosDeRespaldo } from '../hallazgoAsesor.ts';
 import { guiaLukAppPara } from '../../src/lib/guiaLukApp.ts';
 import { mensajeCupoAgotado } from '../suscripciones.ts';
-import { resolverBloquesAsesor } from '../resolverBloquesAsesor.ts';
+import { pideSaldosDeHoy, priorizarSaldos, resolverBloquesAsesor, saldosComoTexto, textoDeSaldos } from '../resolverBloquesAsesor.ts';
 
 export const rutasAsesor = Router();
 
@@ -387,7 +387,7 @@ rutasAsesor.post('/api/asesor-ia', async (req, res) => {
     }
     sesionVerificada = quienLlama;
   }
-  const { prompt, history, finanzasContext, memoriaUsuario, idConsulta, hallazgosVistos } = req.body ?? {};
+  const { prompt, history, finanzasContext, memoriaUsuario, idConsulta, hallazgosVistos, tarjetaSaldos } = req.body ?? {};
   if (!prompt || typeof prompt !== 'string') {
     return res.status(400).json({ error: 'Falta el prompt del usuario' });
   }
@@ -499,7 +499,7 @@ Reglas clave:
 9. No des recomendaciones de inversión de alto riesgo sin advertencias.
 10. Si te cuentan algo personal o difícil, reconócelo en UNA frase; ofrece una respuesta humana breve y, solo si encaja, conecta luego con lo financiero.
 11. Además de finanzas, ayudas con TODO lo de LukApp: cuando pregunten cómo hacer algo en la app, da los pasos numerados con los nombres exactos de la guía verificada y del manual detallado (pestaña > botón > qué escribir > botón final), sin mandar a otra herramienta que no resuelve lo que pidieron. Habla SOLO de lo que la persona ve en pantalla (secciones, botones, nombres de herramientas). Nunca menciones cómo está construida LukApp por dentro: servidores, bases de datos, proveedores, Supabase, modelos de IA, código, archivos ni API. Si algo no se puede hacer desde la app, dilo con claridad y sugiere proponerlo en Más > Funciones solicitadas; nunca mandes a la persona a otro sistema.
-12. Si te piden un resumen, un balance o una comparación, usa los bloques "cifras", "barras_categorias" o "tendencia" en vez de escribir las cifras en el texto, y deja en "texto" una sola recomendación concreta. Usa exclusivamente cifras del expediente; no inventes estimados.
+12. Si preguntan cuánta plata tienen hoy o el saldo de sus cuentas, usa el bloque "saldos_cuentas" (sale de "saldosHoy"), nunca "cifras" ni el balance del historial. Si te piden un resumen, un balance o una comparación, usa los bloques "cifras", "barras_categorias" o "tendencia" en vez de escribir las cifras en el texto, y deja en "texto" una sola recomendación concreta. Usa exclusivamente cifras del expediente; no inventes estimados.
 13. Los documentos de referencia, si aparecen, aportan conocimiento (normas, tasas, guías). Si contradicen el expediente del usuario, manda el expediente; si están desactualizados, dilo.
 14. PIENSA UN PASO ADELANTE, como un asesor que conoce a la persona: responde lo que preguntó y, si en el expediente ves algo que le conviene saber y no preguntó (una categoría que se disparó, un presupuesto pasado, una meta casi cumplida, una tarjeta por pagar), cierra con UNA frase que lo señale. Nada de consejos genéricos como "revisa tus categorías": nombra la categoría, la meta o la cuenta concreta y di qué hacer.
 
@@ -525,8 +525,22 @@ ${INSTRUCCIONES_BLOQUES_ASESOR}`;
       preferirEconomico: true,
     });
     const respuestaModelo = texto ? interpretarRespuestaModelo(texto) : null;
-    const bloques = respuestaModelo ? resolverBloquesAsesor(respuestaModelo.solicitudes, perfilFinancieroCompleto) : [];
-    const textoVisible = respuestaModelo ? quitarDetallesInternos(quitarMontosRepetidos(respuestaModelo.texto, bloques)) : '';
+    const soloSaldos = pideSaldosDeHoy(prompt);
+    const bloquesResueltos = respuestaModelo
+      ? resolverBloquesAsesor(
+        soloSaldos ? priorizarSaldos(respuestaModelo.solicitudes, perfilFinancieroCompleto) : respuestaModelo.solicitudes,
+        perfilFinancieroCompleto,
+      )
+      : [];
+    const saldos = bloquesResueltos.find((bloque) => bloque.tipo === 'saldos_cuentas');
+    const bloques = tarjetaSaldos === true ? bloquesResueltos : bloquesResueltos.filter((bloque) => bloque !== saldos);
+    const textoModelo = respuestaModelo ? quitarDetallesInternos(quitarMontosRepetidos(respuestaModelo.texto, bloquesResueltos)) : '';
+    const textoSaldos = saldos ? (tarjetaSaldos === true ? textoDeSaldos(saldos) : saldosComoTexto(saldos)) : '';
+    // Con saldos, la frase del total la pone el servidor. El comentario del
+    // modelo solo acompaña si la pregunta iba más allá de «cuánto tengo».
+    const textoVisible = textoSaldos && textoModelo
+      ? (soloSaldos || textoModelo === TEXTO_SOLO_TARJETAS ? textoSaldos : `${textoSaldos}\n\n${textoModelo}`)
+      : textoModelo;
     // El hallazgo se calcula del expediente, no lo escribe el modelo: solo
     // tiene sentido con datos reales y fuera de un simple saludo.
     const charlaBreve = esCharlaBreve(prompt);
