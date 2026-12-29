@@ -15,37 +15,52 @@ interface CodigoVerificacionProps {
 
 /*
  * Medidas del lienzo. Todo se dibuja en coordenadas fijas de 272 × 96 y se
- * escala al ancho disponible: así el chulo final queda exacto, porque sus dos
- * trazos son las mismas cápsulas de los dígitos y cada una tiene que caer en un
- * punto preciso para que el vértice cierre.
+ * escala al ancho disponible: así las dos cápsulas siempre se encuentran en el
+ * mismo punto, sin importar el tamaño del celular.
  */
 const ANCHO = 272;
 const ALTO = 96;
 const CAPSULA = { alto: 52, arriba: 22, ancho: 128 };
-const TRAZO = 16;
+const CIRCULO = 76;
 
-type Caja = { left: number; top: number; width: number; height: number; rotate: number };
+type Caja = { left: number; top: number; width: number; height: number };
 
 const separadas: [Caja, Caja] = [
-  { left: 0, top: CAPSULA.arriba, width: CAPSULA.ancho, height: CAPSULA.alto, rotate: 0 },
-  { left: ANCHO - CAPSULA.ancho, top: CAPSULA.arriba, width: CAPSULA.ancho, height: CAPSULA.alto, rotate: 0 },
+  { left: 0, top: CAPSULA.arriba, width: CAPSULA.ancho, height: CAPSULA.alto },
+  { left: ANCHO - CAPSULA.ancho, top: CAPSULA.arriba, width: CAPSULA.ancho, height: CAPSULA.alto },
 ];
 
-// Se traslapan: del mismo color, las dos cápsulas se leen como una sola.
+// Se traslapan lo que dejan los dígitos del medio. Como las puntas son redondas,
+// queda una cintura entre las dos: la tapa el puente.
 const unidas: [Caja, Caja] = [
-  { left: 0, top: CAPSULA.arriba, width: 146, height: CAPSULA.alto, rotate: 0 },
-  { left: ANCHO - 146, top: CAPSULA.arriba, width: 146, height: CAPSULA.alto, rotate: 0 },
+  { left: 0, top: CAPSULA.arriba, width: 146, height: CAPSULA.alto },
+  { left: ANCHO - 146, top: CAPSULA.arriba, width: 146, height: CAPSULA.alto },
 ];
 
-// El vértice está en (122, 80). El trazo corto baja desde (90, 48) y el largo
-// sube hasta (186, 16); cada uno se alarga medio grosor para que las puntas
-// redondas se monten en el vértice sin dejar muesca.
-const chulo: [Caja, Caja] = [
-  { left: 82.3, top: 58.8, width: 53, height: TRAZO, rotate: 45 },
-  { left: 101.9, top: 42.8, width: 98.5, height: TRAZO, rotate: -45 },
-];
+// Las dos terminan en el mismo sitio. Como se traslapan todo el camino, no se
+// ven dos piezas moviéndose sino una píldora que se recoge.
+const circulo: Caja = {
+  left: (ANCHO - CIRCULO) / 2,
+  top: (ALTO - CIRCULO) / 2,
+  width: CIRCULO,
+  height: CIRCULO,
+};
+const recogidas: [Caja, Caja] = [circulo, circulo];
+
+const puente = (ancho: number, alto: number): Caja => ({
+  left: (ANCHO - ancho) / 2,
+  top: (ALTO - alto) / 2,
+  width: ancho,
+  height: alto,
+});
+const puenteUnidas = puente(36, CAPSULA.alto);
+// Se angosta al crecer: es recto, y con el mismo ancho sus esquinas asomarían del círculo.
+const puenteCirculo = puente(20, CIRCULO - 3);
 
 const resorte: Transition = { type: 'spring', stiffness: 320, damping: 26 };
+// Sin rebote: el ancho y el alto cambian a la vez, y pasarse de largo
+// aplastaría el círculo justo cuando el chulo empieza a dibujarse.
+const recoger: Transition = { type: 'spring', duration: 0.6, bounce: 0 };
 
 /**
  * Las seis casillas del código, partidas en dos cápsulas de tres. Un solo
@@ -81,7 +96,7 @@ export const CodigoVerificacion: React.FC<CodigoVerificacionProps> = ({
     Array.from({ length: largo - mitad }, (_, i) => i + mitad),
   ];
   const lleno = (grupo: number[]) => grupo.every((i) => i < valor.length);
-  const cajas = fase === 'exito' ? chulo : fase === 'comprobando' ? unidas : separadas;
+  const cajas = fase === 'exito' ? recogidas : fase === 'comprobando' ? unidas : separadas;
   const editable = fase === 'escribiendo';
 
   const cambiar = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -98,15 +113,30 @@ export const CodigoVerificacion: React.FC<CodigoVerificacionProps> = ({
         animate={fase === 'error' && !reducido ? { x: [0, -10, 10, -7, 7, -3, 0] } : { x: 0 }}
         transition={{ duration: 0.45 }}
       >
+        <motion.div
+          className="absolute transition-[background-color] duration-500 ease-out"
+          style={{ background: fase === 'exito' ? 'var(--fin-in)' : 'var(--fin-ink)' }}
+          initial={false}
+          animate={{
+            ...(fase === 'exito' ? puenteCirculo : puenteUnidas),
+            opacity: fase === 'comprobando' || fase === 'exito' ? 1 : 0,
+          }}
+          transition={
+            reducido
+              ? { duration: 0 }
+              : { ...recoger, opacity: fase === 'comprobando' ? { delay: 0.12, duration: 0.16 } : { duration: 0.06 } }
+          }
+        />
+
         {grupos.map((grupo, g) => {
           const completo = lleno(grupo);
           const oscuro = fase === 'comprobando' || (fase === 'escribiendo' && completo);
-          const caja = cajas[g];
+          const suelta = fase === 'escribiendo' && completo;
           return (
             <motion.div
               key={g}
               data-capsula={g}
-              className="absolute flex items-center justify-evenly overflow-hidden rounded-full transition-[background-color,box-shadow] duration-300"
+              className="absolute flex items-center justify-evenly overflow-hidden rounded-full transition-[background-color,box-shadow] duration-500 ease-out"
               style={{
                 background:
                   fase === 'exito'
@@ -114,25 +144,25 @@ export const CodigoVerificacion: React.FC<CodigoVerificacionProps> = ({
                     : oscuro
                       ? 'var(--fin-ink)'
                       : 'var(--fin-soft)',
-                boxShadow: oscuro ? '0 10px 24px -10px rgb(0 0 0 / 0.45)' : 'inset 0 1px 2px rgb(0 0 0 / 0.06)',
-                zIndex: g,
+                // Unidas no llevan sombra: la de una caía sobre la otra y marcaba la junta.
+                boxShadow: suelta
+                  ? '0 10px 24px -10px rgb(0 0 0 / 0.45)'
+                  : oscuro || fase === 'exito'
+                    ? '0 0 0 0 rgb(0 0 0 / 0)'
+                    : 'inset 0 1px 2px rgb(0 0 0 / 0.06)',
+                zIndex: g + 1,
               }}
               initial={false}
               animate={{
-                ...caja,
-                rotate: reducido
-                  ? caja.rotate
-                  : fase === 'escribiendo' && completo
-                    ? [0, g === 0 ? -5 : 5, g === 0 ? 1.5 : -1.5, 0]
-                    : caja.rotate,
+                ...cajas[g],
+                rotate: suelta && !reducido ? [0, g === 0 ? -5 : 5, g === 0 ? 1.5 : -1.5, 0] : 0,
               }}
               transition={
                 reducido
                   ? { duration: 0 }
                   : {
-                      ...resorte,
-                      rotate: fase === 'exito' ? resorte : { duration: 0.42, ease: 'easeOut' },
-                      delay: fase === 'exito' ? 0.12 : 0,
+                      ...(fase === 'exito' ? recoger : resorte),
+                      rotate: { duration: 0.42, ease: 'easeOut' },
                     }
               }
             >
@@ -158,7 +188,8 @@ export const CodigoVerificacion: React.FC<CodigoVerificacionProps> = ({
               style={{ left: 0, top: CAPSULA.arriba, width: ANCHO, height: CAPSULA.alto, zIndex: 3 }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              // Rápido: mide lo que la píldora entera, y si tarda asoma cuando ella se recoge.
+              exit={{ opacity: 0, transition: { duration: 0.08 } }}
             >
               <motion.span
                 className="absolute inset-y-0 w-1/3"
@@ -175,6 +206,7 @@ export const CodigoVerificacion: React.FC<CodigoVerificacionProps> = ({
         </AnimatePresence>
 
         <Separador fase={fase} reducido={reducido} />
+        {fase === 'exito' ? <Chulo reducido={reducido} /> : null}
       </motion.div>
 
       <input
@@ -200,6 +232,43 @@ export const CodigoVerificacion: React.FC<CodigoVerificacionProps> = ({
     </div>
   );
 };
+
+/**
+ * El chulo se dibuja de un trazo, como a mano, y arranca antes de que el
+ * círculo termine de cerrarse: si esperara, se leerían como dos animaciones.
+ */
+const Chulo: React.FC<{ reducido: boolean }> = ({ reducido }) => (
+  <div className="absolute" style={{ ...circulo, zIndex: 5 }}>
+    {reducido ? null : (
+      <motion.span
+        className="absolute inset-0 rounded-full border-2 border-[var(--fin-in)]"
+        initial={{ scale: 1, opacity: 0 }}
+        animate={{ scale: 1.45, opacity: [0, 0.45, 0] }}
+        transition={{ delay: 0.5, duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+      />
+    )}
+    <svg viewBox={`0 0 ${CIRCULO} ${CIRCULO}`} className="absolute inset-0 h-full w-full" fill="none">
+      <motion.path
+        d="M23.5 39.5 L33.5 49.5 L53 28.5"
+        stroke="var(--fin-bg)"
+        strokeWidth={6.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        initial={reducido ? false : { pathLength: 0, opacity: 0 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={
+          reducido
+            ? { duration: 0 }
+            : {
+                pathLength: { delay: 0.26, duration: 0.46, ease: [0.45, 0, 0.15, 1] },
+                // Con el trazo en cero, la punta redonda se vería como un punto suelto.
+                opacity: { delay: 0.26, duration: 0.06 },
+              }
+        }
+      />
+    </svg>
+  </div>
+);
 
 const Casilla: React.FC<{
   digito: string | undefined;

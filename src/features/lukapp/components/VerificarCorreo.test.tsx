@@ -42,6 +42,9 @@ describe('VerificarCorreo', () => {
     const entrar = await screen.findByRole('button', { name: /Entrar a LukApp/ });
     // El título cambia cuando termina de salir el anterior.
     expect(await screen.findByRole('heading', { name: '¡Correo verificado!' })).toBeTruthy();
+    // Las ayudas para escribir el código se van: ya no hay nada que pegar ni reenviar.
+    expect(screen.queryByRole('button', { name: /Abriste el enlace/ })).toBeNull();
+    expect(screen.queryByText('Comprobando…')).toBeNull();
 
     fireEvent.click(entrar);
     expect(props.onContinuar).toHaveBeenCalled();

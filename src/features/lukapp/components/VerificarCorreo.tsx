@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, ClipboardPaste, Loader2 } from 'lucide-react';
 import type { ResultadoCodigo } from '../data/useSesion';
+import { useMovimientoReducido } from '../lib/useMovimientoReducido';
 import { CodigoVerificacion, type FaseCodigo } from './CodigoVerificacion';
 
 interface VerificarCorreoProps {
@@ -25,6 +26,39 @@ type Aviso = { tono: 'error' | 'neutro'; texto: React.ReactNode } | null;
 
 const agrupar = (codigo: string) => `${codigo.slice(0, 3)} ${codigo.slice(3)}`;
 const reloj = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/**
+ * Acompaña el cambio de alto de su contenido. La tarjeta está centrada en la
+ * pantalla: si el texto o los botones cambian de tamaño de golpe, todo brinca
+ * en plena animación del chulo.
+ */
+const AltoSuave: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => {
+  const reducido = useMovimientoReducido();
+  const contenido = useRef<HTMLDivElement>(null);
+  const [alto, setAlto] = useState<number | 'auto'>('auto');
+
+  useLayoutEffect(() => {
+    const nodo = contenido.current;
+    if (!nodo || typeof ResizeObserver === 'undefined') return;
+    const observador = new ResizeObserver(() => setAlto(nodo.offsetHeight));
+    observador.observe(nodo);
+    return () => observador.disconnect();
+  }, []);
+
+  return (
+    <motion.div
+      className={className}
+      initial={false}
+      animate={{ height: alto }}
+      transition={reducido ? { duration: 0 } : { type: 'spring', duration: 0.6, bounce: 0 }}
+    >
+      {/* flow-root: sin él, los márgenes de adentro no contarían en la medida. */}
+      <div ref={contenido} className="flow-root">
+        {children}
+      </div>
+    </motion.div>
+  );
+};
 
 export const VerificarCorreo: React.FC<VerificarCorreoProps> = ({
   correo,
@@ -125,20 +159,20 @@ export const VerificarCorreo: React.FC<VerificarCorreoProps> = ({
       animate={{ opacity: 1, scale: 1 }}
       className="flex flex-col items-center text-center"
     >
+      <AltoSuave className="w-full">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={exito ? 'listo' : 'codigo'}
           initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.2, delay: exito ? 0.35 : 0 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.35, delay: exito ? 0.1 : 0, ease: 'easeOut' } }}
+          exit={{ opacity: 0, y: -4, transition: { duration: 0.18 } }}
         >
           <h2 className="text-[20px] font-bold text-[var(--fin-ink)]">
             {exito ? '¡Correo verificado!' : 'Revisa tu correo'}
           </h2>
           <p className="mt-2 text-[15px] leading-relaxed text-[var(--fin-ink-soft)]">
             {exito ? (
-              'Tu cuenta quedó lista. Ya puedes empezar. 🦦'
+              'Tu cuenta quedó lista. Ya puedes empezar.\u00a0🦦'
             ) : (
               <>
                 Escribe el código de {largo} dígitos que te mandamos a{' '}
@@ -148,6 +182,7 @@ export const VerificarCorreo: React.FC<VerificarCorreoProps> = ({
           </p>
         </motion.div>
       </AnimatePresence>
+      </AltoSuave>
 
       <div className="mt-6 w-full" onClick={() => entrada.current?.focus()}>
         <CodigoVerificacion
@@ -161,27 +196,37 @@ export const VerificarCorreo: React.FC<VerificarCorreoProps> = ({
 
       <p
         aria-live="polite"
-        className={`mt-3 min-h-[20px] text-[13px] font-medium ${
+        className={`relative mt-3 min-h-[20px] text-[13px] font-medium ${
           aviso?.tono === 'error' ? 'text-[var(--fin-out)]' : 'text-[var(--fin-ink-faint)]'
         }`}
       >
-        {fase === 'comprobando' ? 'Comprobando…' : exito ? <span className="sr-only">Correo verificado</span> : aviso?.texto}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {fase === 'comprobando' ? (
+            <motion.span key="comprobando" exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+              Comprobando…
+            </motion.span>
+          ) : null}
+        </AnimatePresence>
+        {fase === 'comprobando' ? null : exito ? <span className="sr-only">Correo verificado</span> : aviso?.texto}
       </p>
 
+      <AltoSuave className="w-full">
+      <AnimatePresence mode="wait" initial={false}>
       {exito ? (
         <motion.button
+          key="entrar"
           type="button"
           onClick={onContinuar}
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-[var(--fin-r-card)] bg-[var(--fin-accent)] px-6 py-4 text-[15px] font-bold text-[var(--fin-on-accent)] shadow-lg shadow-amber-500/20 transition-all hover:bg-[var(--fin-accent-hover)]"
+          transition={{ delay: 0.3, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-[var(--fin-r-card)] bg-[var(--fin-accent)] px-6 py-4 text-[15px] font-bold text-[var(--fin-on-accent)] shadow-lg shadow-amber-500/20 transition-colors hover:bg-[var(--fin-accent-hover)]"
         >
           Entrar a LukApp
           <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
         </motion.button>
       ) : (
-        <>
+        <motion.div key="ayudas" exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
           <div className="mt-4 flex w-full items-center justify-between text-[13px]">
             {puedePegar ? (
               <button
@@ -219,8 +264,10 @@ export const VerificarCorreo: React.FC<VerificarCorreoProps> = ({
             ¿Abriste el enlace del correo?{' '}
             <span className="text-[var(--fin-warn-ink)] underline underline-offset-2">Entrar</span>
           </button>
-        </>
+        </motion.div>
       )}
+      </AnimatePresence>
+      </AltoSuave>
     </motion.div>
   );
 };
