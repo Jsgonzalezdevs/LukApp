@@ -39,6 +39,7 @@ import { idsPasivos, saldosPorCajita } from './lib/cajitas';
 
 import { FILTRO_VACIO, filtrarMovimientos, filtroActivo } from './lib/filtros';
 import type { Filtro } from './lib/filtros';
+import { guardarDatosPersonales } from './data/datosPersonales';
 import {
   useAjustesGmf,
   useAjustesPeriodo,
@@ -1049,20 +1050,9 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
         {!onboarding.terminado ? (
           <Suspense fallback={null}>
           <Onboarding
-            onTerminar={async ({ nombre, banco, claseCuenta, saldoCop }) => {
-              if (nombre) onboarding.guardarNombre(nombre);
-              if (banco) {
-                const correcto = await almacen.crearCajita({
-                  nombre: banco,
-                  icon: 'wallet',
-                  tipo: 'cuenta',
-                  claseCuenta,
-                  metaCop: null,
-                  tasaEaPct: null,
-                  saldoInicialCop: saldoCop,
-                });
-                if (correcto === false) return false;
-              }
+            nombreInicial={onboarding.nombre}
+            onTerminar={async (datos) => {
+              if (!(await guardarDatosPersonales(datos))) return false;
               onboarding.terminar();
               return true;
             }}

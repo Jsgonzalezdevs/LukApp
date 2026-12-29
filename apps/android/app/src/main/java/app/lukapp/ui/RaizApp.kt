@@ -277,7 +277,7 @@ fun ShellLukApp(
             }
             // Un libro con movimientos nunca vuelve a pasar por la bienvenida, aunque la bandera no haya llegado de la cuenta.
             if (!actual.ajustes.onboardingTerminado && actual.libro.transacciones.isEmpty() && estado != app.lukapp.datos.EstadoSincronizacion.CARGANDO) {
-                app.lukapp.ui.inicio.PantallaBienvenida(modelo::terminarBienvenida)
+                app.lukapp.ui.inicio.PantallaBienvenida(actual.ajustes.nombre, modelo::terminarBienvenida)
             }
             val metasPanel by modelo.metasAbierto.collectAsState()
             if (metasPanel) app.lukapp.ui.dinero.PantallaMetas(

@@ -20,6 +20,7 @@ import { obtenerSupabase } from '../data/supabase';
 import { VERSION_ETIQUETA } from '../../../version';
 import { validarContrasenaSegura } from '../../../lib/seguridad';
 import { APODO_MAXIMO, validarApodo } from '../../../lib/apodo';
+import { MisDatos } from './MisDatos';
 import { beneficiosActivos, type BeneficioPlan } from '../lib/beneficiosPlan';
 
 interface CuentaViewProps {
@@ -443,14 +444,14 @@ export const CuentaView: React.FC<CuentaViewProps> = ({
             className="flex shrink-0 items-center gap-1.5 rounded-[var(--fin-r-control)] bg-[var(--fin-soft)] px-3 py-2 text-[13px] font-semibold text-[var(--fin-ink)] transition-colors hover:bg-[var(--fin-card-hover)]"
           >
             <Pencil className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
-            {apodo ? 'Cambiar nombre' : 'Ponerte nombre'}
+            {apodo ? 'Cambiar apodo' : 'Ponerte apodo'}
           </button>
         ) : null}
       </div>
 
       {editandoApodo ? (
         <form onSubmit={(evento) => void guardarApodo(evento)} className="-mt-2 flex flex-col gap-2 rounded-[var(--fin-r-card)] bg-[var(--fin-card)] p-4">
-          <label htmlFor="nuevo-apodo" className="text-[13px] font-semibold text-[var(--fin-ink-soft)]">Tu nombre o apodo</label>
+          <label htmlFor="nuevo-apodo" className="text-[13px] font-semibold text-[var(--fin-ink-soft)]">Tu apodo</label>
           <input
             id="nuevo-apodo"
             value={nuevoApodo}
@@ -482,6 +483,8 @@ export const CuentaView: React.FC<CuentaViewProps> = ({
           </div>
         </form>
       ) : null}
+
+      {cuentaEmail && !soloPlan ? <MisDatos key={userId} /> : null}
 
       {cuentaEmail ? (
         <section

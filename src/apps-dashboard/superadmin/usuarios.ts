@@ -252,10 +252,14 @@ export const useUsuariosAdmin = ({ onIniciarAsesoria, onNavigateTo }: { onInicia
 
   const ordenarPor = (columna: ColumnaUsuarios) => setOrden((actual) => siguienteOrden(actual, columna));
 
+  const buscado = searchTerm.trim().toLowerCase();
+  // «300 123 4567» debe encontrar +573001234567. Solo cuenta como número si no
+  // trae letras: si no, buscar «ana2» traería todo celular que tenga un 2.
+  const numeroBuscado = /^[\d\s+().-]+$/.test(buscado) ? buscado.replace(/\D/g, '') : '';
   const filteredUsuarios = usuarios.filter(
     (u) =>
-      u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (u.usuario && u.usuario.toLowerCase().includes(searchTerm.toLowerCase())),
+      [u.email, u.usuario, u.nombre].some((dato) => dato?.toLowerCase().includes(buscado)) ||
+      (numeroBuscado !== '' && Boolean(u.telefono?.includes(numeroBuscado))),
   );
 
   return {

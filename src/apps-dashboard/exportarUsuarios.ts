@@ -14,8 +14,8 @@ export type RolConNombre = { id: string; nombre: string };
 
 type Celda = { tipo: 'texto'; valor: string } | { tipo: 'fecha'; valor: number } | { tipo: 'vacia' };
 
-const ENCABEZADOS = ['Correo', 'Nombre de usuario', 'Rol', 'Fecha de registro', 'Último acceso'];
-const ANCHOS = [36, 24, 18, 20, 20];
+const ENCABEZADOS = ['Correo', 'Nombre', 'Celular', 'Apodo', 'Rol', 'Fecha de registro', 'Último acceso'];
+const ANCHOS = [36, 28, 18, 24, 18, 20, 20];
 
 // Colombia no tiene horario de verano: un desfase fijo da la misma hora que ve
 // el admin en el panel, sin depender de la zona del navegador.
@@ -44,6 +44,8 @@ const celdaFecha = (iso: string | null): Celda => {
 export const filasUsuarios = (usuarios: Perfil[], roles: RolConNombre[]): Celda[][] =>
   usuarios.map((u) => [
     { tipo: 'texto', valor: u.email },
+    { tipo: 'texto', valor: u.nombre ?? '' },
+    { tipo: 'texto', valor: u.telefono ?? '' },
     { tipo: 'texto', valor: u.usuario ?? '' },
     { tipo: 'texto', valor: nombreRol(u, roles) },
     celdaFecha(u.created_at),
@@ -113,7 +115,7 @@ const ARCHIVOS_FIJOS: Record<string, string> = {
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     '<sheets><sheet name="Usuarios" sheetId="1" r:id="rId1"/></sheets>' +
-    '<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Usuarios!$A$1:$E$1</definedName></definedNames>' +
+    '<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Usuarios!$A$1:$G$1</definedName></definedNames>' +
     '</workbook>',
   'xl/_rels/workbook.xml.rels':
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +

@@ -4,7 +4,11 @@
 export interface Perfil {
   id: string;
   email: string;
+  /** El apodo público. */
   usuario: string | null;
+  /** Nombre real: el que escribió o, si no, el de Google. */
+  nombre?: string | null;
+  telefono?: string | null;
   rol: 'admin' | 'usuario';
   rol_personalizado_id: string | null;
   created_at: string;

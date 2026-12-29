@@ -2,54 +2,56 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Onboarding } from './Onboarding';
 
-const abrirFuentes = async () => {
-  render(<Onboarding onTerminar={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Prefiero no decirlo' }));
-  await screen.findByRole('button', { name: 'Bancolombia' });
-};
+const continuar = () => fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+const escribir = (campo: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(campo), { target: { value } });
 
-describe('Onboarding — fuente inicial de dinero', () => {
-  it('no ofrece Efectivo porque la app ya crea esa cuenta', async () => {
-    await abrirFuentes();
-
-    expect(screen.queryByRole('button', { name: 'Efectivo' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Bancolombia' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Nequi' })).toBeInTheDocument();
-  });
-
-  it('no permite recrear Efectivo mediante la opción Otro', async () => {
-    await abrirFuentes();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Otro' }));
-    fireEvent.change(screen.getByLabelText('Nombre del banco'), {
-      target: { value: 'Efectivo de la casa' },
-    });
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Efectivo ya viene incluido');
-    expect(screen.getByRole('button', { name: 'Continuar' })).toBeDisabled();
-  });
-  it('empezar en $0 descarta los dígitos escritos y conserva null', async () => {
+describe('Onboarding', () => {
+  it('pide nombre y celular, explica las cuentas y no pregunta nada sobre la plata', async () => {
     const terminar = vi.fn().mockResolvedValue(true);
     render(<Onboarding onTerminar={terminar} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Prefiero no decirlo' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Nequi' }));
-    fireEvent.click(screen.getByRole('button', { name: /Continuar/ }));
-    fireEvent.click(await screen.findByRole('button', { name: '5' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Empezar en $0' }));
-    await screen.findByText('Saldo inicial: $0 (lo ajustas cuando quieras)');
+
+    escribir('Tu nombre', '  Ana Pérez ');
+    continuar();
+    await screen.findByLabelText('Tu celular');
+    expect(screen.queryByText(/Bancolombia|Nequi|Cuánto tienes/)).not.toBeInTheDocument();
+    escribir('Tu celular', '300 123 4567');
+    continuar();
+
+    expect(await screen.findByText(/Nunca pedimos claves/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Entrar a LukApp' }));
-    await waitFor(() => expect(terminar).toHaveBeenCalledWith(expect.objectContaining({ banco: 'Nequi', saldoCop: null })));
+    await waitFor(() => expect(terminar).toHaveBeenCalledWith({ nombre: 'Ana Pérez', telefono: '+573001234567' }));
   });
 
-  it('omitir una fuente seleccionada no crea esa cuenta ni pide un saldo sin destino', async () => {
-    const terminar = vi.fn().mockResolvedValue(true);
-    render(<Onboarding onTerminar={terminar} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Prefiero no decirlo' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Nequi' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Ninguna por ahora' }));
-    await screen.findByText('No crearás cuentas todavía');
-    fireEvent.click(screen.getByRole('button', { name: 'Entrar a LukApp' }));
-    await waitFor(() => expect(terminar).toHaveBeenCalledWith(expect.objectContaining({ banco: null, saldoCop: null })));
+  it('trae escrito el nombre de Google, aunque llegue tarde, sin pisar lo que se escribe', () => {
+    const { rerender } = render(<Onboarding onTerminar={vi.fn()} />);
+    rerender(<Onboarding nombreInicial="Luis Gómez" onTerminar={vi.fn()} />);
+    expect(screen.getByLabelText('Tu nombre')).toHaveValue('Luis Gómez');
+
+    escribir('Tu nombre', '');
+    expect(screen.getByLabelText('Tu nombre')).toHaveValue('');
   });
 
+  it('no deja seguir sin nombre ni con un celular incompleto', async () => {
+    render(<Onboarding onTerminar={vi.fn()} />);
+    continuar();
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribe tu nombre');
+
+    escribir('Tu nombre', 'Ana');
+    continuar();
+    await screen.findByLabelText('Tu celular');
+    escribir('Tu celular', '300 123');
+    continuar();
+    expect(screen.getByRole('alert')).toHaveTextContent('10 números');
+  });
+
+  it('si no se pudo guardar lo dice y conserva la pantalla', async () => {
+    render(<Onboarding nombreInicial="Ana" onTerminar={vi.fn().mockResolvedValue(false)} />);
+    continuar();
+    await screen.findByLabelText('Tu celular');
+    escribir('Tu celular', '3001234567');
+    continuar();
+    fireEvent.click(await screen.findByRole('button', { name: 'Entrar a LukApp' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar');
+  });
 });

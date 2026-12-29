@@ -59,6 +59,7 @@ export const DineroView: React.FC<DineroViewProps> = ({
 }) => {
   const saldos = saldosPorCajita(movimientos, transacciones, idsPasivos(cajitas));
   const vivas = cajitas.filter((c) => c.archivedAt === null);
+  const soloEfectivo = vivas.length > 0 && vivas.every((c) => c.tipo === 'cuenta' && c.claseCuenta === 'efectivo');
   const resumen = patrimonio(cajitas, movimientos, transacciones);
   const inversionesCop = vivas.filter((c) => c.tipo === 'cajita' && c.esInversion).reduce((s, c) => s + (saldos.get(c.id) ?? 0), 0);
   const ahorrosDisponiblesCop = vivas.filter((c) => c.tipo === 'cajita' && !c.esInversion).reduce((s, c) => s + (saldos.get(c.id) ?? 0), 0);
@@ -92,9 +93,9 @@ export const DineroView: React.FC<DineroViewProps> = ({
 
       {vivas.length === 0 ? (
         <div className="rounded-[var(--fin-r-card)] border border-dashed border-[var(--fin-line)] px-5 py-8 text-center">
-          <p className="text-[17px] font-semibold text-[var(--fin-ink)]">Empieza por tu banco</p>
+          <p className="text-[17px] font-semibold text-[var(--fin-ink)]">Crea tu primera cuenta</p>
           <p className="mx-auto mt-2 max-w-xs text-[15px] leading-relaxed text-[var(--fin-ink-soft)]">
-            Agrega dónde tienes la plata y escribe cuánto hay. Lo demás se calcula solo.
+            Puede ser tu billetera, un banco o una alcancía. Es solo un nombre: nunca pedimos claves.
           </p>
           <button
             type="button"
@@ -225,11 +226,25 @@ export const DineroView: React.FC<DineroViewProps> = ({
         </button>
       ) : null}
 
+      {soloEfectivo ? (
+        <div className="rounded-[var(--fin-r-card)] border border-dashed border-[var(--fin-line)] px-5 py-5">
+          <p className="text-[17px] font-semibold text-[var(--fin-ink)]">👛 ¿Qué es una cuenta?</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-[var(--fin-ink-soft)]">
+            Es cada lugar donde guardas plata: tu billetera, un banco, una alcancía. Toca «Agregar cuenta» y ponle el
+            nombre que quieras; el saldo lo escribes solo si te sirve.
+          </p>
+          <p className="mt-2 text-[13px] leading-relaxed text-[var(--fin-ink-faint)]">
+            🔒 LukApp no se conecta a tu banco ni te pide claves o números de cuenta.
+          </p>
+        </div>
+      ) : null}
+
       {vivas.length > 0 ? (
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
             onClick={onCrear}
+            data-guia="dinero-agregar"
             className="rounded-[var(--fin-r-card)] bg-[var(--fin-card)] px-4 py-4 text-[15px] font-semibold text-[var(--fin-ink-soft)] transition-colors hover:text-[var(--fin-ink)]"
           >
             Agregar cuenta

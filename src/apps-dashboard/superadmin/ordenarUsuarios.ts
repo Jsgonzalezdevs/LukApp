@@ -39,7 +39,7 @@ const milisegundos = (iso: string | null): number | null => {
 const valorDe = (u: Perfil, columna: ColumnaUsuarios, roles: RolConNombre[]): string | number | null => {
   switch (columna) {
     case 'usuario':
-      return u.usuario?.trim() || null;
+      return u.nombre?.trim() || u.usuario?.trim() || null;
     case 'rol':
       return nombreRol(u, roles);
     case 'registro':

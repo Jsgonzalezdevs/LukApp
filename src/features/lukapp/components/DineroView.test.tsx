@@ -41,3 +41,16 @@ it('permite abrir los ahorros desde Dinero incluso sin cajitas existentes', () =
   expect(onCrearAhorro).toHaveBeenCalledTimes(1);
   expect(onCrear).not.toHaveBeenCalled();
 });
+
+it('explica qué es una cuenta solo mientras no hay más que Efectivo', () => {
+  const cuenta = (nombre: string, claseCuenta: Cajita['claseCuenta']): Cajita => ({
+    id: nombre, nombre, tipo: 'cuenta', claseCuenta, icon: 'PiggyBank', metaCop: null, tasaEaPct: null, createdAt: '2026-10-21', archivedAt: null,
+  });
+  const vista = (cajitas: Cajita[]) => (
+    <DineroView cajitas={cajitas} movimientos={[]} transacciones={[]} mostrarAhorro onAbrir={vi.fn()} onAbrirTarjetas={vi.fn()} onCrear={vi.fn()} />
+  );
+  const { rerender } = render(vista([cuenta('Efectivo', 'efectivo')]));
+  expect(screen.getByText(/¿Qué es una cuenta\?/)).toBeInTheDocument();
+  rerender(vista([cuenta('Efectivo', 'efectivo'), cuenta('Nequi', 'billetera')]));
+  expect(screen.queryByText(/¿Qué es una cuenta\?/)).not.toBeInTheDocument();
+});

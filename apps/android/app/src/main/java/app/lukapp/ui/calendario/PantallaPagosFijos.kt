@@ -279,12 +279,12 @@ internal fun Etiquetado(texto: String, modifier: Modifier = Modifier, contenido:
 }
 
 @Composable
-internal fun CampoTexto(valor: String, alCambiar: (String) -> Unit, marcador: String, descripcion: String, numerico: Boolean = false) {
+internal fun CampoTexto(valor: String, alCambiar: (String) -> Unit, marcador: String, descripcion: String, numerico: Boolean = false, telefono: Boolean = false) {
     val c = LukApp.colores
     val estilo = LukApp.tipo.de(17, 400, 1.3f)
     BasicTextField(
         value = valor.conCursorAlFinal(), onValueChange = { alCambiar(it.text) }, singleLine = true, textStyle = estilo.copy(color = c.ink), cursorBrush = SolidColor(c.accent),
-        keyboardOptions = KeyboardOptions(keyboardType = if (numerico) KeyboardType.Number else KeyboardType.Text),
+        keyboardOptions = KeyboardOptions(keyboardType = if (telefono) KeyboardType.Phone else if (numerico) KeyboardType.Number else KeyboardType.Text),
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = descripcion }.clip(Medidas.formaControl).border(1.dp, c.line, Medidas.formaControl).background(c.sobreFondo(c.card)).padding(horizontal = 12.dp, vertical = 12.dp),
         decorationBox = { interno -> Box { if (valor.isEmpty()) Text(marcador, style = estilo, color = c.inkGhost); interno() } },
     )

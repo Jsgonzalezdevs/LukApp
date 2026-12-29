@@ -46,6 +46,7 @@ para ese paquete.
 | Dato | Se recopila | Para qué | Compartido |
 |---|---|---|---|
 | Correo y nombre de usuario | Sí | Cuenta y acceso | No |
+| Nombre y número de celular (desde v12.19.0, se piden en la bienvenida) | Sí, obligatorios | Administración de la cuenta y soporte | No |
 | Información financiera (movimientos, cuentas, presupuestos) | Sí | Funcionamiento de la app; se guarda cifrada en tránsito en la cuenta del usuario | No |
 | Audio (dictado) | Se envía para transcribir y no se guarda en el aparato | Funcionamiento (anotar por voz) | Con el proveedor de transcripción |
 | Fotos (comprobantes y extractos) | **No sale del teléfono**: el texto se lee en el aparato con ML Kit | Funcionamiento | No |

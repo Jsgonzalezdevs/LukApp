@@ -1,3 +1,4 @@
+import { telefonoLegible } from '../../lib/datosPersonales';
 import React from 'react';
 import {
   ArrowDown,
@@ -103,7 +104,7 @@ export const PestanaUsuarios: React.FC<{
             </div>
             <input
               type="text"
-              placeholder="Buscar por correo o usuario..."
+              placeholder="Buscar por nombre, correo o celular..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="block w-full rounded-xl border-none bg-[var(--fin-soft)] py-2.5 pl-10 pr-4 text-base sm:text-sm text-[var(--fin-ink)] placeholder-[var(--fin-ink-faint)] focus:outline-none focus:ring-2 focus:ring-purple-500/50"
@@ -135,8 +136,9 @@ export const PestanaUsuarios: React.FC<{
                           {u.email.charAt(0)}
                         </div>
                         <div>
-                          <p className="font-bold text-[var(--fin-ink)]">{u.usuario || 'Sin nombre'}</p>
-                          <p className="text-[11px] text-[var(--fin-ink-soft)]">{u.email}</p>
+                          <p className="font-bold text-[var(--fin-ink)]">{u.nombre || u.usuario || 'Sin nombre'}</p>
+                          <p className="text-[11px] text-[var(--fin-ink-soft)]">{u.nombre && u.usuario ? `${u.usuario} · ` : ''}{u.email}</p>
+                          {u.telefono ? <p className="text-[11px] tabular-nums text-[var(--fin-ink-soft)]">{telefonoLegible(u.telefono)}</p> : null}
                         </div>
                       </div>
                     </td>

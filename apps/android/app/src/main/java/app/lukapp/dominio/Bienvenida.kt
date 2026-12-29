@@ -2,35 +2,39 @@ package app.lukapp.dominio
 
 import java.text.Normalizer
 
-/** Origen: `Onboarding.tsx` (`FuenteDinero`). */
-data class FuenteDinero(val nombre: String, val claseCuenta: String)
-
-/** Origen: `Onboarding.tsx` (`FUENTES`). Solo entidades externas: Efectivo ya viene creado. */
-val FUENTES_DINERO = listOf(
-    FuenteDinero("Bancolombia", ClaseCuenta.BANCO), FuenteDinero("Nu", ClaseCuenta.BANCO), FuenteDinero("Nequi", ClaseCuenta.BILLETERA),
-    FuenteDinero("Daviplata", ClaseCuenta.BILLETERA), FuenteDinero("Davivienda", ClaseCuenta.BANCO), FuenteDinero("Lulo Bank", ClaseCuenta.BANCO),
-    FuenteDinero("BBVA", ClaseCuenta.BANCO), FuenteDinero("Falabella", ClaseCuenta.BANCO), FuenteDinero("Otro", ClaseCuenta.BANCO),
-)
-
-/** Origen: `Onboarding.tsx` (`esNombreEfectivo`): «Efectivo» sin tildes ni mayúsculas, como palabra completa. */
-fun esNombreEfectivo(valor: String): Boolean =
-    Regex("\\befectivo\\b").containsMatchIn(Normalizer.normalize(valor, Normalizer.Form.NFD).replace(Regex("[\\u0300-\\u036f]"), "").trim().lowercase())
-
-/** Lo que la bienvenida va a crear: una cuenta (banco y clase) o nada. `otroEsEfectivo` bloquea «Continuar». */
-data class EleccionDinero(val banco: String?, val claseCuenta: String?, val otroEsEfectivo: Boolean)
-
 /**
- * Origen: `Onboarding.tsx` (`bancoFinal` / `claseCuentaFinal`). «Otro» pide escribir el banco; si lo escrito es
- * «Efectivo» no se crea nada (ya existe) y se avisa; sin fuente elegida tampoco se crea cuenta.
+ * Origen: `src/lib/datosPersonales.ts`. Nombre y celular de la persona; viven en `user_metadata`, igual que en la web.
  */
-fun eleccionDeFuente(fuente: FuenteDinero?, otroBanco: String): EleccionDinero {
-    val otroEsEfectivo = fuente?.nombre == "Otro" && esNombreEfectivo(otroBanco)
-    val banco = when {
-        fuente?.nombre == "Otro" -> if (otroEsEfectivo) null else otroBanco.trim().ifEmpty { null }
-        else -> fuente?.nombre
+const val CLAVE_NOMBRE_PERSONA = "finanzas:onboarding:nombre"
+const val CLAVE_TELEFONO = "finanzas:perfil:telefono"
+const val NOMBRE_MAXIMO = 60
+
+/** El valor listo para guardar, o el error que se le muestra a la persona. */
+data class DatoValidado(val valor: String?, val error: String?)
+
+/** Origen: `nombreDeMetadatos`. El que la persona escribió manda; si no hay, el que entrega Google. */
+fun nombreDeMetadatos(leer: (String) -> String?): String =
+    listOf(CLAVE_NOMBRE_PERSONA, "full_name", "name").firstNotNullOfOrNull { leer(it)?.trim()?.ifEmpty { null } } ?: ""
+
+/** Origen: `validarNombre`. */
+fun validarNombre(entrada: String): DatoValidado {
+    val valor = Normalizer.normalize(entrada, Normalizer.Form.NFC).replace(Regex("\\s+"), " ").trim()
+    return when {
+        Regex("\\p{L}").findAll(valor).count() < 2 -> DatoValidado(null, "Escribe tu nombre.")
+        valor.length > NOMBRE_MAXIMO -> DatoValidado(null, "Usa máximo $NOMBRE_MAXIMO caracteres.")
+        !Regex("[\\p{L}\\p{M} .'’-]+").matches(valor) -> DatoValidado(null, "Escribe tu nombre solo con letras.")
+        else -> DatoValidado(valor, null)
     }
-    return EleccionDinero(banco, if (banco != null) fuente?.claseCuenta ?: ClaseCuenta.BANCO else null, otroEsEfectivo)
 }
 
-/** Teclado de la bienvenida: sin ceros a la izquierda y como mucho 12 dígitos. */
-fun agregarDigitos(actual: String, nuevos: String): String = (actual + nuevos).replaceFirst(Regex("^0+(?=\\d)"), "").take(12)
+/** Origen: `validarTelefono`. Sin indicativo se asume Colombia; con `+` se acepta cualquier país. */
+fun validarTelefono(entrada: String): DatoValidado {
+    val limpio = entrada.replace(Regex("[\\s().-]"), "")
+    val digitos = limpio.removePrefix("+")
+    return when {
+        Regex("3[0-9]{9}").matches(limpio) -> DatoValidado("+57$limpio", null)
+        Regex("573[0-9]{9}").matches(digitos) -> DatoValidado("+$digitos", null)
+        limpio.startsWith("+") && !digitos.startsWith("57") && Regex("[1-9][0-9]{7,14}").matches(digitos) -> DatoValidado(limpio, null)
+        else -> DatoValidado(null, "Escribe los 10 números de tu celular, por ejemplo 300 123 4567.")
+    }
+}

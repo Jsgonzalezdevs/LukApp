@@ -93,7 +93,7 @@ class PreferenciasCuenta(private val supabase: SupabaseClient) {
             recordatorioHora = (meta["finanzas:recordatorio-racha:hora"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "20:30",
             guiaBasicaVista = bool("finanzas:guia:basica", false),
             guiaSecciones = (meta["finanzas:guia:secciones"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content } ?: emptyList(),
-            nombre = (meta["finanzas:onboarding:nombre"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "",
+            nombre = app.lukapp.dominio.nombreDeMetadatos { (meta[it] as? JsonPrimitive)?.takeIf { p -> p.isString }?.content },
             uvt = uvtDe(meta["finanzas:gmf:uvt"]),
             cuentasGmf = listaOpcionalDe(meta["finanzas:gmf:cuentas"]),
             regimenGmf = regimenDe(meta["finanzas:gmf:regimen"]),
@@ -136,10 +136,18 @@ class PreferenciasCuenta(private val supabase: SupabaseClient) {
         })
     }
 
-    /** `useOnboarding.guardarNombre`. */
-    suspend fun nombre(valor: String) {
-        _ajustes.update { it.copy(nombre = valor) }
-        guardar("finanzas:onboarding:nombre", JsonPrimitive(valor))
+    /** `guardarDatosPersonales`: al contrario que las demás, espera la respuesta y dice si el dato llegó a la cuenta. */
+    suspend fun datosPersonales(nombre: String, telefono: String): Boolean {
+        val llego = runCatching {
+            supabase.auth.updateUser {
+                data = buildJsonObject {
+                    put(app.lukapp.dominio.CLAVE_NOMBRE_PERSONA, JsonPrimitive(nombre))
+                    put(app.lukapp.dominio.CLAVE_TELEFONO, JsonPrimitive(telefono))
+                }
+            }
+        }.isSuccess
+        if (llego) _ajustes.update { it.copy(nombre = nombre) }
+        return llego
     }
 
     /** `useOnboarding.terminar`: se queda pegado, haber pasado por la bienvenida es un hecho sobre la persona, no sobre su plata. */

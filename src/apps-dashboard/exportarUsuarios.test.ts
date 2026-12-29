@@ -26,14 +26,16 @@ describe('exportar usuarios a Excel', () => {
 
   it('pone correo, nombre, rol y fechas por fila', () => {
     const filas = filasUsuarios(
-      [perfil({}), perfil({ email: 'b@x.co', usuario: null, rol: 'admin' }), perfil({ rol_personalizado_id: 'r1' })],
+      [perfil({ nombre: 'Ana Pérez', telefono: '+573001234567' }), perfil({ email: 'b@x.co', usuario: null, rol: 'admin' }), perfil({ rol_personalizado_id: 'r1' })],
       roles,
     );
     expect(filas[0][0]).toEqual({ tipo: 'texto', valor: 'ana@correo.co' });
-    expect(filas[0][4]).toEqual({ tipo: 'vacia' });
+    expect(filas[0][1]).toEqual({ tipo: 'texto', valor: 'Ana Pérez' });
+    expect(filas[0][2]).toEqual({ tipo: 'texto', valor: '+573001234567' });
+    expect(filas[0][6]).toEqual({ tipo: 'vacia' });
     expect(filas[1][1]).toEqual({ tipo: 'texto', valor: '' });
-    expect(filas[1][2]).toEqual({ tipo: 'texto', valor: 'Admin' });
-    expect(filas[2][2]).toEqual({ tipo: 'texto', valor: 'Soporte' });
+    expect(filas[1][4]).toEqual({ tipo: 'texto', valor: 'Admin' });
+    expect(filas[2][4]).toEqual({ tipo: 'texto', valor: 'Soporte' });
   });
 
   it('arma un zip válido con los correos escapados', () => {

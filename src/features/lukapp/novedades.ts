@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.19.0', fecha: '2026-12-29', texto: 'Empezar en LukApp ahora es más sencillo: ya no te preguntamos en qué banco tienes tu plata ni cuánto hay. Solo tu nombre (si entras con Google ya viene escrito) y tu celular, para poder ayudarte con tu cuenta. En Dinero te explicamos qué es una cuenta y cómo crear la tuya cuando quieras. ¿Ya usabas LukApp? Completa tus datos en Más → Cuenta. 👋' },
   { version: '12.18.4', fecha: '2026-12-29', texto: 'La guía para empezar ahora te muestra con un dedo 👆 exactamente qué tocar: tu plata, el micrófono, el teclado y el menú, un paso a la vez y con frases cortas. Si tocas lo que señala, funciona de verdad y la guía sigue donde iba. Además, al crear tu cuenta reconoces tu banco por su logo. ¿Quieres verla otra vez? Está en Más → Volver a ver la guía. 🦦' },
   { version: '12.18.3', fecha: '2026-12-29', texto: 'Al crear una cuenta, confirmar el código ahora se siente más suave: las casillas se recogen en un círculo y el chulo se dibuja de un trazo, sin que la pantalla brinque. ✅' },
   { version: '12.18.2', fecha: '2026-12-29', texto: 'Crear una cuenta con correo ahora es más seguro: te llega un código de 6 dígitos para confirmar que el correo es tuyo, y ese correo se lee bien en modo claro y oscuro. Tu cuenta sigue igual, no tienes que hacer nada. Si invitas a alguien y no le llega, que mire en spam. ✉️' },

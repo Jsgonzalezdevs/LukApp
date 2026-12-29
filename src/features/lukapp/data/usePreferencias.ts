@@ -9,6 +9,7 @@ import { bogotaDate } from '../lib/localDate';
 // garantiza que la primera novedad y VERSION coinciden.
 import { VERSION as VERSION_ACTUAL } from '../../../version';
 import { obtenerSupabase } from './supabase';
+import { CLAVE_NOMBRE_PERSONA as CLAVE_NOMBRE, nombreDeMetadatos } from '../../../lib/datosPersonales';
 import { activarNotificacionesPush, desactivarNotificacionesPush } from '../lib/notificacionesPush';
 
 /**
@@ -26,7 +27,6 @@ const CLAVE_PROXIMOS_PAGOS_INICIO = 'finanzas:inicio:proximos-pagos';
 const CLAVE_MODO_PRIVACIDAD = 'finanzas:modo-privacidad';
 const CLAVE_RECORDATORIO_ACTIVO = 'finanzas:recordatorio-racha:activo';
 const CLAVE_RECORDATORIO_HORA = 'finanzas:recordatorio-racha:hora';
-const CLAVE_NOMBRE = 'finanzas:onboarding:nombre';
 const CLAVE_ONBOARDING = 'finanzas:onboarding:terminado';
 const CLAVE_GUIA_BASICA = 'finanzas:guia:basica';
 const CLAVE_GUIA_SECCIONES = 'finanzas:guia:secciones';
@@ -87,7 +87,9 @@ export const sincronizarDesdeSupabase = (metadata: Record<string, any>) => {
     setIf(CLAVE_EFECTIVO_SEPARADO, metadata[CLAVE_EFECTIVO_SEPARADO] ? 'si' : 'no');
   if (metadata[CLAVE_PROXIMOS_PAGOS_INICIO] !== undefined)
     setIf(CLAVE_PROXIMOS_PAGOS_INICIO, metadata[CLAVE_PROXIMOS_PAGOS_INICIO] ? 'si' : 'no');
-  if (metadata[CLAVE_NOMBRE] !== undefined) setIf(CLAVE_NOMBRE, metadata[CLAVE_NOMBRE]);
+  // Google manda el nombre con sus propias claves y nadie lo leía. Sin nombre en
+  // la cuenta se borra el local: sería el de quien usó antes este aparato.
+  setIf(CLAVE_NOMBRE, nombreDeMetadatos(metadata) || null);
   // Nunca se baja a 'no' desde la nube: si en cualquier dispositivo ya se
   // terminó la bienvenida, se terminó en todos.
   if (metadata[CLAVE_ONBOARDING]) setIf(CLAVE_ONBOARDING, 'si');
@@ -352,16 +354,6 @@ export const useOnboarding = () => {
     }
   });
 
-  const guardarNombre = useCallback((valor: string) => {
-    setEstadoNombre(valor);
-    try {
-      localStorage.setItem(CLAVE_NOMBRE, valor);
-      guardarEnSupabase(CLAVE_NOMBRE, valor);
-    } catch {
-      // Sigue funcionando, solo que no se acuerda del nombre.
-    }
-  }, []);
-
   const terminar = useCallback(() => {
     setEstado(true);
     guardarBooleano(CLAVE_ONBOARDING, true);
@@ -381,7 +373,7 @@ export const useOnboarding = () => {
     return () => window.removeEventListener('storage', alCambiar);
   }, []);
 
-  return { terminado, nombre, guardarNombre, terminar };
+  return { terminado, nombre, terminar };
 };
 
 /**

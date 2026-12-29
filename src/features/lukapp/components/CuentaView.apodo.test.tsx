@@ -45,8 +45,8 @@ describe('CuentaView — cambiar el nombre de usuario', () => {
   it('guarda el nuevo nombre por el servidor y lo muestra', async () => {
     render(<CuentaView {...props} />);
     await screen.findByText('Pepa');
-    fireEvent.click(screen.getByRole('button', { name: /Cambiar nombre/ }));
-    fireEvent.change(screen.getByLabelText('Tu nombre o apodo'), { target: { value: '  Pepa Pig ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Cambiar apodo/ }));
+    fireEvent.change(screen.getByLabelText('Tu apodo'), { target: { value: '  Pepa Pig ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await screen.findByText('Pepa Pig');
     expect(JSON.parse(String(llamadasApodo(peticiones)[0][1].body))).toEqual({ apodo: 'Pepa Pig' });
@@ -56,8 +56,8 @@ describe('CuentaView — cambiar el nombre de usuario', () => {
   it('avisa sin llamar al servidor si el nombre no cumple las reglas', async () => {
     render(<CuentaView {...props} />);
     await screen.findByText('Pepa');
-    fireEvent.click(screen.getByRole('button', { name: /Cambiar nombre/ }));
-    fireEvent.change(screen.getByLabelText('Tu nombre o apodo'), { target: { value: 'Soporte LukApp' } });
+    fireEvent.click(screen.getByRole('button', { name: /Cambiar apodo/ }));
+    fireEvent.change(screen.getByLabelText('Tu apodo'), { target: { value: 'Soporte LukApp' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/reservado/);
     expect(llamadasApodo(peticiones)).toHaveLength(0);
@@ -66,8 +66,8 @@ describe('CuentaView — cambiar el nombre de usuario', () => {
   it('muestra el motivo cuando el nombre ya está en uso', async () => {
     render(<CuentaView {...props} />);
     await screen.findByText('Pepa');
-    fireEvent.click(screen.getByRole('button', { name: /Cambiar nombre/ }));
-    fireEvent.change(screen.getByLabelText('Tu nombre o apodo'), { target: { value: 'Ocupado' } });
+    fireEvent.click(screen.getByRole('button', { name: /Cambiar apodo/ }));
+    fireEvent.change(screen.getByLabelText('Tu apodo'), { target: { value: 'Ocupado' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/otra persona/));
     expect(screen.getByText('Pepa')).toBeTruthy();

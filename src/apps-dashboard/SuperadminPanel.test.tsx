@@ -191,11 +191,11 @@ describe('SuperadminPanel', () => {
     expect(screen.getByRole('button', { name: /Usuarios \(3\)/ })).toBeTruthy();
     volcar('usuarios', container);
 
-    fireEvent.change(screen.getByPlaceholderText('Buscar por correo o usuario...'), { target: { value: 'beto' } });
+    fireEvent.change(screen.getByPlaceholderText('Buscar por nombre, correo o celular...'), { target: { value: 'beto' } });
     expect(screen.queryByText('ana@correo.co')).toBeNull();
     expect(screen.getByText('Exportar a Excel (1)')).toBeTruthy();
     volcar('busqueda', container);
-    fireEvent.change(screen.getByPlaceholderText('Buscar por correo o usuario...'), { target: { value: '' } });
+    fireEvent.change(screen.getByPlaceholderText('Buscar por nombre, correo o celular...'), { target: { value: '' } });
 
     // Ordenar al tocar los títulos: abre por registro, lo más nuevo primero.
     const correos = () => [...container.querySelectorAll('tbody tr')].map((fila) => fila.querySelector('p:last-child')!.textContent);

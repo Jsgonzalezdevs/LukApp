@@ -8,6 +8,7 @@ import { type BonoRacha, calcularRacha, inicioDeRachaActual } from '../../src/fe
 import { type CambiosUsuario, motivoParaNoBorrar, motivoParaRechazar, requiereSuperadmin } from '../superadmin.ts';
 import { bogotaDate } from '../../src/features/lukapp/lib/localDate.ts';
 import { validarContrasenaSegura } from '../../src/lib/seguridad.ts';
+import { nombreDeMetadatos, telefonoDeMetadatos } from '../../src/lib/datosPersonales.ts';
 
 export const rutasSuperadmin = Router();
 
@@ -116,7 +117,7 @@ rutasSuperadmin.get('/api/superadmin/usuarios', async (req, res) => {
 
     // `listUsers` es paginado. Acortar a la primera página haría que el
     // último acceso desapareciera justamente cuando el proyecto crezca.
-    const usuariosAuth = [] as Array<{ id: string; last_sign_in_at?: string | null }>;
+    const usuariosAuth = [] as Array<{ id: string; last_sign_in_at?: string | null; user_metadata?: Record<string, unknown> }>;
     for (let pagina = 1; ; pagina += 1) {
       const resultado = await cliente.auth.admin.listUsers({ page: pagina, perPage: 1000 });
       if (resultado.error) throw resultado.error;
@@ -124,15 +125,15 @@ rutasSuperadmin.get('/api/superadmin/usuarios', async (req, res) => {
       if (resultado.data.users.length < 1000) break;
     }
 
-    const ultimoAccesoPorId = new Map(
-      usuariosAuth.map((usuario) => [usuario.id, usuario.last_sign_in_at ?? null]),
-    );
+    const authPorId = new Map(usuariosAuth.map((usuario) => [usuario.id, usuario]));
     return res.status(200).json({
       usuarios: (perfiles ?? []).map((perfil) => ({
         ...perfil,
+        nombre: nombreDeMetadatos(authPorId.get(perfil.id)?.user_metadata) || null,
+        telefono: telefonoDeMetadatos(authPorId.get(perfil.id)?.user_metadata) || null,
         // Las cuentas existentes conservan el último inicio de Auth hasta que
         // vuelvan a abrir LukApp y quede registrado su acceso real.
-        ultimo_acceso_at: (!migracionPendiente ? perfil.ultimo_acceso_app_at : null) ?? ultimoAccesoPorId.get(perfil.id) ?? null,
+        ultimo_acceso_at: (!migracionPendiente ? perfil.ultimo_acceso_app_at : null) ?? authPorId.get(perfil.id)?.last_sign_in_at ?? null,
       })),
     });
   } catch (error: any) {
