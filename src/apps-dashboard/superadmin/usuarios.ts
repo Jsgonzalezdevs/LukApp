@@ -16,6 +16,7 @@ export const useUsuariosAdmin = ({ onIniciarAsesoria, onNavigateTo }: { onInicia
   // --- Usuarios State ---
   const [usuarios, setUsuarios] = useState<Perfil[]>([]);
   const [loadingUsuarios, setLoadingUsuarios] = useState(true);
+  const [errorUsuarios, setErrorUsuarios] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [orden, setOrden] = useState<OrdenUsuarios>(ORDEN_INICIAL);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -44,6 +45,7 @@ export const useUsuariosAdmin = ({ onIniciarAsesoria, onNavigateTo }: { onInicia
   // 1. Cargar Usuarios
   const fetchUsuarios = async () => {
     setLoadingUsuarios(true);
+    setErrorUsuarios(null);
     try {
       const token = await tokenSesion();
       const respuesta = await fetch(apiUrl('/api/superadmin/usuarios'), {
@@ -55,6 +57,7 @@ export const useUsuariosAdmin = ({ onIniciarAsesoria, onNavigateTo }: { onInicia
     } catch (error) {
       console.error('Error cargando usuarios del superadmin:', error);
       setUsuarios([]);
+      setErrorUsuarios(error instanceof Error ? error.message : 'No se pudieron cargar los usuarios.');
     } finally {
       setLoadingUsuarios(false);
     }
@@ -267,6 +270,7 @@ export const useUsuariosAdmin = ({ onIniciarAsesoria, onNavigateTo }: { onInicia
     setUsuarios,
     loadingUsuarios,
     setLoadingUsuarios,
+    errorUsuarios,
     searchTerm,
     setSearchTerm,
     orden,

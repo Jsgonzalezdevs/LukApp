@@ -84,6 +84,7 @@ const RESUMEN_REGISTRO = {
   }],
   parcial: false,
 };
+const RESUMEN = { movimientosTotal: 5400, movimientos30: 1234, movimientosAntes: 900, premium: 6, premiumCortesia: 2, consultasIA30: 321, visitas30: null, fallos24h: 4 };
 const RACHA = { rachaActual: 12, rachaMaxima: 30, diasRegalados: 3, anotadoHoy: false };
 
 type Llamada = { metodo: string; ruta: string; cuerpo: unknown };
@@ -99,6 +100,7 @@ const fetchFalso = vi.fn((entrada: RequestInfo | URL, init?: RequestInit) => {
   llamadas.push({ metodo, ruta: `${url.pathname}${url.search}`, cuerpo });
   const r = url.pathname;
   if (r === '/api/superadmin/usuarios') return responder({ usuarios: USUARIOS });
+  if (r === '/api/superadmin/resumen') return responder(RESUMEN);
   if (r === '/api/roles') return responder(ROLES);
   if (r === '/api/metricas-ia') return responder(METRICAS);
   if (r === '/api/superadmin/visitas') return responder(VISITAS);
@@ -186,6 +188,7 @@ describe('SuperadminPanel', () => {
   // paralelo pasaba de los 5 s por defecto sin que nada estuviera roto.
   it('admin: usuarios, roles, términos, planes, IA, tráfico y auditoría', { timeout: 15_000 }, async () => {
     const { container } = render(<SuperadminPanel rol="admin" permisos={[]} {...props} />);
+    pestana(/^Usuarios/);
     await screen.findByText('ana@correo.co');
     await screen.findByText('Soporte', { selector: 'span' });
     expect(screen.getByRole('button', { name: /Usuarios \(3\)/ })).toBeTruthy();
@@ -352,8 +355,23 @@ describe('SuperadminPanel', () => {
     volcarLlamadas('admin');
   });
 
+  it('resumen: abre primero, separa activos de totales y lleva al detalle', async () => {
+    const { container } = render(<SuperadminPanel rol="admin" permisos={[]} {...props} />);
+    expect(await screen.findByRole('button', { name: /^Usuarios totales\s*3/ })).toBeTruthy();
+    // Admin y Beto entraron hace menos de 30 días; Ana nunca ha entrado.
+    expect(screen.getByRole('button', { name: /^Usuarios activos\s*2.*67 % del total/ })).toBeTruthy();
+    expect(await screen.findByText('1.234')).toBeTruthy();
+    expect(screen.getByText('Vigentes · 2 de cortesía')).toBeTruthy();
+    // Lo que no se pudo contar no se disfraza de cero.
+    expect(screen.getByRole('button', { name: /^Páginas vistas\s*—/ })).toBeTruthy();
+    volcar('resumen', container);
+    fireEvent.click(screen.getByRole('button', { name: /^Usuarios totales/ }));
+    expect(await screen.findByText('ana@correo.co')).toBeTruthy();
+  });
+
   it('rendimiento: muestra el celular primero, el peso del build y qué falta para Google Play', async () => {
     const { container } = render(<SuperadminPanel rol="admin" permisos={[]} {...props} />);
+    pestana(/^Usuarios/);
     await screen.findByText('ana@correo.co');
     pestana(/^Rendimiento$/);
 
@@ -379,6 +397,7 @@ describe('SuperadminPanel', () => {
 
   it('auditoría: uso por app, filtro por app y «Ver actividad» desde Usuarios', async () => {
     render(<SuperadminPanel rol="admin" permisos={[]} {...props} />);
+    pestana(/^Usuarios/);
     await screen.findByText('ana@correo.co');
 
     // Desde la fila de Ana se abre su actividad.
@@ -421,6 +440,8 @@ describe('SuperadminPanel', () => {
     await screen.findByText('Groq Cloud');
     expect(screen.queryByRole('button', { name: /Usuarios/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Roles$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Resumen$/ })).toBeNull();
+    expect(llamadas.some((l) => l.ruta === '/api/superadmin/resumen')).toBe(false);
     expect(screen.queryByText('Conocimiento de LukApp para la IA')).toBeNull();
     volcar('personalizado-inicio', container);
     volcarLlamadas('personalizado');

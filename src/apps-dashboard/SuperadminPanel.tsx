@@ -9,6 +9,7 @@ import {
   CreditCard,
   FileText,
   Gauge,
+  LayoutDashboard,
 } from 'lucide-react';
 import { TemaToggle } from '../features/lukapp/components/TemaToggle';
 import type { Tema } from '../features/lukapp/data/useTema';
@@ -25,6 +26,8 @@ import { useMetricasIAAdmin } from './superadmin/metricasIA';
 import { useVisitasAdmin } from './superadmin/visitas';
 import { useRendimientoAdmin } from './superadmin/rendimiento';
 import { useRachaAdmin } from './superadmin/racha';
+import { useResumenAdmin } from './superadmin/resumen';
+import { PestanaResumen } from './superadmin/PestanaResumen';
 import { PestanaUsuarios } from './superadmin/PestanaUsuarios';
 import { PestanaRoles } from './superadmin/PestanaRoles';
 import { PestanaTerminos } from './superadmin/PestanaTerminos';
@@ -61,7 +64,8 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
   const puede = useCallback((permiso: string) => rol === 'admin' || permisos.includes(permiso), [rol, permisos]);
 
   const [tabActiva, setTabActiva] = useState<TabSuperadmin>(() => {
-    if (rol === 'admin' || permisos.includes('crear_usuario') || permisos.includes('editar_usuario') || permisos.includes('eliminar_usuario') || permisos.includes('impersonar_usuario')) {
+    if (rol === 'admin') return 'resumen';
+    if (permisos.includes('crear_usuario') || permisos.includes('editar_usuario') || permisos.includes('eliminar_usuario') || permisos.includes('impersonar_usuario')) {
       return 'usuarios';
     }
     if (permisos.includes('ver_metricas_ia')) return 'ia-tokens';
@@ -91,6 +95,7 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
   const visitasAdmin = useVisitasAdmin();
   const rendimientoAdmin = useRendimientoAdmin();
   const rachaAdmin = useRachaAdmin();
+  const resumenAdmin = useResumenAdmin();
 
   const { usuarios, setLoadingUsuarios, setUsuarioActualId, fetchUsuarios, isModalOpen, borrando, impersonando } = usuariosAdmin;
   const { cargarTerminos } = terminosAdmin;
@@ -128,6 +133,7 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
   }, [puede]);
 
   useEffect(() => {
+    if (tabActiva === 'resumen') void resumenAdmin.fetchResumen();
     if (tabActiva === 'ia-tokens') fetchMetricasIA();
     if (tabActiva === 'auditoria') fetchAuditoria();
     if (tabActiva === 'visitantes') {
@@ -206,7 +212,22 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
         {/* Navigation Tabs — cada una solo aparece si hay algo que ver dentro:
             la seguridad real vive en exigirPermiso del backend, esto es solo
             para no ofrecer una pestaña que va a devolver 403 en todo. */}
-        <div className="mx-auto max-w-6xl mt-3 flex items-center gap-1.5 overflow-x-auto border-t border-[var(--fin-line)]/50 pt-2">
+        <div className="mx-auto max-w-6xl mt-3 flex items-center gap-1.5 overflow-x-auto [&>button]:shrink-0 border-t border-[var(--fin-line)]/50 pt-2">
+          {/* Mezcla cifras de todas las pestañas: solo para el admin fijo. */}
+          {rol === 'admin' && (
+            <button
+              onClick={() => setTabActiva('resumen')}
+              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+                tabActiva === 'resumen'
+                  ? 'bg-purple-600 text-white'
+                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
+              }`}
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              Resumen
+            </button>
+          )}
+
           {(puede('crear_usuario') || puede('editar_usuario') || puede('eliminar_usuario') || puede('impersonar_usuario')) && (
             <button
               onClick={() => setTabActiva('usuarios')}
@@ -330,6 +351,10 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
       {/* Main Content */}
       <main className="flex-1 overflow-y-auto px-4 py-6 sm:p-8">
         <div className="mx-auto max-w-6xl">
+          {tabActiva === 'resumen' && rol === 'admin' && (
+            <PestanaResumen r={resumenAdmin} u={usuariosAdmin} irA={setTabActiva} />
+          )}
+
           {/* ========================================================================= */}
           {/* TAB 1: GESTIÓN DE USUARIOS */}
           {/* ========================================================================= */}

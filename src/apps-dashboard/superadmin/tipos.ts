@@ -64,7 +64,7 @@ export interface MetricasIAResponse {
   consumoPorUsuario: Array<{ usuarioEmail: string; consultas: number; exitosas: number; locales: number; tokens: number }>;
 }
 
-export type TabSuperadmin = 'usuarios' | 'roles' | 'facturacion' | 'ia-tokens' | 'visitantes' | 'rendimiento' | 'auditoria' | 'legal';
+export type TabSuperadmin = 'resumen' | 'usuarios' | 'roles' | 'facturacion' | 'ia-tokens' | 'visitantes' | 'rendimiento' | 'auditoria' | 'legal';
 
 /** Un rol personalizado con sus permisos, tal como lo devuelve /api/roles. */
 export interface RolPersonalizado {

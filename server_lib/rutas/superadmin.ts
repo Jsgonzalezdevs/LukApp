@@ -238,6 +238,62 @@ rutasSuperadmin.get('/api/superadmin/visitas', async (req, res) => {
 });
 
 // ----------------------------------------------------------------------
+// ENDPOINT: Cifras de la pestaña Resumen (Superadmin)
+// ----------------------------------------------------------------------
+// Solo conteos (head: true): ningún monto, descripción ni pregunta sale de la
+// base. Los usuarios no van aquí porque el panel ya tiene su lista cargada.
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+export const contarResumen = async (cliente: ClienteAdmin, ahora: number) => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const hace30 = iso(ahora - 30 * DIA_MS);
+  const hace60 = iso(ahora - 60 * DIA_MS);
+  const contar = (tabla: string, columna = 'id') => cliente.from(tabla).select(columna, { count: 'exact', head: true });
+  const suscripcionesVigentes = () => contar('suscripciones')
+    .eq('estado', 'activa')
+    .lte('inicia_en', iso(ahora))
+    .gt('vence_en', iso(ahora));
+
+  const consultas = {
+    movimientosTotal: contar('transacciones'),
+    movimientos30: contar('transacciones').gte('created_at', hace30),
+    movimientosAntes: contar('transacciones').gte('created_at', hace60).lt('created_at', hace30),
+    premium: suscripcionesVigentes(),
+    premiumCortesia: suscripcionesVigentes().eq('ciclo', 'cortesia'),
+    consultasIA30: contar('telemetria_ia').gte('creado_en', hace30),
+    visitas30: contar('visitas').gte('creado_en', hace30),
+    fallos24h: contar('registro_eventos').eq('tipo', 'error').gte('creado_en', iso(ahora - DIA_MS)),
+  };
+
+  // Una cifra que falla llega como null y el panel pinta «—»: un cero sería
+  // mentira, y tumbar las demás por una sola tabla no ayuda a nadie.
+  const pares = await Promise.all(Object.entries(consultas).map(async ([clave, consulta]) => {
+    const { count, error } = await consulta;
+    if (error) console.error(`[resumen] No se pudo contar ${clave}:`, error.message);
+    return [clave, error ? null : count ?? null] as const;
+  }));
+  return Object.fromEntries(pares) as Record<keyof typeof consultas, number | null>;
+};
+
+rutasSuperadmin.get('/api/superadmin/resumen', async (req, res) => {
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  if (!token) return res.status(401).json({ error: 'No authorization header' });
+
+  const cliente = clienteAdmin();
+  if (!cliente) return res.status(503).json({ error: 'El resumen todavía no está configurado.' });
+
+  try {
+    // Mezcla cifras de varios permisos, así que no se delega.
+    const acceso = await exigirAdmin(cliente, token);
+    if ('error' in acceso) return res.status(acceso.status).json({ error: acceso.error });
+    return res.status(200).json(await contarResumen(cliente, Date.now()));
+  } catch (error) {
+    console.error('Error cargando el resumen:', error);
+    return res.status(500).json({ error: 'No se pudo cargar el resumen.' });
+  }
+});
+
+// ----------------------------------------------------------------------
 // ENDPOINT: Editar Usuario (Superadmin)
 // ----------------------------------------------------------------------
 rutasSuperadmin.post('/api/editar-usuario', async (req, res) => {
