@@ -25,6 +25,7 @@ vi.mock('./data/useSesion', () => ({
 import { LukAppMain } from './LukAppApp';
 import { RepositorioIndexedDB } from './data/indexeddb';
 import { PANELES_AJUSTES } from './sections';
+import { PASOS_BASICOS } from './components/guia/pasos';
 import { rutaDePanel } from './lib/navegacionFunciones';
 import { irA } from './data/useRuta';
 import { VERSION } from '../../version';
@@ -129,6 +130,17 @@ describe('LukApp de punta a punta', () => {
     }, { timeout: 4000 });
     expect(banner.textContent).toContain(`v${VERSION}`);
     expect(banner.textContent).toContain(NOVEDADES[0]!.texto);
+  });
+
+  it('con el recorrido básico abierto está en pantalla todo lo que señala', async () => {
+    // El micrófono se ocultaba justo al abrir la guía que lo explicaba.
+    localStorage.setItem('finanzas:guia:basica', 'no');
+    render(<LukAppMain />);
+    await screen.findByText('Mercado Éxito', {}, { timeout: 4000 });
+    await esperarQuieto();
+    for (const { ancla } of PASOS_BASICOS) {
+      expect(document.querySelector(`[data-guia="${ancla}"]`), ancla).not.toBeNull();
+    }
   });
 
   it('recorre secciones, hojas, herramientas y capas', async () => {

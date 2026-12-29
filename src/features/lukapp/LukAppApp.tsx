@@ -250,10 +250,14 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
   /* CUÁNDO SALE LA GUÍA
      El recorrido básico espera a que termine la bienvenida: mientras esa está
      abierta tapa la pantalla entera, así que iluminar el saldo por debajo no
-     señalaría nada. Después, los globos de cada sitio salen solos la primera
+     señalaría nada. También espera a estar en Inicio, que es donde vive todo
+     lo que señala. Después, los globos de cada sitio salen solos la primera
      vez que se entra, y solo cuando el básico ya pasó — llegar a Dinero con dos
      capas de explicación encima es exactamente lo que se quería evitar. */
-  const guiaBasicaAbierta = onboarding.terminado && !guia.basicaVista;
+  const guiaBasicaAbierta = onboarding.terminado && !guia.basicaVista && section === 'inicio';
+  /* Vive aquí y no dentro de la guía: si alguien la usa para anotar de verdad,
+     la hoja de anotar la desmonta, y al volver debe seguir donde iba. */
+  const [pasoGuia, setPasoGuia] = useState(0);
   const pasoDeSeccion = PASOS_POR_SECCION[section];
   const guiaSeccionAbierta =
     onboarding.terminado &&
@@ -543,7 +547,7 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
     );
   }
 
-  const ningunModalAbierto =
+  const nadaEncima =
     pending === null &&
     multiPending === null &&
     comandoPorVoz === null &&
@@ -551,8 +555,9 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
     analizando === null &&
     capa === null &&
     panelAjustes === null &&
-    !enBeneficiosPremium &&
-    !guiaBasicaAbierta;
+    !enBeneficiosPremium;
+  const ningunModalAbierto = nadaEncima && !guiaBasicaAbierta;
+  const guiaPuedeSalir = nadaEncima && !detalle && !mostrarReporte && panelDinero === null;
   // El regalo no exige estar en Inicio ni excluye a admins: a cualquiera le
   // pueden regalar Premium. Solo espera a que no haya nada más encima.
   const puedeMostrarRegaloPremium =
@@ -579,7 +584,9 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
         onRefrescar={almacen.recargar}
         habilitarRefresco={ningunModalAbierto}
         accion={
-          section === 'asesor' || section === 'ajustes' || !ningunModalAbierto ? null : (
+          /* `nadaEncima` y no `ningunModalAbierto`: la guía señala estos botones,
+             así que con ella abierta tienen que estar. */
+          section === 'asesor' || section === 'ajustes' || !nadaEncima ? null : (
             <BotonAnotar
               esPremium={esPremium}
               onDictado={handleSubmit}
@@ -778,14 +785,11 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
             esAdmin={esAdmin}
             esPremium={esPremium}
             onVerPremium={abrirBeneficiosPremium}
-            onVolverAVerGuia={
-              guiaBasicaAbierta
-                ? undefined
-                : () => {
-                    guia.reiniciar();
-                    setSection('inicio');
-                  }
-            }
+            onVolverAVerGuia={() => {
+              setPasoGuia(0);
+              guia.reiniciar();
+              setSection('inicio');
+            }}
           />
         ) : null}
         </motion.div>
@@ -1070,11 +1074,16 @@ const LukAppPanel: React.FC<LukAppPanelProps> = ({
             Dos recorridos que nunca coinciden: el básico enseña el mapa una
             sola vez, y el de cada sitio sale al llegar por primera vez. La
             guía solo se enseña si no hay ninguna pantalla ni modal flotante abierto (Captura, Detalle, etc). */}
-        {guiaBasicaAbierta && !pending && !detalle && !analizando && !editando && !mostrarReporte ? (
-          <GuiaApp pasos={PASOS_BASICOS} onCerrar={guia.terminarBasica} />
+        {guiaBasicaAbierta && guiaPuedeSalir ? (
+          <GuiaApp
+            pasos={PASOS_BASICOS}
+            pasoInicial={pasoGuia}
+            onPaso={setPasoGuia}
+            onCerrar={guia.terminarBasica}
+          />
         ) : null}
 
-        {guiaSeccionAbierta && pasoDeSeccion && !pending && !detalle && !analizando && !editando && !mostrarReporte ? (
+        {guiaSeccionAbierta && pasoDeSeccion && guiaPuedeSalir ? (
           <GuiaApp
             key={section}
             pasos={pasoDeSeccion}

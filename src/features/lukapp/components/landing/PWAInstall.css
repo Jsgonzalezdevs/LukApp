@@ -144,3 +144,9 @@
 @media (prefers-reduced-motion: reduce) {
   .pwa-invitacion-accion { transition: none; }
 }
+
+/* Los globos de cada sección pueden salir con el aviso ya abierto. Se quita
+   mientras tanto y vuelve al cerrarlos: tapaba lo que se estaba señalando. */
+body:has(#guia-titulo) .pwa-invitacion {
+  display: none;
+}

@@ -136,7 +136,7 @@ export const DineroView: React.FC<DineroViewProps> = ({
             <ul className={grupo.tipos[0] === 'cuenta' ? 'cuentas-lista' : 'overflow-hidden rounded-[var(--fin-r-card)] bg-[var(--fin-card)]'}>
               {delGrupo.map((cajita, i) => {
                 if (cajita.tipo === 'cuenta') {
-                  return <li key={cajita.id}><FilaCuenta cuenta={cajita} saldo={saldos.get(cajita.id) ?? 0} privacidad={modoPrivacidad} principal={cajita.id === cuentaFavoritaId} onAbrir={onAbrir} /></li>;
+                  return <li key={cajita.id} data-guia={i === 0 ? 'dinero-cuenta' : undefined}><FilaCuenta cuenta={cajita} saldo={saldos.get(cajita.id) ?? 0} privacidad={modoPrivacidad} principal={cajita.id === cuentaFavoritaId} onAbrir={onAbrir} /></li>;
                 }
                 const entidad = entidadDeCuenta(cajita);
                 const saldo = saldos.get(cajita.id) ?? 0;

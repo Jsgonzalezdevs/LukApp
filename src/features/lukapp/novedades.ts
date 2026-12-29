@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.18.4', fecha: '2026-12-29', texto: 'La guía para empezar ahora te muestra con un dedo 👆 exactamente qué tocar: tu plata, el micrófono, el teclado y el menú, un paso a la vez y con frases cortas. Si tocas lo que señala, funciona de verdad y la guía sigue donde iba. Además, al crear tu cuenta reconoces tu banco por su logo. ¿Quieres verla otra vez? Está en Más → Volver a ver la guía. 🦦' },
   { version: '12.18.3', fecha: '2026-12-29', texto: 'Al crear una cuenta, confirmar el código ahora se siente más suave: las casillas se recogen en un círculo y el chulo se dibuja de un trazo, sin que la pantalla brinque. ✅' },
   { version: '12.18.2', fecha: '2026-12-29', texto: 'Crear una cuenta con correo ahora es más seguro: te llega un código de 6 dígitos para confirmar que el correo es tuyo, y ese correo se lee bien en modo claro y oscuro. Tu cuenta sigue igual, no tienes que hacer nada. Si invitas a alguien y no le llega, que mire en spam. ✉️' },
   { version: '12.18.1', fecha: '2026-12-28', texto: 'Por dentro: juntamos varias mejoras que veníamos preparando y dejamos LukApp lista para sus próximas funciones. Por fuera todo sigue igual; cuando estrenemos algo, te lo contamos aquí. 🦦' },

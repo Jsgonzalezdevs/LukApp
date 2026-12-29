@@ -342,25 +342,27 @@ export const InicioView: React.FC<InicioViewProps> = ({
 
       {/* ── 3. Dinero disponible (Patrimonio Total) + Pastilla de Ingresos/Gastos ── */}
       <div className="flex flex-col items-center justify-center pt-5 pb-2 text-center">
-        <span className="inline-flex items-center gap-2 rounded-full bg-[var(--fin-soft)]/75 px-3 py-1 text-[13px] font-bold text-[var(--fin-ink-soft)] tracking-wider uppercase">
-          Dinero disponible
-        </span>
+        <div data-guia="saldo" className="flex flex-col items-center">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[var(--fin-soft)]/75 px-3 py-1 text-[13px] font-bold text-[var(--fin-ink-soft)] tracking-wider uppercase">
+            Dinero disponible
+          </span>
 
-        <div className="mt-2">
-          <button
-            type="button"
-            onClick={onVerMes}
-            aria-label={`Dinero disponible: ${modoPrivacidad ? 'oculto' : formatCop(patrimonioCop)}. Ver el resumen de mi dinero`}
-            className="text-[44px] sm:text-[44px] font-bold tracking-tight tabular-nums text-[var(--fin-ink)] transition-transform active:scale-[0.98]"
-            style={{ font: 'var(--fin-t-cifra)', letterSpacing: 'var(--fin-track-cifra)' }}
-          >
-            {/* Una cuenta sin saldo escrito cuenta como $0: escribirlo es
-                opcional y un guion hacía parecer que la app estaba rota. */}
-            <AnimatedNumber
-              value={patrimonioCop}
-              format={(val) => (modoPrivacidad ? '$ ••••••' : formatCop(val))}
-            />
-          </button>
+          <div className="mt-2">
+            <button
+              type="button"
+              onClick={onVerMes}
+              aria-label={`Dinero disponible: ${modoPrivacidad ? 'oculto' : formatCop(patrimonioCop)}. Ver el resumen de mi dinero`}
+              className="text-[44px] sm:text-[44px] font-bold tracking-tight tabular-nums text-[var(--fin-ink)] transition-transform active:scale-[0.98]"
+              style={{ font: 'var(--fin-t-cifra)', letterSpacing: 'var(--fin-track-cifra)' }}
+            >
+              {/* Una cuenta sin saldo escrito cuenta como $0: escribirlo es
+                  opcional y un guion hacía parecer que la app estaba rota. */}
+              <AnimatedNumber
+                value={patrimonioCop}
+                format={(val) => (modoPrivacidad ? '$ ••••••' : formatCop(val))}
+              />
+            </button>
+          </div>
         </div>
         <p className="mt-1 text-[13px] text-[var(--fin-ink-faint)]">
           {preparacion.saldosCompletos ? 'Saldo total menos ahorros reservados y obligaciones.' : 'Las cuentas sin saldo cuentan como $0. Ajústalo cuando quieras.'}

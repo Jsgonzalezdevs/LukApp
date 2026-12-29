@@ -1,11 +1,13 @@
 import { useGuardadoFinanciero, type ResultadoGuardado } from '../hooks/useGuardadoFinanciero';
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, Landmark } from 'lucide-react';
 import { formatAmountInput } from '../lib/formatCop';
 import type { ClaseCuenta } from '../data/modelos';
 import { TecladoNumerico } from './TecladoNumerico';
 import { TypingText } from './TypingText';
+import { IconoCuenta } from './IconoCuenta';
+import { entidadDeCuenta, estiloEntidad } from '../lib/entidadesFinancieras';
 
 interface OnboardingProps {
   onTerminar: (datos: {
@@ -49,6 +51,21 @@ const esNombreEfectivo = (valor: string): boolean =>
       .toLowerCase(),
   );
 
+/** El logo sobre el color del banco: hay quien reconoce su banco por la pinta y no por el nombre. */
+const LogoFuente = ({ fuente }: { fuente: FuenteDinero }) => {
+  const cuenta = { ...fuente, tipo: 'cuenta' as const, icon: 'wallet' };
+  const entidad = entidadDeCuenta(cuenta);
+  return (
+    <span
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+      style={entidad ? estiloEntidad(entidad) : undefined}
+      aria-hidden="true"
+    >
+      {entidad ? <IconoCuenta cuenta={cuenta} tamano={20} /> : <Landmark className="h-5 w-5" strokeWidth={2} />}
+    </span>
+  );
+};
+
 /**
  * La bienvenida: cuatro pantallas, UNA pregunta en cada una.
  */
@@ -81,7 +98,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
   const pasos = [
     {
       titulo: '¿Cómo te llamas?',
-      ayuda: 'Solo para saludarte al abrir. Se queda en tu cuenta.',
+      ayuda: 'Solo para saludarte.',
       cuerpo: (
         <input
           autoFocus
@@ -98,7 +115,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     },
     {
       titulo: '¿Dónde tienes tu plata?',
-      ayuda: 'Escoge una para empezar. Después agregas las que quieras.',
+      ayuda: 'Toca una. Después agregas más.',
       cuerpo: (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-2">
@@ -108,12 +125,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({
                 type="button"
                 onClick={() => setFuente(opcion)}
                 aria-pressed={fuente?.nombre === opcion.nombre}
-                className={`rounded-[var(--fin-r-pill)] px-4 py-3 text-[15px] font-semibold transition-colors ${
+                className={`flex items-center gap-2 rounded-[var(--fin-r-pill)] py-2 pl-2 pr-4 text-[15px] font-semibold transition-colors ${
                   fuente?.nombre === opcion.nombre
                     ? 'bg-[var(--fin-accent)] text-[var(--fin-on-accent)]'
                     : 'bg-[var(--fin-soft)] text-[var(--fin-ink-soft)]'
                 }`}
               >
+                <LogoFuente fuente={opcion} />
                 {opcion.nombre}
               </button>
             ))}
@@ -143,7 +161,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     {
       titulo: bancoFinal ? `¿Cuánto tienes en ${bancoFinal}?` : '¿Cuánto tienes?',
       ayuda: bancoFinal
-        ? 'El saldo actual que ves en tu banco. Escribe 0 si está vacía o déjalo pendiente si no lo sabes.'
+        ? 'Si no sabes, toca «Empezar en $0».'
         : 'No elegiste un banco. Podrás confirmar el saldo de Efectivo desde el inicio.',
       cuerpo: (
         <div className="flex flex-col gap-4">
@@ -168,7 +186,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
     },
     {
       titulo: nombre.trim() ? `Listo, ${nombre.trim()}.` : 'Todo listo.',
-      ayuda: 'Revisa lo que se guardará. Puedes volver a corregir el saldo antes de terminar.',
+      ayuda: 'Ya puedes empezar.',
       cuerpo: (
         <div className="rounded-[var(--fin-r-card)] bg-[var(--fin-soft)] px-4 py-4">
           {bancoFinal && claseCuentaFinal ? (
@@ -192,7 +210,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({
             <>
               <p className="text-[17px] font-semibold text-[var(--fin-ink)]">No crearás cuentas todavía</p>
               <p className="mt-1 text-[15px] text-[var(--fin-ink-soft)]">
-                Efectivo ya está disponible, con saldo pendiente de confirmar. Puedes agregar un banco o una billetera desde Dinero.
+                Empiezas con Efectivo. Tu banco lo agregas después, en Dinero.
               </p>
             </>
           )}

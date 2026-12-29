@@ -19,7 +19,7 @@ interface AjustesViewProps {
   onMostrarDecisiones: (valor: boolean) => void;
   mostrarProximosPagos: boolean;
   onMostrarProximosPagos: (valor: boolean) => void;
-  /** Ausente mientras la guía ya está visible: no hay nada que volver a abrir. */
+  /** Lleva a Inicio y empieza el recorrido desde el primer paso. */
   onVolverAVerGuia?: () => void;
   esAdmin?: boolean;
   /** Falso mientras el plan carga: la tarjeta ofrece Premium hasta saber que ya lo tienes. */
@@ -142,7 +142,7 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
 
     {cuenta && onVerPremium ? <TarjetaPremium esPremium={esPremium} onAbrir={onVerPremium} /> : null}
 
-    {onBuscarFunciones ? <button type="button" onClick={onBuscarFunciones} className="rounded-[var(--fin-r-control)] border border-[var(--fin-line)] bg-[var(--fin-card)] px-4 py-3 text-left text-[var(--fin-ink)]">Buscar una función de LukApp</button> : null}
+    {onBuscarFunciones ? <button type="button" data-guia="mas-buscar" onClick={onBuscarFunciones} className="rounded-[var(--fin-r-control)] border border-[var(--fin-line)] bg-[var(--fin-card)] px-4 py-3 text-left text-[var(--fin-ink)]">Buscar una función de LukApp</button> : null}
     {BLOQUES.map((bloque) => (
       <section key={bloque.titulo}>
         <h2 className="px-1 pb-2 text-[13px] text-[var(--fin-ink-faint)]">{bloque.titulo}</h2>

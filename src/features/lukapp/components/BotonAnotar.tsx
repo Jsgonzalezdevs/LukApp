@@ -178,6 +178,7 @@ export const BotonAnotar: React.FC<BotonAnotarProps> = ({
     <div className="fin-premium-lens-controls flex gap-1 p-2">
       <button
         type="button"
+        data-guia="anotar-mano"
         onClick={() => {
           haptic.trigger('light');
           audio.play('click');
@@ -277,7 +278,6 @@ export const BotonAnotar: React.FC<BotonAnotarProps> = ({
       ) : null}
 
       <div
-        data-guia="anotar"
         aria-hidden={overlayAbierto}
         inert={overlayAbierto ? true : undefined}
         className="pointer-events-auto flex items-center gap-2"
@@ -347,7 +347,7 @@ export const BotonAnotar: React.FC<BotonAnotarProps> = ({
           </div>
         )}
 
-        <div className="relative">
+        <div data-guia="anotar-voz" className="relative">
           {dictation.status === 'blocked' && (
             <span
               className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-[var(--fin-r-pill)] bg-[var(--fin-warn)] text-[var(--fin-bg)] text-[13px] font-bold"

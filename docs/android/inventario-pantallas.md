@@ -486,7 +486,7 @@ Recomendación: fijar el comportamiento con los tests de vitest existentes (`*.t
    - Los hooks `useSwipeGesture` y `useLongPress`.
 2. **Estrella IA frente a Luki:** CLAUDE.md dice que la Estrella IA es el personaje de la IA, pero AsesorView usa **Luki**. Hay que definir cuál va en Android.
 3. `VaquitasModal` está montado dentro de AsesorView, pero nada lo abre.
-4. El ancla de la guía `saldo` (PASOS_BASICOS[0]) no existe en el DOM.
+4. ~~El ancla de la guía `saldo` (PASOS_BASICOS[0]) no existe en el DOM.~~ Corregido en la v12.18.4; `guia/pasos.test.ts` lo vigila.
 5. Calendario: la vista "Semana" agrupa igual que "Mes".
 6. El redirect de recuperación es distinto en `PasswordRecoveryView` (`/auth/reset-password`) y en `useSesion` (`/entrar`).
 7. Borrados sin confirmación: metas, gastos compartidos, recurrentes, quitar tope y borrar movimiento (DetalleMovimiento; queda Deshacer solo al crear).

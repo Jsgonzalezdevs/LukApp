@@ -211,7 +211,7 @@ export const MesView: React.FC<MesViewProps> = ({
         </div>
       )}
 
-      <div>
+      <div data-guia="mes-balance">
         <p className="text-center text-[13px] text-[var(--fin-ink-faint)]">
           Balance del período
         </p>

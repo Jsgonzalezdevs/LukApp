@@ -454,6 +454,19 @@ export const useGuiaApp = () => {
 };
 
 /**
+ * Si a alguien le falta la bienvenida o el recorrido básico.
+ *
+ * Lo consulta lo que vive fuera de LukApp y se pinta encima de todo, como el
+ * aviso de instalar: salía a los seis segundos de entrar, tapaba la bienvenida,
+ * la barra que la guía estaba señalando y hasta el botón de «Siguiente».
+ *
+ * Se lee del almacenamiento y no de los hooks porque cada uno guarda su propio
+ * estado y no se enteran entre sí dentro de la misma pestaña.
+ */
+export const aprendiendoLaApp = (): boolean =>
+  !leerBooleano(CLAVE_ONBOARDING, false) || !leerBooleano(CLAVE_GUIA_BASICA, false);
+
+/**
  * "Qué cambió" -- la tarjeta descartable que avisa de una versión nueva.
  *
  * La primera vez que se lee esta clave (`versionVista === null`, nadie la ha

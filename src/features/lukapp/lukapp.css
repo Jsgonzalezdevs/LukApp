@@ -46,7 +46,7 @@
   /* Solo para el globo de la guía: flota sobre su propio velo oscuro, no sobre
      el fondo de la app, así que necesita más opacidad que --fin-card o se lee
      lavado contra ese negro. */
-  --fin-guia-card: rgb(255 255 255 / 0.92);
+  --fin-guia-card: rgb(255 255 255);
 
   /* Liquid-glass surfaces (iOS 26 "Liquid Glass" material): a blurred, saturated
      backdrop plus a bright top rim standing in for a specular highlight, and a
@@ -209,7 +209,7 @@ body.fin-page > #root,
     --fin-surface: #2d2a28;
     --fin-resumen-superficie: #292624;
     --fin-card-hover: #3a3734;
-    --fin-guia-card: rgb(24 22 21 / 0.94);
+    --fin-guia-card: rgb(24 22 21);
 
     /* Dimmer than the light theme's: a bright rim reads as a highlight against
        a dark glass surface, but the light-mode value would look like a stray
@@ -282,7 +282,7 @@ body.fin-page > #root,
   --fin-surface: #2d2a28;
   --fin-resumen-superficie: #292624;
   --fin-card-hover: #3a3734;
-  --fin-guia-card: rgb(24 22 21 / 0.94);
+  --fin-guia-card: rgb(24 22 21);
 
   --fin-glass-highlight: rgb(255 255 255 / 0.12);
   --fin-glass-shadow: 0 24px 50px -18px rgb(0 0 0 / 0.55);
@@ -936,6 +936,16 @@ input[type='date']::-webkit-date-and-time-value {
   .fin-page .fin-glass {
     animation: fin-superficie-entrada 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
+}
+
+/* El anillo que late alrededor de lo que señala la guía. */
+.fin-guia-pulso {
+  animation: fin-guia-pulso 1.4s ease-out infinite;
+}
+
+@keyframes fin-guia-pulso {
+  from { box-shadow: 0 0 0 3px rgb(255 255 255 / 0.75); }
+  to { box-shadow: 0 0 0 18px rgb(255 255 255 / 0); }
 }
 
 @keyframes fin-superficie-entrada {

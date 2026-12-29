@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRe
 import '../features/lukapp/lukapp.css';
 import { useSesion } from '../features/lukapp/data/useSesion';
 import { useTema } from '../features/lukapp/data/useTema';
+import { aprendiendoLaApp } from '../features/lukapp/data/usePreferencias';
 import { obtenerSupabase } from '../features/lukapp/data/supabase';
 import { BASE_LUKAPP, esRutaConfirmacionPago, segmentosDe, useRuta } from '../features/lukapp/data/useRuta';
 import { ShieldAlert, LogOut } from 'lucide-react';
@@ -241,8 +242,14 @@ export const AppsRoot: React.FC = () => {
       // Safari puede negar almacenamiento; la invitación sigue siendo útil
       // durante esta visita y nunca debe bloquear la app por ello.
     }
-    const id = window.setTimeout(() => setMostrarInstalacionPwa(true), 6000);
-    return () => window.clearTimeout(id);
+    // Mientras alguien está en la bienvenida o en la guía, el aviso espera: se
+    // pinta encima de todo y tapaba justo lo que se le estaba enseñando.
+    const id = window.setInterval(() => {
+      if (aprendiendoLaApp()) return;
+      window.clearInterval(id);
+      setMostrarInstalacionPwa(true);
+    }, 6000);
+    return () => window.clearInterval(id);
   }, [sesion.estado]);
 
   const cerrarInstalacionPwa = () => {

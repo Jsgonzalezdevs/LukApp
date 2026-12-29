@@ -1563,7 +1563,7 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
                 : dictado.interim || 'Te escucho… toca el botón para terminar'}
           </p>
         )}
-        <div className="mx-auto flex max-w-2xl items-center gap-2 rounded-[var(--fin-r-pill)] bg-[var(--fin-soft)] p-2">
+        <div data-guia="asesor-pregunta" className="mx-auto flex max-w-2xl items-center gap-2 rounded-[var(--fin-r-pill)] bg-[var(--fin-soft)] p-2">
           <input
             type="text"
             className="min-w-0 flex-1 bg-transparent px-3 py-2 text-[17px] text-[var(--fin-ink)] border-none shadow-none !outline-none focus:!border-transparent focus:!outline-none focus:!ring-0 focus-visible:!outline-none placeholder:text-[var(--fin-ink-faint)]"
