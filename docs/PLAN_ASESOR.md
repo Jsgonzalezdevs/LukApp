@@ -1,0 +1,146 @@
+# Plan para mejorar a Luki, el asesor
+
+Escrito el 2026-12-29 sobre la v12.22.0. Va por fases y cada una sale con su
+propia versión. Una fase se cierra cuando se cumple **todo** su «Listo cuando»;
+ahí se marcan sus casillas y se anota la versión en la tabla.
+
+| Fase | Qué gana la persona | Dónde se toca | Estado |
+| --- | --- | --- | --- |
+| 1. Fecha de hoy | Luki sabe en qué día y mes está | Servidor | Pendiente |
+| 2. Datos según la pregunta | Respuestas exactas por comercio, categoría, cuenta y fechas | Servidor | Pendiente |
+| 3. Guardar 👍 y 👎 | Sabemos qué respuestas fallan y las corregimos | Servidor, web, Android, base de datos | Pendiente |
+| 4. Memoria con permiso | Luki recuerda lo que la persona acepta | Servidor, web, Android | Pendiente |
+| 5. Pagos que vienen | Luki avisa antes de que falte plata | Servidor | Pendiente |
+| 6. Límite gratis | Decidir con datos si 5 consultas al mes bastan | Configuración del plan | Pendiente |
+
+**Orden:** 1 → 2 → 3 → 4 → 5 → 6. Las fases 1, 2 y 5 llegan a web y Android al
+desplegar el servidor. La 3 y la 4 necesitan además publicar la app de Android.
+
+## Reglas para todas las fases
+
+- El servidor calcula las cifras; el modelo solo las comenta.
+- Nada se guarda ni se registra sin que la persona lo confirme.
+- El pedido completo respeta `PRESUPUESTO_TOKENS_ASESOR` (5.500). Lo que se
+  agregue tiene que reemplazar algo, no sumarse.
+- Toda lectura con `service_role` filtra por el usuario de la sesión.
+- Las apps de Android ya instaladas tienen que seguir funcionando.
+- Cada arreglo lleva su prueba, y la fase cierra con `npm test`, `npm run lint`
+  y `npm run build` en verde.
+
+## Fase 1. Fecha de hoy
+
+**Problema:** las instrucciones del modelo no dicen la fecha. «¿Cuánto me queda
+este mes?» se contesta adivinando.
+
+- [ ] Agregar a las instrucciones de `server_lib/rutas/asesor.ts` la fecha de
+      Bogotá, el día de la semana y los días que quedan del mes (`bogotaDate`).
+- [ ] Hacer lo mismo en `/api/finanzas-insights-ia`.
+- [ ] Probar el cambio de día: a las 8 p. m. de Colombia el servidor, en UTC, ya
+      está en mañana.
+
+**Listo cuando:** «¿qué día es hoy?» y «¿cuántos días quedan del mes?» se
+responden bien también de noche.
+
+## Fase 2. Datos según la pregunta
+
+**Problema:** todas las preguntas reciben el mismo resumen. `compactarParaIA`
+deja los 8 movimientos más recientes y los 8 más viejos de la lista, y si entran
+documentos de referencia el recorte puede llevarse el gasto por categoría de cada
+mes. «¿Cuánto llevo en Rappi?» no se puede contestar con eso.
+
+- [ ] Crear `server_lib/consultaMovimientos.ts`: detectar en la pregunta el
+      comercio o texto, la categoría, la cuenta y el rango de fechas («este mes»,
+      «en noviembre», «la semana pasada»), con reglas fijas y sin llamar a la IA.
+- [ ] Sumar sobre todo el historial: total, número de movimientos, comparación con
+      el período anterior y los 5 más grandes.
+- [ ] Entender el seguimiento: «¿y el mes pasado?» conserva el tema anterior.
+- [ ] Poner ese resultado al comienzo del expediente, donde el recorte no llega.
+- [ ] Quitar los 8 movimientos viejos: ocupan espacio y no ayudan.
+- [ ] Recortar por secciones, en orden de importancia, en vez de cortar el JSON
+      por la mitad.
+- [ ] Si no hay coincidencias, que Luki diga que no encontró movimientos.
+- [ ] Revisar que `src/features/lukapp/lib/asesorBot.ts` y su gemelo
+      `AsesorBot.kt` no contesten antes con una cifra distinta.
+
+**Listo cuando:** una batería de al menos 20 preguntas reales de ejemplo, con un
+libro ficticio, da la misma cifra que muestra la app, y el expediente con
+documentos conserva saldos, presupuestos y gasto por categoría del mes.
+
+## Fase 3. Guardar 👍 y 👎
+
+**Problema:** la valoración vive en la memoria de la pantalla y se pierde al
+cerrarla, en `AsesorView.tsx` y en `ModeloAsesor.kt`.
+
+- [ ] Migración: tabla de valoraciones con usuario, `idConsulta`, útil o no,
+      motivo y fecha; RLS por dueño, una por respuesta y retención de 90 días,
+      igual que `telemetria_ia`.
+- [ ] Incluirla en el borrado de cuenta (`server_lib/rutas/cuenta.ts`).
+- [ ] Ruta para guardar, cambiar y quitar la valoración.
+- [ ] En el 👎, preguntar el motivo con botones: «Dato equivocado», «No respondió
+      lo que pregunté», «Muy general», «Otro».
+- [ ] Conectar web y Android.
+- [ ] Mostrar en el superadmin el porcentaje útil y los motivos.
+
+**Listo cuando:** una valoración hecha en web y otra en Android aparecen en el
+superadmin y siguen ahí al reabrir la conversación.
+
+## Fase 4. Memoria con permiso
+
+**Problema:** `ia_memoria_usuario` se lee y se puede olvidar, pero nada la
+escribe: está vacía.
+
+- [ ] Ruta para guardar un dato, con máximo de 20 por persona.
+- [ ] Que el modelo pueda proponer un `recuerdo` corto (día de pago, objetivo,
+      personas a cargo) y la app lo muestre con «Recordar» y «No, gracias».
+- [ ] No proponer nunca claves, números de cuenta, documentos ni datos de salud.
+- [ ] Que el servidor lea la memoria de la base en vez de confiar en la que manda
+      el navegador.
+- [ ] Pantalla «Lo que Luki recuerda» para ver y borrar, en web y Android.
+- [ ] Revisar si la política de privacidad debe mencionarla.
+
+**Listo cuando:** un dato aceptado se usa en una conversación nueva, uno
+rechazado no se guarda y uno borrado deja de usarse.
+
+## Fase 5. Pagos que vienen
+
+**Problema:** `detectarHallazgos` mira presupuestos, gastos y metas, pero no lo
+que está por pagarse.
+
+- [ ] Hallazgo de recurrentes que vencen en los próximos 7 días.
+- [ ] Hallazgo de tarjetas con deuda y día de pago cercano.
+- [ ] Avisar cuánto falta si los saldos no alcanzan para esos pagos.
+- [ ] Cuidar los bordes: día 31 en meses cortos, cambio de mes y pagos ya
+      registrados, que no se avisan otra vez.
+
+**Listo cuando:** el resumen que sale al abrir el Asesor muestra el pago correcto
+con su fecha y monto, y deja de mostrarlo al registrarlo.
+
+## Fase 6. Límite gratis
+
+**Problema:** el plan Normal da 5 consultas al mes. Hay muy poco uso todavía para
+saber si ese tope espanta a la gente.
+
+- [ ] Esperar 30 días con las fases 1 a 3 publicadas.
+- [ ] Mirar cuántas personas llegan al tope, cuántas vuelven otro día y qué
+      porcentaje de respuestas es útil.
+- [ ] Decidir: dejarlo, subirlo o dar más consultas el primer mes. **La decisión
+      es de Julián.**
+
+**Listo cuando:** la decisión queda escrita aquí con los números que la apoyan.
+
+## Cómo sabremos que funcionó
+
+Se mide solo con totales, sin leer conversaciones. Se compara el 2026-12-29 con
+30 días después de publicar la fase 3.
+
+| Medida | 2026-12-29 | 30 días después |
+| --- | --- | --- |
+| Personas que han abierto conversación | 20 | |
+| Personas que preguntaron en más de un día | 7 | |
+| Preguntas en total | 167 | |
+| Respuestas valoradas como útiles | Sin datos | |
+| Datos en memoria | 0 | |
+
+## Bitácora
+
+Una línea por fase cerrada: fecha, versión, qué se comprobó y qué quedó pendiente.
