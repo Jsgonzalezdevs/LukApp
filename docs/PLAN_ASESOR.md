@@ -7,14 +7,14 @@ ahí se marcan sus casillas y se anota la versión en la tabla.
 | Fase | Qué gana la persona | Dónde se toca | Estado |
 | --- | --- | --- | --- |
 | 1. Fecha de hoy | Luki sabe en qué día y mes está | Servidor, web, Android | Publicada, v12.23.2; falta verla con la IA real |
-| 2. Datos según la pregunta | Respuestas exactas por comercio, categoría, cuenta y fechas | Servidor | Pendiente |
+| 2. Datos según la pregunta | Respuestas exactas por comercio, categoría, cuenta y fechas | Servidor, web, Android | Publicada, v12.24.0; falta verla con la IA real |
 | 3. Guardar 👍 y 👎 | Sabemos qué respuestas fallan y las corregimos | Servidor, web, Android, base de datos | En curso: el 👎 con motivo llegó en la v12.23.0 |
 | 4. Memoria con permiso | Luki recuerda lo que la persona acepta | Servidor, web, Android | Pendiente |
 | 5. Pagos que vienen | Luki avisa antes de que falte plata | Servidor | Pendiente |
 | 6. Límite gratis | Decidir con datos si 5 consultas al mes bastan | Configuración del plan | Pendiente |
 
-**Orden:** 1 → 2 → 3 → 4 → 5 → 6. Las fases 1, 2 y 5 llegan a web y Android al
-desplegar el servidor. La 3 y la 4 necesitan además publicar la app de Android.
+**Orden:** 1 → 2 → 3 → 4 → 5 → 6. Las fases 1 y 5 llegan a web y Android al
+desplegar el servidor. La 2, la 3 y la 4 necesitan además publicar la app de Android.
 
 ## Reglas para todas las fases
 
@@ -51,19 +51,28 @@ deja los 8 movimientos más recientes y los 8 más viejos de la lista, y si entr
 documentos de referencia el recorte puede llevarse el gasto por categoría de cada
 mes. «¿Cuánto llevo en Rappi?» no se puede contestar con eso.
 
-- [ ] Crear `server_lib/consultaMovimientos.ts`: detectar en la pregunta el
+- [x] Crear `src/features/lukapp/lib/consultaMovimientos.ts`, que comparten la web
+      y el servidor (`server_lib/consultaAsesor.ts`), y su gemelo
+      `ConsultaMovimientos.kt`: detectar en la pregunta el
       comercio o texto, la categoría, la cuenta y el rango de fechas («este mes»,
       «en noviembre», «la semana pasada»), con reglas fijas y sin llamar a la IA.
-- [ ] Sumar sobre todo el historial: total, número de movimientos, comparación con
+- [x] Sumar sobre todo el historial: total, número de movimientos, comparación con
       el período anterior y los 5 más grandes.
-- [ ] Entender el seguimiento: «¿y el mes pasado?» conserva el tema anterior.
-- [ ] Poner ese resultado al comienzo del expediente, donde el recorte no llega.
-- [ ] Quitar los 8 movimientos viejos: ocupan espacio y no ayudan.
-- [ ] Recortar por secciones, en orden de importancia, en vez de cortar el JSON
+- [x] Entender el seguimiento: «¿y el mes pasado?» conserva el tema anterior.
+- [x] Poner ese resultado al comienzo del expediente, donde el recorte no llega.
+- [x] Quitar los 8 movimientos viejos: ocupan espacio y no ayudan.
+- [x] Recortar por secciones, en orden de importancia, en vez de cortar el JSON
       por la mitad.
-- [ ] Si no hay coincidencias, que Luki diga que no encontró movimientos.
-- [ ] Revisar que `src/features/lukapp/lib/asesorBot.ts` y su gemelo
+- [x] Si no hay coincidencias, que Luki diga que no encontró movimientos.
+- [x] Revisar que `src/features/lukapp/lib/asesorBot.ts` y su gemelo
       `AsesorBot.kt` no contesten antes con una cifra distinta.
+
+> El motor local contestaba casi todas estas preguntas antes que la IA, y mal:
+> «en Rappi» sumaba toda la comida y «en noviembre» respondía con el mes actual.
+> Por eso el cálculo quedó en las apps y no solo en el servidor. No gasta consultas.
+>
+> No sabe aplicar condiciones como «sin contar el arriendo» o «antes de
+> noviembre»: esas pasan a la IA sin cifra exacta.
 
 **Listo cuando:** una batería de al menos 20 preguntas reales de ejemplo, con un
 libro ficticio, da la misma cifra que muestra la app, y el expediente con
@@ -154,3 +163,7 @@ Una línea por fase cerrada: fecha, versión, qué se comprobó y qué quedó pe
   mes, cambio de año y febrero bisiesto. Pendiente: preguntarle a Luki en
   producción. En Android, el arreglo del motor local llega con la próxima
   versión de Google Play; la fecha para la IA ya les llega desde el servidor.
+- **2026-12-29, v12.24.0, fase 2:** la misma batería de 45 preguntas y 9
+  seguimientos da las mismas cifras en la web y en Android, y una prueba de la ruta
+  completa revisa lo que recibe el modelo, con y sin documentos. Pendiente:
+  preguntarle a Luki en producción y publicar la app de Android.

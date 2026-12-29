@@ -1,5 +1,5 @@
 import { parseTransaction, type ParsedTransaction } from './parseTransaction';
-import type { Transaction } from '../types';
+import { CATEGORY_LABELS, type Transaction } from '../types';
 import type { Cajita } from '../data/modelos';
 import { normalizarNombre } from './contactos';
 import { clasificarAlcanceAsesor, RESPUESTA_TEMA_TECNICO } from '../../../lib/alcanceAsesor';
@@ -11,6 +11,7 @@ import { UVT_POR_DEFECTO } from './gmf';
 import { continuarDeuda, esFraseDeSituacion, type ConversacionDeuda, type OpcionesDeuda } from './conversacionDeuda';
 import { promedioMensual, serieMensual, ultimosMeses } from './tendencias';
 import { bogotaDate, diasRestantesDelMes, fechaCompleta, shiftMonth } from './localDate';
+import { interpretarConsulta, redactarConsulta, resolverConsulta, type ConsultaMovimientos, type LibroConsulta } from './consultaMovimientos';
 
 export interface AsesorContext {
   ultimoAsunto: string | null;
@@ -18,6 +19,8 @@ export interface AsesorContext {
   _isRecursive?: boolean;
   lastInsightIdx?: number;
   conversacionDeuda?: ConversacionDeuda;
+  /** La última suma que se preguntó: «¿y el mes pasado?» sigue hablando de eso. */
+  ultimaConsulta?: ConsultaMovimientos | null;
 }
 
 export interface AsesorResponse {
@@ -333,6 +336,17 @@ function responderFecha(norm: string, ahora: Date = new Date()): string | null {
   return dias === 1 ? 'Después de hoy queda **1 día** del mes.' : `Después de hoy quedan **${dias} días** del mes.`;
 }
 
+/** Lo que la consulta de movimientos necesita del libro, con las categorías de fábrica y las propias. */
+export const libroDeConsulta = (
+  transacciones: readonly Transaction[],
+  cajitas: readonly Cajita[],
+  categorias: readonly CategoriaPersonal[],
+): LibroConsulta => ({
+  movimientos: transacciones,
+  categorias: [...Object.entries(CATEGORY_LABELS).map(([id, nombre]) => ({ id, nombre })), ...categorias],
+  cuentas: cajitas,
+});
+
 export function responderAsesor(
   texto: string,
   transacciones: readonly Transaction[],
@@ -379,6 +393,27 @@ export function responderAsesor(
       text: 'Entendido: me cuentas cómo estás, no algo que ya pasó, así que no registré ningún movimiento. Si quieres comparar ese dinero con tus deudas, escribe «quiero pagar mis deudas». Para registrar algo que ya ocurrió, escribe por ejemplo «Me pagaron la prima de 1.400.000».',
       newContext,
     };
+  }
+
+  // Va antes de partir por «y»: «en Rappi y Uber en noviembre» es una sola pregunta.
+  if (!consultaSinMovimiento) {
+    const libro = libroDeConsulta(transacciones, cajitas, categorias);
+    const hoy = bogotaDate();
+    const suma = interpretarConsulta(texto, libro, hoy, context.ultimaConsulta);
+    newContext.ultimaConsulta = suma;
+    if (suma) {
+      const [tema] = suma.temas;
+      if (suma.temas.length === 1 && tema.categorias?.length === 1) newContext.ultimoAsunto = tema.categorias[0];
+      return {
+        text: redactarConsulta(suma, resolverConsulta(suma, libro, hoy)),
+        newContext,
+        suggestions: suma.rangos.some((rango) => rango.etiqueta === 'el mes pasado')
+          ? ['Dime mi resumen', '¿Cuánto puedo gastar?']
+          : ['¿Y el mes pasado?', '¿Cuánto puedo gastar?'],
+        // Las cifras son correctas, pero pidieron más que una suma: que lo comente la IA.
+        ...(suma.pideAnalisis ? { sinRespuestaPropia: true as const } : {}),
+      };
+    }
   }
 
   // 0. Multi-Query NLP Router (ej. "cuanto tengo en cuentas y cuanto gaste en rappi")

@@ -27,7 +27,8 @@ import { useDictation } from '../hooks/useDictation';
 import type { Transaction } from '../types';
 import { CATEGORY_LABELS } from '../types';
 import type { Cajita, Meta } from '../data/modelos';
-import { responderAsesor, esRespuestaFallbackAsesor, detectarMovimiento, reconstruirConsultaDeuda, type AsesorContext } from '../lib/asesorBot';
+import { responderAsesor, esRespuestaFallbackAsesor, detectarMovimiento, libroDeConsulta, reconstruirConsultaDeuda, type AsesorContext } from '../lib/asesorBot';
+import { consultaPrevia } from '../lib/consultaMovimientos';
 import type { EntradaMotorFinanciero } from '../lib/motorFinanciero';
 import { simularPregunta } from '../lib/simulacionConversacional';
 import type { ContextoParaAsesor } from '../lib/centroInteligenciaFinanciera';
@@ -783,11 +784,19 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
       setTextoParaReintentar(null);
       return;
     }
+    const contextoVivo: AsesorContext = {
+      ...context,
+      ultimaConsulta: consultaPrevia(
+        messages.filter(({ role }) => role === 'user').map(({ text }) => text),
+        libroDeConsulta(transacciones, cajitas, categorias),
+        bogotaDate(),
+      ),
+    };
     // Una respuesta instantánea no dice nada sobre la IA: por eso ya no cambia
     // el indicador a "IA no disponible", que confundía al ver que sí lo estaba.
     if (!esReintento && (consultaGuiadaActiva || (!propuestaFinanciera && !esPreguntaDeHallazgo && !PIDE_ANALISIS_IA.test(normalizarPregunta(textoUsuario))))) {
       const respuestaInstantanea = responderAsesor(
-        textoUsuario, transacciones, cajitas, cajitasBalances, categorias, lexico, context, disponibleDiarioCop,
+        textoUsuario, transacciones, cajitas, cajitasBalances, categorias, lexico, contextoVivo, disponibleDiarioCop,
       );
       if (!esRespuestaFallbackAsesor(respuestaInstantanea)) {
         const mensajeInstantaneo: Message = {
@@ -827,7 +836,7 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
       setErrorIA(mensajeError);
       setTextoParaReintentar(textoUsuario);
       const { text, newContext, action, actions, suggestions } = responderAsesor(
-        textoUsuario, transacciones, cajitas, cajitasBalances, categorias, lexico, context, disponibleDiarioCop,
+        textoUsuario, transacciones, cajitas, cajitasBalances, categorias, lexico, contextoVivo, disponibleDiarioCop,
       );
       setContext(newContext);
       const respuestaLocal: Message = {

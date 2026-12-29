@@ -6,6 +6,7 @@ import {
   PRESUPUESTO_TOKENS_ASESOR,
   caracteresContextoDisponibles,
   acotarHistorialAsesor,
+  armarExpediente,
   compactarParaIA,
   insightsSiguenVigentes,
   recortarConMuestras,
@@ -78,5 +79,44 @@ describe('insightsSiguenVigentes', () => {
     expect(insightsSiguenVigentes(null, ahora)).toBe(false);
     expect(insightsSiguenVigentes('ayer', ahora)).toBe(false);
     expect(insightsSiguenVigentes('2026-11-28T00:00:00Z', ahora)).toBe(false);
+  });
+});
+
+describe('armarExpediente', () => {
+  const lista = (n: number, base: Record<string, unknown>) => Array.from({ length: n }, (_, i) => ({ ...base, nombre: `Elemento largo número ${i}`, montoCop: 1_000_000 - i }));
+  const perfil = {
+    saldosHoy: { totalCop: 987_654, cuentas: lista(30, { tipo: 'cuenta' }), deudas: lista(10, { tipo: 'tarjeta' }) },
+    presupuestos: lista(25, {}),
+    metas: lista(20, { cuenta: null }),
+    cuentas: [{ id: 'interno-1', nombre: 'Viva', archivada: false, metaCop: null }, { id: 'interno-2', nombre: 'Archivada', archivada: true }],
+    historialCompleto: {
+      porMes: Array.from({ length: 40 }, (_, i) => ({ mes: `${2023 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, gastosCop: i })),
+      gastosPorCategoriaPorMes: { '2026-03': lista(8, {}), '2026-04': [{ clave: 'Comida de abril', montoCop: 321_000 }] },
+      gastosPorCategoria: lista(20, {}),
+    },
+    actividadDetalladaReciente: Array.from({ length: 180 }, (_, i) => ({ fecha: '2026-04-01', descripcion: `mov-${i}`, montoCop: i })),
+  };
+
+  it.each([2_000, 3_500, 6_000, 12_000])('con %i caracteres es JSON válido, cabe y conserva lo esencial', (maximo) => {
+    const texto = armarExpediente(perfil, maximo);
+    expect(texto.length).toBeLessThanOrEqual(maximo);
+    const leido = JSON.parse(texto);
+    expect(leido.saldosHoy.totalCop).toBe(987_654);
+    expect(leido.presupuestos.length).toBeGreaterThan(0);
+    expect(leido.gastosPorCategoriaDelMes).toEqual({ mes: '2026-04', categorias: [{ clave: 'Comida de abril', montoCop: 321_000 }] });
+    // El mes más reciente nunca se pierde.
+    expect(leido.porMes[0].mes).toBe('2026-04');
+  });
+
+  it('manda los movimientos recientes y no los viejos, sin cuentas archivadas ni ids', () => {
+    const texto = armarExpediente(perfil, 12_000);
+    expect(texto).toContain('mov-0');
+    expect(texto).not.toContain('mov-179');
+    expect(texto).not.toContain('Archivada');
+    expect(texto).not.toContain('interno-1');
+  });
+
+  it('aguanta un perfil vacío', () => {
+    expect(armarExpediente({}, 2_000)).toBe('{}');
   });
 });

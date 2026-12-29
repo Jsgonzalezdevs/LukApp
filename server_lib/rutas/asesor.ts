@@ -6,10 +6,10 @@
 import { Router } from 'express';
 import { CONTEXTO_PRODUCTO_LUKAPP } from '../../src/lib/contextoProductoIA.ts';
 import { type ClienteAdmin, clienteAdmin, exigirAdmin, exigirConfiguracionSegura, exigirPermiso, exigirUsuario, rateLimiter } from '../nucleo.ts';
-import { type FilaFinanciera, construirPerfilFinancieroCompleto, huellaPerfilFinanciero } from '../perfilAsesor.ts';
+import { type DatosPerfilFinanciero, type FilaFinanciera, construirPerfilFinancieroCompleto, huellaPerfilFinanciero } from '../perfilAsesor.ts';
 import { INSTRUCCIONES_BLOQUES_ASESOR, extraerPropuestaModelo, extraerSeguimientosModelo, interpretarRespuestaModelo, quitarDetallesInternos, quitarMontosRepetidos, serializarRespuestaVisual, TEXTO_SOLO_TARJETAS } from '../../src/lib/bloquesAsesor.ts';
 import { LIMITE_TOKENS_DIARIOS_REFERENCIA_GROQ_GRATIS, cuotaMinutoVigente } from '../usoProveedorIA.ts';
-import { MAX_CARACTERES_MEMORIA_ASESOR, MAX_CARACTERES_PERFIL_INSIGHTS, MAX_CARACTERES_PREGUNTA_ASESOR, MAX_TOKENS_RESPUESTA_ASESOR, acotarHistorialAsesor, caracteresContextoDisponibles, compactarParaIA, insightsSiguenVigentes, recortarConMuestras } from '../presupuestoAsesor.ts';
+import { MAX_CARACTERES_MEMORIA_ASESOR, MAX_CARACTERES_PERFIL_INSIGHTS, MAX_CARACTERES_PREGUNTA_ASESOR, MAX_TOKENS_RESPUESTA_ASESOR, acotarHistorialAsesor, armarExpediente, caracteresContextoDisponibles, compactarParaIA, insightsSiguenVigentes, recortarConMuestras } from '../presupuestoAsesor.ts';
 import { MAX_FILAS_TELEMETRIA_IA_HOY, asegurarDiaActualMetricas, cargarTelemetriaIADeHoy, consumoPorUsuarioDesdePeticiones, cuotaProveedorDesdeFila, metricasIA, registrarUsoIA } from '../telemetriaIA.ts';
 import { ACCION_REPORTE_ASESOR, RUTA_REPORTE_ASESOR, detalleDeReporte } from '../../src/lib/reporteAsesor.ts';
 import { clienteDePeticion, versionDePeticion } from '../registroEventos.ts';
@@ -17,6 +17,7 @@ import { RESPUESTA_TEMA_TECNICO, clasificarAlcanceAsesor } from '../../src/lib/a
 import { bogotaDate } from '../../src/features/lukapp/lib/localDate.ts';
 import { buscarContextoDocumentalIA, envolverContextoDocumentalIA } from '../contextoDocumentalIA.ts';
 import { consultarModeloIA } from '../consultaIA.ts';
+import { contextoConsultaIA, libroDeDatos } from '../consultaAsesor.ts';
 import { contextoFechaIA } from '../fechaAsesor.ts';
 import { consumirCupo, devolverCupo, estadoPlanDe } from '../planes.ts';
 import { crearRutasConocimientoIA } from '../rutasConocimientoIA.ts';
@@ -410,6 +411,7 @@ rutasAsesor.post('/api/asesor-ia', async (req, res) => {
   let userId = 'local_user';
   let cupoConsumido = false;
   let perfilFinancieroCompleto: Record<string, unknown> | null = null;
+  let datosFinancieros: DatosPerfilFinanciero | null = null;
 
   if (cliente && sesionVerificada) {
     usuarioEmail = sesionVerificada.email || 'usuario';
@@ -426,7 +428,8 @@ rutasAsesor.post('/api/asesor-ia', async (req, res) => {
       // En una sesión autenticada el asesor no confía en un resumen enviado
       // por el navegador: relee el historial financiero de su dueña desde el
       // servidor. El filtro user_id es obligatorio incluso con service_role.
-      perfilFinancieroCompleto = await leerPerfilFinancieroParaIA(cliente, userId);
+      datosFinancieros = await leerDatosFinancieros(cliente, userId);
+      perfilFinancieroCompleto = construirPerfilFinancieroCompleto(datosFinancieros);
     } catch (error) {
       console.error('No se pudo verificar el cupo o leer el perfil del Asesor:', error);
       // Si se alcanzó a gastar la pregunta, se devuelve: no hubo respuesta.
@@ -445,16 +448,15 @@ rutasAsesor.post('/api/asesor-ia', async (req, res) => {
     console.error('[telemetria_ia] No hay SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY; la consulta del Asesor no podrá persistirse.');
   }
 
-  // Sin sangría: los espacios del JSON bonito también cuentan como tokens.
-  // El perfil contiene series extensas. Antes el límite era 60.000 caracteres
-  // (unos 16.000 tokens), mayor que la cuota de 8.000 TPM de Groq: por eso la
-  // IA rechazaba hasta saludos sencillos con HTTP 413. Se compacta también el
-  // perfil del servidor para que el recorte posterior elija extremos útiles.
-  const contextoCompleto = perfilFinancieroCompleto
-    ? JSON.stringify(compactarParaIA(perfilFinancieroCompleto))
-    : finanzasContext
-      ? JSON.stringify(compactarParaIA(finanzasContext))
-    : 'No hay datos financieros registrados aún.';
+  // Groq gratis admite 8.000 tokens por minuto: un perfil entero (unos 16.000)
+  // hacía que rechazara hasta un saludo con HTTP 413. Por eso el expediente se
+  // arma por secciones hasta donde alcance el espacio.
+  const expedienteDe = (maxCaracteres: number): string => {
+    if (perfilFinancieroCompleto) return armarExpediente(perfilFinancieroCompleto, maxCaracteres);
+    return finanzasContext
+      ? recortarConMuestras(JSON.stringify(compactarParaIA(finanzasContext)), maxCaracteres)
+      : 'No hay datos financieros registrados aún.';
+  };
   const memoriaParaModelo = Array.isArray(memoriaUsuario)
     ? recortarConMuestras(
       memoriaUsuario
@@ -478,12 +480,20 @@ rutasAsesor.post('/api/asesor-ia', async (req, res) => {
 
   // Una sola lectura: el texto se arma dos veces y no puede cambiar de día entre una y otra.
   const fechaDeHoy = contextoFechaIA();
+  const consultaExacta = datosFinancieros
+    ? contextoConsultaIA(
+      prompt,
+      Array.isArray(history) ? history.filter((m) => m?.role === 'user').map((m) => String(m?.text || m?.content || '').slice(0, 500)) : [],
+      libroDeDatos(datosFinancieros),
+      bogotaDate(),
+    )
+    : '';
   const armarSystemPrompt = (contextoParaModelo: string) => `Eres Luki, un asesor financiero personal experto para Colombia dentro de LukApp: un amigo contador cercano, confiable y profesional.
 Tu tono es cálido, humano, empático, claro y directo. Habla como un buen amigo que sabe de finanzas, sin sonar robótico, frío ni regañón.
 IDIOMA OBLIGATORIO: Responde SIEMPRE 100% en ESPAÑOL (español de Colombia / latinoamericano). NUNCA respondas ni pienses en inglés.
 ESTILO DIRECTO: NO incluyas etiquetas <think>, monólogos internos, introducciones ni explicaciones de tu proceso de pensamiento. Ve directo a la respuesta en español.
 ${fechaDeHoy}
-Tienes acceso al expediente financiero real del usuario:
+${consultaExacta ? `${consultaExacta}\n` : ''}Tienes acceso al expediente financiero real del usuario:
 ${contextoParaModelo}
 ${memoriaParaModelo ? `
 Memoria autorizada por el usuario (úsala solo para personalizar, nunca inventes datos):
@@ -514,7 +524,7 @@ ${INSTRUCCIONES_BLOQUES_ASESOR}`;
   const caracteresFijos = armarSystemPrompt('').length
     + preguntaParaModelo.length
     + acotarHistorialAsesor(historialParaModelo).reduce((total, mensaje) => total + mensaje.content.length, 0);
-  const contextoParaModelo = recortarConMuestras(contextoCompleto, caracteresContextoDisponibles(caracteresFijos));
+  const contextoParaModelo = expedienteDe(caracteresContextoDisponibles(caracteresFijos));
   const systemPrompt = armarSystemPrompt(contextoParaModelo);
 
   const inicio = Date.now();
@@ -813,7 +823,7 @@ export const leerTodasLasFilas = async (
   return filas;
 };
 
-export const leerPerfilFinancieroParaIA = async (cliente: ClienteAdmin, userId: string): Promise<Record<string, unknown>> => {
+export const leerDatosFinancieros = async (cliente: ClienteAdmin, userId: string): Promise<DatosPerfilFinanciero> => {
   const [transacciones, cajitas, movimientosCajitas, metas, categorias, presupuestos, recurrentes] = await Promise.all([
     leerTodasLasFilas(cliente, 'transacciones', userId),
     leerTodasLasFilas(cliente, 'cajitas', userId),
@@ -825,16 +835,11 @@ export const leerPerfilFinancieroParaIA = async (cliente: ClienteAdmin, userId: 
     leerTodasLasFilas(cliente, 'recurrentes', userId),
   ]);
 
-  return construirPerfilFinancieroCompleto({
-    transacciones,
-    cajitas,
-    movimientosCajitas,
-    metas,
-    categorias,
-    presupuestos,
-    recurrentes,
-  });
+  return { transacciones, cajitas, movimientosCajitas, metas, categorias, presupuestos, recurrentes };
 };
+
+export const leerPerfilFinancieroParaIA = async (cliente: ClienteAdmin, userId: string): Promise<Record<string, unknown>> =>
+  construirPerfilFinancieroCompleto(await leerDatosFinancieros(cliente, userId));
 
 export const insightsGuardados = (datos: unknown, huella: string): InsightPersonalizado[] | null => {
   if (!datos || typeof datos !== 'object') return null;
@@ -941,7 +946,7 @@ Reglas obligatorias:
 
   // El perfil entero pesaba ~7.000 tokens: casi toda la cuota por minuto de
   // Groq en una recomendación que nadie pidió por chat.
-  const perfilParaModelo = recortarConMuestras(JSON.stringify(compactarParaIA(perfil)), MAX_CARACTERES_PERFIL_INSIGHTS);
+  const perfilParaModelo = armarExpediente(perfil, MAX_CARACTERES_PERFIL_INSIGHTS);
   const userPrompt = `Expediente financiero real de la persona:\n${perfilParaModelo}\n\nGenera los insights en formato JSON.`;
   const contextoDocumental = envolverContextoDocumentalIA(
     await buscarContextoDocumentalIA(cliente, 'finanzas personales presupuesto ahorro cuentas Colombia', ['general', 'finanzas'], 1, 1_500),

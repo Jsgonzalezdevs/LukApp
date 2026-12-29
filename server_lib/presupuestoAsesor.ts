@@ -83,6 +83,91 @@ export const compactarParaIA = (valor: unknown, profundidad = 0): unknown => {
   return valor;
 };
 
+type Seccion = [clave: string, valor: unknown];
+
+const esRegistro = (valor: unknown): valor is Record<string, unknown> =>
+  Boolean(valor) && typeof valor === 'object' && !Array.isArray(valor);
+
+/** Los campos vacíos cuestan tokens y no dicen nada. */
+const sinVacios = (valor: unknown): unknown => {
+  if (typeof valor === 'string') return valor.slice(0, 180);
+  if (Array.isArray(valor)) return valor.map(sinVacios);
+  if (!esRegistro(valor)) return valor;
+  return Object.fromEntries(Object.entries(valor)
+    .filter(([, item]) => item !== null && item !== undefined && item !== '' && item !== false)
+    .map(([clave, item]) => [clave, sinVacios(item)]));
+};
+
+/**
+ * La sección entera o, si no cabe, menos elementos de sus listas. Las listas
+ * vienen con lo más importante primero, así que se quita del final.
+ */
+const ajustarSeccion = (valor: unknown, maxCaracteres: number): unknown => {
+  const mide = (item: unknown): boolean => JSON.stringify(item).length <= maxCaracteres;
+  if (mide(valor)) return valor;
+  const recortar = (item: unknown, tope: number): unknown => {
+    if (Array.isArray(item)) return item.slice(0, tope).map((fila) => recortar(fila, tope));
+    return esRegistro(item) ? Object.fromEntries(Object.entries(item).map(([clave, hijo]) => [clave, recortar(hijo, tope)])) : item;
+  };
+  // Búsqueda binaria: cuantos más elementos, más largo queda siempre.
+  let [cabe, noCabe] = [0, 200];
+  while (noCabe - cabe > 1) {
+    const medio = Math.floor((cabe + noCabe) / 2);
+    if (mide(recortar(valor, medio))) cabe = medio;
+    else noCabe = medio;
+  }
+  return cabe > 0 ? recortar(valor, cabe) : undefined;
+};
+
+/**
+ * El expediente en orden de importancia hasta llenar el espacio. Antes se
+ * cortaba el JSON por la mitad: con documentos de referencia desaparecía el
+ * gasto por categoría del mes y quedaban, en cambio, los movimientos más viejos.
+ */
+export const armarExpediente = (perfil: Record<string, unknown>, maxCaracteres: number): string => {
+  const historial = esRegistro(perfil.historialCompleto) ? perfil.historialCompleto : {};
+  const porMes = Array.isArray(historial.porMes) ? [...historial.porMes].reverse() : [];
+  const categoriasPorMes = esRegistro(historial.gastosPorCategoriaPorMes)
+    ? Object.entries(historial.gastosPorCategoriaPorMes).sort(([a], [b]) => b.localeCompare(a))
+    : [];
+  const cuentas = Array.isArray(perfil.cuentas) ? perfil.cuentas.filter((cuenta) => !esRegistro(cuenta) || !cuenta.archivada) : [];
+  // Estas cuatro no pueden faltar: cada una tiene su parte reservada para que
+  // una muy larga no deje por fuera a las demás.
+  const esenciales: Seccion[] = [
+    ['saldosHoy', perfil.saldosHoy],
+    ['presupuestos', perfil.presupuestos],
+    ['gastosPorCategoriaDelMes', categoriasPorMes.length > 0 ? { mes: categoriasPorMes[0][0], categorias: categoriasPorMes[0][1] } : undefined],
+    ['porMes', porMes.slice(0, 12)],
+  ];
+  const demas: Seccion[] = [
+    ['metas', perfil.metas],
+    ['recurrentes', perfil.recurrentes],
+    ['gastosPorCategoriaMesesAnteriores', Object.fromEntries(categoriasPorMes.slice(1))],
+    ['cuentas', cuentas.map((cuenta) => (esRegistro(cuenta) ? { ...cuenta, id: null } : cuenta))],
+    ['panoramaHistorico', perfil.panoramaHistorico],
+    ['cobertura', perfil.cobertura],
+    ['gastosPorCategoriaHistorico', historial.gastosPorCategoria],
+    ['gastosPorCuentaHistorico', historial.gastosPorCuenta],
+    ['ultimosMovimientos', Array.isArray(perfil.actividadDetalladaReciente) ? perfil.actividadDetalladaReciente.slice(0, 40) : undefined],
+    ['ultimosMovimientosDeCuentas', Array.isArray(perfil.movimientosDeCuentasRecientes) ? perfil.movimientosDeCuentasRecientes.slice(0, 15) : undefined],
+  ];
+  const partes: string[] = [];
+  let libres = maxCaracteres - 2;
+  const agregar = ([clave, crudo]: Seccion, tope: number) => {
+    const valor = sinVacios(crudo);
+    if (valor === undefined || valor === null || (Array.isArray(valor) && valor.length === 0) || (esRegistro(valor) && Object.keys(valor).length === 0)) return;
+    const prefijo = `${JSON.stringify(clave)}:`;
+    const ajustado = ajustarSeccion(valor, Math.min(tope, libres) - prefijo.length - 1);
+    if (ajustado === undefined) return;
+    const parte = `${prefijo}${JSON.stringify(ajustado)}`;
+    partes.push(parte);
+    libres -= parte.length + 1;
+  };
+  esenciales.forEach((seccion, indice) => agregar(seccion, Math.floor(libres / (esenciales.length - indice))));
+  demas.forEach((seccion) => agregar(seccion, libres));
+  return `{${partes.join(',')}}`;
+};
+
 /** El análisis "Para ti" mandaba el perfil entero: ~7.000 tokens por apertura. */
 export const MAX_CARACTERES_PERFIL_INSIGHTS = 6_000;
 

@@ -30,6 +30,8 @@ data class AsesorContext(
     val esRecursivo: Boolean = false,
     val ultimoIndiceDato: Int? = null,
     val conversacionDeuda: ConversacionDeuda? = null,
+    /** La última suma que se preguntó: «¿y el mes pasado?» sigue hablando de eso. */
+    val ultimaConsulta: ConsultaMovimientos? = null,
 )
 
 /**
@@ -547,6 +549,13 @@ private fun mesAnteriorJs(anio: Int, mes: Int, dia: Int): String {
  * @param disponibleDiarioCop el disponible diario que ya calculó el motor financiero; si
  *   falta se reparte el saldo de las cuentas entre los días que quedan.
  */
+/** Origen: `lib/asesorBot.ts` (`libroDeConsulta`). Las categorías de fábrica y las propias. */
+fun libroDeConsulta(transacciones: List<Transaccion>, cajitas: List<Cajita>, categorias: List<CategoriaPersonal>) = LibroConsulta(
+    movimientos = transacciones,
+    categorias = CATEGORY_LABELS.map { (id, nombre) -> OpcionConsulta(id, nombre) } + categorias.map { OpcionConsulta(it.id, it.nombre) },
+    cuentas = cajitas.map { OpcionConsulta(it.id, it.nombre) },
+)
+
 /** Origen: `lib/asesorBot.ts` (`responderFecha`). Sin esto, «¿cuántos días quedan del mes?» se buscaba como un gasto. */
 private fun responderFecha(norm: String, ahora: Instant): String? {
     val hoy = bogotaDate(ahora)
@@ -611,6 +620,24 @@ fun responderAsesor(
     val hoy = bogotaDate(ahora)
     val (anioHoy, mesHoy, diaHoy) = hoy.split("-").map { it.toInt() }
     val mesActual = claveMes(anioHoy, mesHoy)
+
+    // Va antes de partir por «y»: «en Rappi y Uber en noviembre» es una sola pregunta.
+    if (!consultaSinMovimiento) {
+        val libro = libroDeConsulta(transacciones, cajitas, categorias)
+        val suma = interpretarConsulta(texto, libro, hoy, context.ultimaConsulta)
+        newContext = newContext.copy(ultimaConsulta = suma)
+        if (suma != null) {
+            suma.temas.singleOrNull()?.categorias?.singleOrNull()?.let { newContext = newContext.copy(ultimoAsunto = it) }
+            return AsesorResponse(
+                redactarConsulta(suma, resolverConsulta(suma, libro, hoy)),
+                newContext,
+                suggestions = if (suma.rangos.any { it.etiqueta == "el mes pasado" }) listOf("Dime mi resumen", "¿Cuánto puedo gastar?")
+                else listOf("¿Y el mes pasado?", "¿Cuánto puedo gastar?"),
+                // Las cifras son correctas, pero pidieron más que una suma: que lo comente la IA.
+                sinRespuestaPropia = suma.pideAnalisis,
+            )
+        }
+    }
 
     // 0. Multi-Query NLP Router (ej. "cuanto tengo en cuentas y cuanto gaste en rappi")
     if (

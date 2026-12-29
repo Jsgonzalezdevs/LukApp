@@ -27,7 +27,10 @@ import app.lukapp.dominio.detectarPropuestaAsesor
 import app.lukapp.dominio.voz.ParsedTransaction
 import app.lukapp.dominio.voz.aprenderDe
 import app.lukapp.dominio.elegirIndiceImagenLuki
+import app.lukapp.dominio.bogotaDate
+import app.lukapp.dominio.consultaPrevia
 import app.lukapp.dominio.esRespuestaFallbackAsesor
+import app.lukapp.dominio.libroDeConsulta
 import app.lukapp.dominio.idsPasivos
 import app.lukapp.dominio.reconstruirConsultaDeuda
 import app.lukapp.dominio.responderAsesor
@@ -304,6 +307,11 @@ class ModeloAsesor(
                 // simulación ni la IA deben contestar por encima y dejarla colgada.
                 val consultaGuiadaActiva = contexto.conversacionDeuda?.pendiente != null && !deHallazgo
                 val propuesta = detectarPropuestaAsesor(t, libro.categorias, lexico)
+                // Sale de la conversación y no de la última respuesta local: así el seguimiento
+                // también sirve al reabrir el chat o si antes contestó la IA.
+                contexto = withContext(Dispatchers.Default) {
+                    contexto.copy(ultimaConsulta = consultaPrevia(textosPrevios, libroDeConsulta(libro.transacciones, libro.cajitas, libro.categorias), bogotaDate()))
+                }
                 suspend fun local() = withContext(Dispatchers.Default) {
                     responderAsesor(t, libro.transacciones, libro.cajitas, saldos, libro.categorias, lexico, contexto, vista.contexto.liquidez.disponibleDiarioCop)
                 }
