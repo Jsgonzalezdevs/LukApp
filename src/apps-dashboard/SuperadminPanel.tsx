@@ -1,16 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  ArrowLeft,
-  ShieldAlert,
-  Users,
-  Cpu,
-  BarChart3,
-  History,
-  CreditCard,
-  FileText,
-  Gauge,
-  LayoutDashboard,
-} from 'lucide-react';
+import { ArrowLeft, ChevronDown, ShieldAlert } from 'lucide-react';
 import { TemaToggle } from '../features/lukapp/components/TemaToggle';
 import type { Tema } from '../features/lukapp/data/useTema';
 import { obtenerSupabase } from '../features/lukapp/data/supabase';
@@ -27,6 +16,7 @@ import { useVisitasAdmin } from './superadmin/visitas';
 import { useRendimientoAdmin } from './superadmin/rendimiento';
 import { useRachaAdmin } from './superadmin/racha';
 import { useResumenAdmin } from './superadmin/resumen';
+import { MenuSuperadmin, gruposVisibles } from './superadmin/MenuSuperadmin';
 import { PestanaResumen } from './superadmin/PestanaResumen';
 import { PestanaUsuarios } from './superadmin/PestanaUsuarios';
 import { PestanaRoles } from './superadmin/PestanaRoles';
@@ -74,6 +64,8 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
     if (permisos.includes('ver_auditoria')) return 'auditoria';
     return 'usuarios';
   });
+
+  const [menuAbierto, setMenuAbierto] = useState(false);
 
   // «Ver actividad» desde Usuarios: abre Auditoría con lo de esa persona. Se
   // olvida al salir de Auditoría, para que la próxima vez abra sin filtro.
@@ -173,11 +165,21 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [tabActiva]);
 
+  const grupos = gruposVisibles(rol, puede);
+  const seccionActual = grupos.flatMap((g) => g.secciones).find((seccion) => seccion.id === tabActiva);
+  const propsMenu = {
+    grupos,
+    activa: tabActiva,
+    alElegir: (tab: TabSuperadmin) => { setTabActiva(tab); setMenuAbierto(false); },
+    totalUsuarios: usuarios.length,
+    hayIA: Boolean(metricasIA?.hayIA),
+  };
+
   return (
     <div className="flex min-h-[100dvh] flex-col bg-[var(--fin-bg)] font-sans text-[var(--fin-ink)] transition-colors duration-300">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-[var(--fin-line)] bg-[var(--fin-bg)]/80 px-4 py-3 backdrop-blur-xl transition-colors sm:px-6">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
+        <div className="mx-auto flex max-w-7xl items-center justify-between">
           <div className="flex items-center gap-3">
             <button
               onClick={onBack}
@@ -209,147 +211,40 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
           <TemaToggle tema={tema} onCambiar={onCambiarTema} />
         </div>
 
-        {/* Navigation Tabs — cada una solo aparece si hay algo que ver dentro:
-            la seguridad real vive en exigirPermiso del backend, esto es solo
-            para no ofrecer una pestaña que va a devolver 403 en todo. */}
-        <div className="mx-auto max-w-6xl mt-3 flex items-center gap-1.5 overflow-x-auto [&>button]:shrink-0 border-t border-[var(--fin-line)]/50 pt-2">
-          {/* Mezcla cifras de todas las pestañas: solo para el admin fijo. */}
-          {rol === 'admin' && (
-            <button
-              onClick={() => setTabActiva('resumen')}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                tabActiva === 'resumen'
-                  ? 'bg-purple-600 text-white'
-                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
-              }`}
-            >
-              <LayoutDashboard className="h-4 w-4" />
-              Resumen
-            </button>
-          )}
-
-          {(puede('crear_usuario') || puede('editar_usuario') || puede('eliminar_usuario') || puede('impersonar_usuario')) && (
-            <button
-              onClick={() => setTabActiva('usuarios')}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                tabActiva === 'usuarios'
-                  ? 'bg-purple-600 text-white'
-                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
-              }`}
-            >
-              <Users className="h-4 w-4" />
-              Usuarios ({usuarios.length})
-            </button>
-          )}
-
-          {/* Gestionar el catálogo de roles no es un permiso delegable: si lo
-              fuera, alguien con 'editar_usuario' podría crearse un rol con
-              todo marcado y auto-asignárselo. Solo admin estricto. */}
-          {rol === 'admin' && (
-            <button
-              onClick={() => setTabActiva('roles')}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                tabActiva === 'roles'
-                  ? 'bg-purple-600 text-white'
-                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
-              }`}
-            >
-              <ShieldAlert className="h-4 w-4" />
-              Roles
-            </button>
-          )}
-
-          {rol === 'admin' && (
-            <button
-              onClick={() => setTabActiva('legal')}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                tabActiva === 'legal'
-                  ? 'bg-purple-600 text-white'
-                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
-              }`}
-            >
-              <FileText className="h-4 w-4" />
-              Términos
-            </button>
-          )}
-
-          {puede('ver_facturacion') && (
-            <button
-              onClick={() => setTabActiva('facturacion')}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                tabActiva === 'facturacion'
-                  ? 'bg-purple-600 text-white'
-                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
-              }`}
-            >
-              <CreditCard className="h-4 w-4" />
-              Planes
-            </button>
-          )}
-
-          {puede('ver_metricas_ia') && (
-            <button
-              onClick={() => setTabActiva('ia-tokens')}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                tabActiva === 'ia-tokens'
-                  ? 'bg-purple-600 text-white'
-                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
-              }`}
-            >
-              <Cpu className="h-4 w-4" />
-              IA & Tokens
-              {metricasIA?.hayIA && (
-                <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              )}
-            </button>
-          )}
-
-          {puede('ver_visitantes') && (
-            <button
-              onClick={() => setTabActiva('visitantes')}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                tabActiva === 'visitantes'
-                  ? 'bg-purple-600 text-white'
-                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
-              }`}
-            >
-              <BarChart3 className="h-4 w-4" />
-              Analítica de tráfico
-            </button>
-          )}
-
-          {puede('ver_visitantes') && (
-            <button
-              onClick={() => setTabActiva('rendimiento')}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                tabActiva === 'rendimiento'
-                  ? 'bg-purple-600 text-white'
-                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
-              }`}
-            >
-              <Gauge className="h-4 w-4" />
-              Rendimiento
-            </button>
-          )}
-
-          {puede('ver_auditoria') && (
-            <button
-              onClick={() => setTabActiva('auditoria')}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
-                tabActiva === 'auditoria'
-                  ? 'bg-purple-600 text-white'
-                  : 'text-[var(--fin-ink-soft)] hover:bg-[var(--fin-soft)] hover:text-[var(--fin-ink)]'
-              }`}
-            >
-              <History className="h-4 w-4" />
-              Auditoría
-            </button>
+        {/* En celular el menú se abre desde aquí; en pantallas anchas va al lado. */}
+        <div
+          className="relative mt-3 xl:hidden"
+          onKeyDown={(e) => { if (e.key === 'Escape') setMenuAbierto(false); }}
+        >
+          <button
+            type="button"
+            onClick={() => setMenuAbierto((abierto) => !abierto)}
+            aria-expanded={menuAbierto}
+            aria-label={`Cambiar de sección. Estás en ${seccionActual?.texto ?? 'Superadmin'}`}
+            className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-[var(--fin-line)] bg-[var(--fin-card)] px-3 text-sm font-bold"
+          >
+            {seccionActual && <seccionActual.Icono className="h-4 w-4 text-purple-600 dark:text-purple-400" />}
+            {seccionActual?.texto}
+            <ChevronDown className={`ml-auto h-4 w-4 text-[var(--fin-ink-soft)] transition-transform ${menuAbierto ? 'rotate-180' : ''}`} />
+          </button>
+          {menuAbierto && (
+            <>
+              <div className="fixed inset-0 h-[100dvh]" aria-hidden="true" onClick={() => setMenuAbierto(false)} />
+              <MenuSuperadmin
+                {...propsMenu}
+                className="absolute inset-x-0 top-full mt-2 max-h-[70dvh] space-y-3 overflow-y-auto rounded-2xl border border-[var(--fin-line)] bg-[var(--fin-bg)] p-2 shadow-xl"
+              />
+            </>
           )}
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto px-4 py-6 sm:p-8">
+      <div className="mx-auto flex w-full max-w-7xl flex-1">
+      <aside className="sticky top-[65px] hidden max-h-[calc(100dvh-65px)] w-56 shrink-0 self-start overflow-y-auto py-8 pl-6 xl:block">
+        <MenuSuperadmin {...propsMenu} className="space-y-5" />
+      </aside>
+      <main className="min-w-0 flex-1 px-4 py-6 sm:p-8">
         <div className="mx-auto max-w-6xl">
           {tabActiva === 'resumen' && rol === 'admin' && (
             <PestanaResumen r={resumenAdmin} u={usuariosAdmin} irA={setTabActiva} />
@@ -413,6 +308,7 @@ export const SuperadminPanel: React.FC<SuperadminPanelProps> = ({ rol, permisos,
           )}
         </div>
       </main>
+      </div>
 
       {/* ========================================================================= */}
       {/* MODALES: CREAR / EDITAR USUARIO */}

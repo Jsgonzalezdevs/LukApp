@@ -163,7 +163,7 @@ const volcarLlamadas = (nombre: string) => {
 };
 
 const pestana = (nombre: RegExp) => {
-  const nav = document.querySelector('header')!;
+  const nav = screen.getByRole('navigation', { name: 'Secciones del superadmin' });
   fireEvent.click(within(nav).getByRole('button', { name: nombre }));
 };
 const props = { onBack: vi.fn(), tema: 'claro' as const, onCambiarTema: vi.fn() };
@@ -191,7 +191,7 @@ describe('SuperadminPanel', () => {
     pestana(/^Usuarios/);
     await screen.findByText('ana@correo.co');
     await screen.findByText('Soporte', { selector: 'span' });
-    expect(screen.getByRole('button', { name: /Usuarios \(3\)/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Usuarios\s*3$/ })).toBeTruthy();
     volcar('usuarios', container);
 
     fireEvent.change(screen.getByPlaceholderText('Buscar por nombre, correo o celular...'), { target: { value: 'beto' } });
@@ -367,6 +367,17 @@ describe('SuperadminPanel', () => {
     volcar('resumen', container);
     fireEvent.click(screen.getByRole('button', { name: /^Usuarios totales/ }));
     expect(await screen.findByText('ana@correo.co')).toBeTruthy();
+  });
+
+  it('menú de celular: dice dónde estás y se cierra al elegir', async () => {
+    render(<SuperadminPanel rol="admin" permisos={[]} {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar de sección. Estás en Resumen' }));
+    const menus = screen.getAllByRole('navigation', { name: 'Secciones del superadmin' });
+    expect(menus).toHaveLength(2);
+    fireEvent.click(within(menus[0]!).getByRole('button', { name: 'Roles' }));
+    expect(await screen.findByText('Atiende cuentas')).toBeTruthy();
+    expect(screen.getAllByRole('navigation', { name: 'Secciones del superadmin' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Cambiar de sección. Estás en Roles' })).toBeTruthy();
   });
 
   it('rendimiento: muestra el celular primero, el peso del build y qué falta para Google Play', async () => {
