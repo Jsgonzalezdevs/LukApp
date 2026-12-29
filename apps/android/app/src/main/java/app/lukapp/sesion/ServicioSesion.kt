@@ -2,7 +2,9 @@ package app.lukapp.sesion
 
 import android.content.Intent
 import app.lukapp.BuildConfig
+import app.lukapp.dominio.esCodigoInvalido
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.providers.builtin.Email
@@ -55,6 +57,15 @@ class ServicioSesion(private val supabase: SupabaseClient, private val http: Htt
             password = contrasena
             if (usuario.isNotBlank()) data = buildJsonObject { put("usuario", usuario.trim()) }
         }
+    }
+
+    /** El código de 6 dígitos del correo de registro. Si es correcto, abre la sesión. */
+    suspend fun verificarCodigo(correo: String, codigo: String): String? = intentar {
+        supabase.auth.verifyEmailOtp(type = OtpType.Email.SIGNUP, email = correo.trim(), token = codigo)
+    }
+
+    suspend fun reenviarCodigo(correo: String): String? = intentar {
+        supabase.auth.resendEmail(OtpType.Email.SIGNUP, correo.trim(), redirectUrl = REDIRECCION_NATIVA)
     }
 
     suspend fun recuperarContrasena(correo: String): String? {
@@ -113,6 +124,10 @@ class ServicioSesion(private val supabase: SupabaseClient, private val http: Htt
     private companion object { const val LIMITE_MS = 12_000L }
 }
 
+/** Quien entra sin haber confirmado vuelve a la pantalla del código: ver ModeloAcceso.enviar. */
+internal const val CORREO_SIN_CONFIRMAR = "Confirma tu correo antes de entrar."
+internal const val CODIGO_INVALIDO = "Ese código no coincide o ya venció."
+
 /** `traducir` de useSesion.ts:370+, con los mismos textos. */
 internal fun traducirErrorSesion(mensaje: String, esRed: Boolean = false): String {
     val m = mensaje.lowercase()
@@ -121,7 +136,8 @@ internal fun traducirErrorSesion(mensaje: String, esRed: Boolean = false): Strin
             "network request failed" in m || "unable to resolve host" in m ->
             "No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo."
         "invalid login credentials" in m -> "Correo o contraseña incorrectos."
-        "email not confirmed" in m -> "Confirma tu correo antes de entrar."
+        "email not confirmed" in m -> CORREO_SIN_CONFIRMAR
+        esCodigoInvalido(m) -> CODIGO_INVALIDO
         "unsupported provider" in m || "provider is not enabled" in m ->
             "El acceso con Google todavía no está habilitado. Inténtalo con tu correo."
         "user already registered" in m -> "Ese correo ya tiene una cuenta."

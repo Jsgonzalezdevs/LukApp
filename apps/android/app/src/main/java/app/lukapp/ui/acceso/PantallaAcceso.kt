@@ -158,13 +158,7 @@ fun PantallaAcceso(
                 Cabecera(e.modo)
                 Tarjeta {
                     when {
-                        e.modo == ModoAcceso.REGISTRARSE && e.enviado && e.error == null && !e.ocupado -> Exito(
-                            icono = Lucide.MailCheck, fondo = c.entroBg, tinta = c.entro,
-                            titulo = "¡Revisa tu correo!",
-                            antes = "Te enviamos un enlace de confirmación a ", destacado = e.identidad.trim(),
-                            despues = ". Ábrelo para activar tu cuenta y empezar.",
-                            boton = "Ya lo confirmé, quiero entrar",
-                        ) { modelo.cambiarModo(ModoAcceso.ENTRAR) }
+                        e.modo == ModoAcceso.REGISTRARSE && e.enviado -> VerificarCorreo(modelo, e)
                         e.modo == ModoAcceso.RECUPERAR && e.recuperadoEnviado && e.error == null && !e.ocupado -> Exito(
                             icono = Lucide.MailCheck, fondo = c.warnBg, tinta = c.warnInk,
                             titulo = "¡Enlace enviado!",
