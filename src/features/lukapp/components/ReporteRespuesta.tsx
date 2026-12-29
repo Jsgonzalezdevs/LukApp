@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MOTIVOS_REPORTE, type MotivoReporte } from '../../../lib/reporteAsesor';
 
 /**
@@ -7,6 +7,9 @@ import { MOTIVOS_REPORTE, type MotivoReporte } from '../../../lib/reporteAsesor'
  */
 export const ReporteRespuesta: React.FC<{ onEnviar: (motivo: MotivoReporte) => Promise<boolean> }> = ({ onEnviar }) => {
   const [estado, setEstado] = useState<'eligiendo' | 'enviando' | 'enviado' | 'fallo'>('eligiendo');
+  // Sale debajo de los botones, que suelen estar justo encima del campo de texto: sin bajar, parece que el 👎 no hizo nada.
+  const caja = useRef<HTMLElement>(null);
+  useEffect(() => { caja.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [estado]);
 
   if (estado === 'enviado') {
     return <p role="status" className="mt-2 text-[13px] text-[var(--fin-ink-soft)]">Gracias, lo recibimos y lo vamos a revisar. 🦦</p>;
@@ -18,7 +21,7 @@ export const ReporteRespuesta: React.FC<{ onEnviar: (motivo: MotivoReporte) => P
   };
 
   return (
-    <section aria-label="Reportar esta respuesta" className="mt-2">
+    <section ref={caja} aria-label="Reportar esta respuesta" className="mt-2">
       <p className="text-[13px] font-semibold text-[var(--fin-ink)]">¿Qué pasó con esta respuesta?</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {MOTIVOS_REPORTE.map((m) => (

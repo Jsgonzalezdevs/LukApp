@@ -9,9 +9,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,13 +35,17 @@ import app.lukapp.ui.tema.LukApp
 @Composable
 fun ReporteRespuesta(estado: EstadoReporte?, alEnviar: (MotivoReporte) -> Unit) {
     val c = LukApp.colores
+    // Los motivos salen debajo de los botones, casi siempre tapados por el campo de texto: sin bajar, parece que el 👎
+    // no hizo nada. Se espera un cuadro para que ya tengan su sitio.
+    val aLaVista = remember { BringIntoViewRequester() }
+    LaunchedEffect(estado) { withFrameNanos { }; aLaVista.bringIntoView() }
     if (estado == EstadoReporte.ENVIADO) {
-        Text("Gracias, lo recibimos y lo vamos a revisar. 🦦", style = LukApp.tipo.de(13, 500, 1.4f), color = c.inkSoft)
+        Text("Gracias, lo recibimos y lo vamos a revisar. 🦦", Modifier.bringIntoViewRequester(aLaVista), style = LukApp.tipo.de(13, 500, 1.4f), color = c.inkSoft)
         return
     }
     val enviando = estado == EstadoReporte.ENVIANDO
     val forma = RoundedCornerShape(20.dp)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.bringIntoViewRequester(aLaVista), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("¿Qué pasó con esta respuesta?", style = LukApp.tipo.de(13, 700, 1.4f), color = c.ink)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MotivoReporte.entries.forEach { m ->

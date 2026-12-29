@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.23.1', fecha: '2026-12-29', texto: '¿Luki se equivocó? Toca 👎 en su respuesta y la pantalla te lleva directo a elegir qué pasó, para que nos llegue y lo revisemos. Solo recibimos esa pregunta y esa respuesta. En la app de Android lo verás cuando actualices en Google Play. 🦦' },
   { version: '12.23.0', fecha: '2026-12-29', texto: '¿Luki se equivocó? Toca 👎 en su respuesta, dinos qué pasó y ahora sí nos llega para revisarlo. Solo recibimos esa pregunta y esa respuesta, y nada se envía hasta que eliges el motivo. En la app de Android lo verás cuando actualices en Google Play. 🦦' },
   { version: '12.22.3', fecha: '2026-12-29', texto: '¿Ya no tienes la app y quieres irte del todo? Ahora puedes pedir que borremos tu cuenta completa desde lukapp.app/eliminar-datos, sin instalar nada ni iniciar sesión. Antes ahí solo podías pedir que borráramos tus datos. 🔐' },
   { version: '12.22.2', fecha: '2026-12-29', texto: 'Por dentro: un ajuste pequeño en nuestras notas de trabajo. Por fuera todo sigue igual. 🦦' },
