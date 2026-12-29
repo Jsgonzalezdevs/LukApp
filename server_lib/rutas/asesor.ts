@@ -11,6 +11,8 @@ import { INSTRUCCIONES_BLOQUES_ASESOR, extraerPropuestaModelo, extraerSeguimient
 import { LIMITE_TOKENS_DIARIOS_REFERENCIA_GROQ_GRATIS, cuotaMinutoVigente } from '../usoProveedorIA.ts';
 import { MAX_CARACTERES_MEMORIA_ASESOR, MAX_CARACTERES_PERFIL_INSIGHTS, MAX_CARACTERES_PREGUNTA_ASESOR, MAX_TOKENS_RESPUESTA_ASESOR, acotarHistorialAsesor, caracteresContextoDisponibles, compactarParaIA, insightsSiguenVigentes, recortarConMuestras } from '../presupuestoAsesor.ts';
 import { MAX_FILAS_TELEMETRIA_IA_HOY, asegurarDiaActualMetricas, cargarTelemetriaIADeHoy, consumoPorUsuarioDesdePeticiones, cuotaProveedorDesdeFila, metricasIA, registrarUsoIA } from '../telemetriaIA.ts';
+import { ACCION_REPORTE_ASESOR, RUTA_REPORTE_ASESOR, detalleDeReporte } from '../../src/lib/reporteAsesor.ts';
+import { clienteDePeticion, versionDePeticion } from '../registroEventos.ts';
 import { RESPUESTA_TEMA_TECNICO, clasificarAlcanceAsesor } from '../../src/lib/alcanceAsesor.ts';
 import { bogotaDate } from '../../src/features/lukapp/lib/localDate.ts';
 import { buscarContextoDocumentalIA, envolverContextoDocumentalIA } from '../contextoDocumentalIA.ts';
@@ -695,6 +697,43 @@ rutasAsesor.post('/api/asesor-ia/respaldo-local', rateLimiter(12, 60000), async 
       : '[Consulta atendida por el motor local en el cliente]',
   }, cliente, userId, idConsulta);
   return res.status(202).json({ persistida: true });
+});
+
+// El 👎 de Luki. Se guarda aquí y se espera a que quede, en vez de dejarlo en la
+// cola de la Auditoría: a la persona se le dice «lo recibimos» y tiene que ser cierto.
+rutasAsesor.post(RUTA_REPORTE_ASESOR, rateLimiter(10, 60_000), async (req, res) => {
+  const detalle = detalleDeReporte(req.body);
+  if (!detalle) return res.status(400).json({ error: 'Reporte inválido.' });
+
+  const cliente = clienteAdmin();
+  if (!cliente) return res.status(500).json({ error: 'Falta configuración de Supabase' });
+
+  // En la web Luki también contesta sin cuenta, con las reglas locales: ese reporte vale igual.
+  let usuarioId: string | null = null;
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  if (token) {
+    const quien = await exigirUsuario(cliente, token);
+    if ('error' in quien) return res.status(quien.status).json({ error: quien.error });
+    usuarioId = quien.userId;
+  }
+
+  // El correo lo completa la base a partir del usuario.
+  const { error } = await cliente.from('registro_eventos').insert({
+    tipo: 'actividad',
+    origen: 'servidor',
+    usuario_id: usuarioId,
+    accion: ACCION_REPORTE_ASESOR,
+    ruta: RUTA_REPORTE_ASESOR,
+    estado: 201,
+    detalle,
+    version_app: versionDePeticion(req, null),
+    dispositivo: clienteDePeticion(req),
+  });
+  if (error) {
+    console.error('[asesor] No se pudo guardar el reporte:', error);
+    return res.status(500).json({ error: 'No se pudo guardar el reporte.' });
+  }
+  return res.status(201).json({ recibido: true });
 });
 
 export type InsightPersonalizado = {

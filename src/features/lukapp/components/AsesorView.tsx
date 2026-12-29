@@ -41,6 +41,8 @@ import type { LexicoAprendido } from '../lib/aprendizaje';
 import { hacerCatalogo, type CategoriaPersonal } from '../categorias';
 
 import { apiUrl, precalentarApi } from '../../../lib/api';
+import { RUTA_REPORTE_ASESOR, type MotivoReporte } from '../../../lib/reporteAsesor';
+import { ReporteRespuesta } from './ReporteRespuesta';
 import { obtenerSupabase } from '../data/supabase';
 import { bogotaDate, daysBetween, etiquetaConexion, type EstadoConexion } from '../lib/localDate';
 import { ES_PASIVO } from '../data/modelos';
@@ -507,6 +509,26 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
       };
     }
   }, []);
+
+  /** true solo si el servidor confirmó que lo guardó. */
+  const enviarReporte = async (msgId: string, motivo: MotivoReporte): Promise<boolean> => {
+    const i = messages.findIndex((m) => m.id === msgId);
+    const respuesta = messages[i];
+    if (!respuesta) return false;
+    const pregunta = messages.slice(0, i).reverse().find((m) => m.role === 'user')?.text;
+    try {
+      const cliente = obtenerSupabase();
+      const sesion = cliente ? (await cliente.auth.getSession()).data.session : null;
+      const r = await fetch(apiUrl(RUTA_REPORTE_ASESOR), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(sesion ? { Authorization: `Bearer ${sesion.access_token}` } : {}) },
+        body: JSON.stringify({ motivo, pregunta, respuesta: respuesta.text }),
+      });
+      return r.ok;
+    } catch {
+      return false;
+    }
+  };
 
   const handleFeedback = (msgId: string, tipo: 'like' | 'dislike') => {
     haptic.trigger('selection');
@@ -1495,6 +1517,9 @@ export const AsesorView: React.FC<AsesorViewProps> = ({
                         <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
                       </button>
                     </div>
+                  )}
+                  {msg.role === 'bot' && feedback.get(msg.id) === 'dislike' && (
+                    <ReporteRespuesta onEnviar={(motivo) => enviarReporte(msg.id, motivo)} />
                   )}
                   {msg.role === 'bot' && msg.id === idUltimaRespuesta && !pensando && msg.id !== escribiendoId && msg.suggestions && msg.suggestions.length > 0 && (
                     <SeguimientosAsesor seguimientos={msg.suggestions} onElegir={(texto) => void handleSend(texto)} deshabilitado={pensando} />

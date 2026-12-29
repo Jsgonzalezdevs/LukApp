@@ -222,6 +222,13 @@ const RUTAS: RutaServidor[] = [
     que: 'Quedó guardado en el historial un mensaje de su conversación con el asesor (su pregunta o la respuesta de Luki), para que pueda volver a verlo.',
   },
   {
+    claves: ['POST /api/asesor/reportes'],
+    nombre: 'Reportó una respuesta de Luki',
+    titulo: '👎 Reportó una respuesta de Luki',
+    infinitivo: 'enviar el reporte de una respuesta de Luki',
+    que: 'Marcó con 👎 una respuesta de Luki y eligió un motivo. Abajo están el motivo, lo que preguntó y lo que Luki le contestó.',
+  },
+  {
     claves: ['DELETE /api/asesor/memoria/:id'],
     nombre: 'Borró un recuerdo del asesor',
     titulo: 'Borró algo que Luki recordaba',

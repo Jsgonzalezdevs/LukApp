@@ -56,6 +56,8 @@ const IGNORADAS = [
   /^\/api\/registro-eventos/,
   /^\/api\/visita$/,
   /^\/api\/rendimiento$/,
+  // El reporte de una respuesta de Luki ya se guarda a sí mismo, con su texto.
+  /^\/api\/asesor\/reportes$/,
   // Llega uno por cada «entregado» y «leído»; la ruta anota lo que importa.
   /^\/api\/whatsapp\/webhook$/,
 ];

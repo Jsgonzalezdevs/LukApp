@@ -2,6 +2,7 @@
  * Rutas de la cuenta de cada persona: borrar la cuenta, contraseña, apodo,
  * último acceso, comprobantes por correo, avisos de racha y atajos de iPhone.
  */
+import { RUTA_REPORTE_ASESOR } from '../../src/lib/reporteAsesor.ts';
 import { Router } from 'express';
 import { CUENTA_DEMO, clienteAdmin, contextoDe, exigirUsuario, fechaBogotaHoy, rateLimiter, registrarAuditoria } from '../nucleo.ts';
 import { type DestinoAviso, cronAutorizado, enviarAvisosRacha } from '../avisosRacha.ts';
@@ -259,6 +260,9 @@ rutasCuenta.post('/api/mi-cuenta/eliminar', async (req, res) => {
     // de borrar la cuenta: la promesa es borrar todos los datos.
     const { error: errorIA } = await cliente.from('telemetria_ia').delete().eq('usuario_id', acceso.userId);
     if (errorIA) throw errorIA;
+    // Los reportes de respuestas de Luki llevan lo que la persona preguntó.
+    const { error: errorReportes } = await cliente.from('registro_eventos').delete().eq('usuario_id', acceso.userId).eq('ruta', RUTA_REPORTE_ASESOR);
+    if (errorReportes) throw errorReportes;
     const { error: errorEventos } = await cliente.from('registro_eventos').update({ usuario_email: null }).eq('usuario_id', acceso.userId);
     if (errorEventos) throw errorEventos;
 

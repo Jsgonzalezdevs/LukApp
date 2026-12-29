@@ -8,7 +8,9 @@ import app.lukapp.dominio.AVISO_CATEGORIA_NO_ENCONTRADA
 import app.lukapp.dominio.AsesorContext
 import app.lukapp.dominio.BloqueAsesor
 import app.lukapp.dominio.Catalogo
+import app.lukapp.dominio.EstadoReporte
 import app.lukapp.dominio.HallazgoAsesor
+import app.lukapp.dominio.MotivoReporte
 import app.lukapp.dominio.PropuestaSugeridaAsesor
 import app.lukapp.dominio.RespuestaVisualAsesor
 import app.lukapp.dominio.convertirPropuestaSugerida
@@ -127,6 +129,8 @@ class ModeloAsesor(
     /** Insignia «Premium» del encabezado. Va ANTES del `init`: sin sesión la consulta termina al instante y la escribe. */
     val premium = MutableStateFlow(false)
     val valoraciones = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    /** Cómo va el reporte de cada respuesta marcada con 👎. Sin entrada: todavía no eligió motivo. */
+    val reportes = MutableStateFlow<Map<String, EstadoReporte>>(emptyMap())
     /** Lo que Luki cuenta al abrir, antes de que la persona escriba (v11.16.0). Vacío si no hay sesión o falló. */
     val resumenProactivo = MutableStateFlow<List<HallazgoAsesor>>(emptyList())
     /** La respuesta que se está escribiendo en pantalla: lo visual y las sugerencias esperan a que termine. */
@@ -216,8 +220,21 @@ class ModeloAsesor(
         viewModelScope.launch { conexion.value = if (cliente.disponible()) ConexionIA.EN_LINEA else ConexionIA.LOCAL }
     }
 
-    /** Útil (true) / no útil (false) por mensaje. Como en la web, vive solo en pantalla: no se guarda ni se envía. */
+    /** Útil (true) / no útil (false) por mensaje. Vive solo en pantalla; lo que se envía es el reporte, con [reportar]. */
     fun valorar(id: String, util: Boolean) = valoraciones.update { if (it[id] == util) it - id else it + (id to util) }
+
+    /** Manda al equipo la respuesta marcada con 👎, con la pregunta que la originó. */
+    fun reportar(id: String, motivo: MotivoReporte) {
+        val l = mensajes.value
+        val i = l.indexOfFirst { it.id == id }
+        if (i == -1 || reportes.value[id].let { it == EstadoReporte.ENVIANDO || it == EstadoReporte.ENVIADO }) return
+        val pregunta = l.subList(0, i).lastOrNull { it.esUsuario }?.texto
+        reportes.update { it + (id to EstadoReporte.ENVIANDO) }
+        viewModelScope.launch {
+            val ok = cliente.reportar(motivo, pregunta, l[i].texto)
+            reportes.update { it + (id to if (ok) EstadoReporte.ENVIADO else EstadoReporte.FALLO) }
+        }
+    }
 
     /** Como `handleRegenerar`: vuelve a mandar la pregunta anterior a esa respuesta, o un resumen si no hay. */
     fun regenerar(idRespuesta: String, vista: VistaInicio) {

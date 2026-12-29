@@ -234,5 +234,11 @@ class ClienteAsesor(private val supabase: SupabaseClient, private val http: Http
             if (proveedor != null) put("proveedor", proveedor)
         }) != null
 
+    /** `POST /api/asesor/reportes`: true solo si el servidor confirmó que lo guardó. */
+    suspend fun reportar(motivo: app.lukapp.dominio.MotivoReporte, pregunta: String?, respuesta: String): Boolean =
+        escribir("/api/asesor/reportes", buildJsonObject {
+            put("motivo", motivo.clave); if (pregunta != null) put("pregunta", pregunta); put("respuesta", respuesta)
+        }) != null
+
     private fun objeto(texto: String): JsonObject? = runCatching { Json.parseToJsonElement(texto).jsonObject }.getOrNull()
 }
