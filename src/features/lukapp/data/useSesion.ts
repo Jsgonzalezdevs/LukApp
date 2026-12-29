@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { obtenerSupabase } from './supabase';
-import { marcarPreferenciasSinDueno, sincronizarDesdeSupabase } from './usePreferencias';
+import { marcarPreferenciasSinDueno, preferenciasSonDe, sincronizarDesdeSupabase } from './usePreferencias';
 import { apiUrl, precalentarApi } from '../../../lib/api';
 
 export type EstadoSesion =
@@ -42,6 +42,35 @@ const aEstado = (sesion: Session | null): EstadoSesion =>
     ? { modo: 'autenticado', userId: sesion.user.id, email: sesion.user.email ?? '' }
     : { modo: 'anonimo' };
 
+const mismoEstado = (a: EstadoSesion, b: EstadoSesion): boolean =>
+  a.modo === b.modo &&
+  (a.modo !== 'autenticado' || (b.modo === 'autenticado' && a.userId === b.userId && a.email === b.email));
+
+/**
+ * La sesión que dejó guardada Supabase en este navegador, sin confirmar todavía.
+ *
+ * Pasada una hora el token vence y `getSession` espera a renovarlo por la red.
+ * Abrir con esta mientras tanto deja ver de una los datos que ya están en el
+ * aparato; toda petición a Supabase sigue esperando el token nuevo.
+ *
+ * Solo sirve si es de la última cuenta que entró aquí: con otra, se verían un
+ * instante las preferencias ajenas. Y no aplica si la dirección trae un acceso
+ * nuevo (Google, recuperar la contraseña), que puede ser de otra persona.
+ */
+const leerSesionGuardada = (): EstadoSesion | null => {
+  try {
+    if (/[#?&](access_token|code|type|error)=/.test(window.location.hash + window.location.search)) return null;
+    const claves = Object.keys(localStorage).filter((clave) => /^sb-.+-auth-token$/.test(clave));
+    if (claves.length !== 1) return null;
+    const sesion = JSON.parse(localStorage.getItem(claves[0]) ?? 'null') as Session | null;
+    if (!sesion?.refresh_token || !sesion.user?.id || !preferenciasSonDe(sesion.user.id)) return null;
+    return aEstado(sesion);
+  } catch {
+    // Sin almacenamiento, o con algo ilegible, se espera a Supabase como siempre.
+    return null;
+  }
+};
+
 const esEntornoLocal = (): boolean =>
   typeof window !== 'undefined' &&
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
@@ -59,9 +88,14 @@ const SESION_LOCAL: EstadoSesion = {
  */
 export const useSesion = (): Sesion => {
   const cliente = obtenerSupabase();
-  const [estado, setEstado] = useState<EstadoSesion>(
-    esEntornoLocal() ? SESION_LOCAL : { modo: 'cargando' },
+  const [estado, ponerEstado] = useState<EstadoSesion>(() =>
+    esEntornoLocal() ? SESION_LOCAL : (cliente && leerSesionGuardada()) || { modo: 'cargando' },
   );
+  // Confirmar la misma sesión no es un cambio: sin esto se repetía todo lo que
+  // depende de ella cada vez que Supabase renovaba el token.
+  const setEstado = useCallback((nuevo: EstadoSesion) => {
+    ponerEstado((anterior) => (mismoEstado(anterior, nuevo) ? anterior : nuevo));
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   // Al acertar el código Supabase abre la sesión en el acto, y eso desmontaría
@@ -109,6 +143,12 @@ export const useSesion = (): Sesion => {
 
       // Con un fallo de red la sesión sigue guardada y va a volver: no es de nadie más.
       if (!data.session && !fallo) marcarPreferenciasSinDueno();
+      // Sin señal no se pudo renovar, pero la sesión sigue ahí: se queda con los
+      // datos de este aparato en vez de mandar a la persona a la entrada.
+      if (!data.session && fallo && leerSesionGuardada()) {
+        setEstado(leerSesionGuardada()!);
+        return;
+      }
       if (data.session?.user) void precalentarApi();
       setEstado(aEstado(data.session));
       if (data.session?.user?.user_metadata) {
@@ -124,6 +164,9 @@ export const useSesion = (): Sesion => {
         pendiente.current = sesion;
         return;
       }
+      // El primer aviso llega vacío si no se pudo renovar el token. Mientras la
+      // sesión siga guardada decide `getSession`, que sí dice por qué falló.
+      if (evento === 'INITIAL_SESSION' && !sesion && leerSesionGuardada()) return;
       setEstado(aEstado(sesion));
       if (evento === 'PASSWORD_RECOVERY') {
         setEnRecuperacion(true);

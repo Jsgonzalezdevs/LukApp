@@ -123,6 +123,17 @@ describe('resumirRendimientoWeb', () => {
     expect(resumen.porDispositivo.tablet).toMatchObject({ vistas: 0, porSuperficie: [], porVersion: [] });
   });
 
+  it('no cuenta el JS de versiones que lo medían mal, pero sí sus demás métricas', () => {
+    const { movil } = resumirRendimientoWeb([
+      fila('a', 'JS', 977, { version: '12.20.3' }),
+      fila('a', 'LCP', 2000, { version: '12.20.3' }),
+      fila('b', 'JS', 300, { version: '12.20.4' }),
+      fila('c', 'JS', 310, { version: '12.21.0' }),
+    ]).porDispositivo;
+    expect(movil.metricas.JS).toMatchObject({ p75: 310, mediana: 300, muestras: 2 });
+    expect(movil.metricas.LCP?.muestras).toBe(1);
+  });
+
   it('ordena las versiones de la más nueva a la más vieja comparando números, no texto', () => {
     const resumen = resumirRendimientoWeb([
       fila('a', 'LCP', 3000, { version: '12.9.0' }),

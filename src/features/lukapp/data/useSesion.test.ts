@@ -417,6 +417,73 @@ describe('useSesion — estado', () => {
   });
 });
 
+describe('useSesion — abrir con la sesión guardada', () => {
+  const guardar = (id: string, dueno = id) => {
+    localStorage.setItem('sb-proyecto-auth-token', JSON.stringify({
+      access_token: 'vencido', refresh_token: 'r1', user: { id, email: `${id}@correo.com` },
+    }));
+    localStorage.setItem('finanzas:preferencias:dueno', dueno);
+  };
+  const SIN_SENAL = { data: { session: null }, error: { message: 'Failed to fetch' } };
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('entra de una mientras Supabase renueva el token', () => {
+    guardar('ana');
+    auth.getSession.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useSesion());
+    expect(result.current.estado).toEqual({ modo: 'autenticado', userId: 'ana', email: 'ana@correo.com' });
+  });
+
+  it('espera si la sesión no es de la última cuenta que usó este aparato', () => {
+    guardar('ana', 'beto');
+    auth.getSession.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useSesion());
+    expect(result.current.estado.modo).toBe('cargando');
+  });
+
+  it('espera si la dirección trae un acceso nuevo', () => {
+    guardar('ana');
+    window.history.replaceState(null, '', '/app#access_token=otro');
+    auth.getSession.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useSesion());
+    expect(result.current.estado.modo).toBe('cargando');
+  });
+
+  it('sale a la entrada si Supabase dice que esa sesión ya no vale', async () => {
+    guardar('ana');
+    auth.getSession.mockResolvedValue({
+      data: { session: null },
+      error: { message: 'Invalid Refresh Token', code: 'refresh_token_not_found', status: 400 },
+    });
+    const { result } = renderHook(() => useSesion());
+    await waitFor(() => expect(result.current.estado.modo).toBe('anonimo'));
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  it('sin señal sigue dentro, aunque el primer aviso llegue vacío', async () => {
+    guardar('ana');
+    auth.getSession.mockResolvedValue(SIN_SENAL);
+    const { result } = renderHook(() => useSesion());
+    await act(async () => { auth.onAuthStateChange.mock.calls[0][0]('INITIAL_SESSION', null); });
+    expect(result.current.estado.modo).toBe('autenticado');
+  });
+
+  it('confirmar la misma sesión no cambia el estado', async () => {
+    guardar('ana');
+    const sesion = { user: { id: 'ana', email: 'ana@correo.com' } };
+    auth.getSession.mockResolvedValue({ data: { session: sesion } });
+    const { result } = renderHook(() => useSesion());
+    const antes = result.current.estado;
+    await act(async () => { auth.onAuthStateChange.mock.calls[0][0]('TOKEN_REFRESHED', sesion); });
+    expect(result.current.estado).toBe(antes);
+  });
+});
+
 describe('useSesion — código de verificación del registro', () => {
   const SESION_NUEVA = { user: { id: 'nuevo', email: 'ana@correo.com', user_metadata: {} } };
 

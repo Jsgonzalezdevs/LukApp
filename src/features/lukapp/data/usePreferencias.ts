@@ -119,6 +119,9 @@ const estrenarSiEsOtraCuenta = (userId: string): boolean => {
   return esOtra;
 };
 
+/** Si las preferencias guardadas en este aparato son las de esa cuenta. */
+export const preferenciasSonDe = (userId: string): boolean => localStorage.getItem(CLAVE_DUENO) === userId;
+
 export const sincronizarDesdeSupabase = (metadata: Record<string, any>, userId: string) => {
   if (typeof window === 'undefined') return;
   const esOtraCuenta = estrenarSiEsOtraCuenta(userId);

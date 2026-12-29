@@ -5,7 +5,7 @@
 // Debe avanzar junto con la versión de la app. Al hacerlo, activate elimina
 // recursos de lanzamientos anteriores en vez de dejar una PWA instalada con
 // cachés viejos acumulados.
-const VERSION = 'v12.20.3';
+const VERSION = 'v12.20.4';
 const SHELL = `lukapp-shell-${VERSION}`;
 const ASSETS = `lukapp-assets-${VERSION}`;
 
@@ -16,7 +16,7 @@ const SHELL_URL = '/app';
  * Con mala señal la red no falla: se queda pensando. Pasado este tiempo se abre
  * la copia guardada en vez de dejar la pantalla en blanco.
  */
-const ESPERA_RED_MS = 4000;
+const ESPERA_RED_MS = 1000;
 
 /**
  * Las rutas de la app. Sin conexión, cualquiera de ellas abre la app guardada;

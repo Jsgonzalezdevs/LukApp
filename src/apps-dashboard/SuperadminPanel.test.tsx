@@ -133,10 +133,10 @@ const RENDIMIENTO = {
   migracionPendiente: false,
   truncado: false,
   resumen: resumirRendimientoWeb([
-    { vista: 'v1', metrica: 'LCP', valor: 3200, superficie: 'portada', dispositivo: 'movil', version: '12.3.0' },
-    { vista: 'v1', metrica: 'CLS', valor: 0.31, superficie: 'portada', dispositivo: 'movil', version: '12.3.0' },
-    { vista: 'v1', metrica: 'JS', valor: 118.2, superficie: 'portada', dispositivo: 'movil', version: '12.3.0' },
-    { vista: 'v2', metrica: 'LCP', valor: 1500, superficie: 'app', dispositivo: 'escritorio', version: '12.3.0' },
+    { vista: 'v1', metrica: 'LCP', valor: 3200, superficie: 'portada', dispositivo: 'movil', version: '12.20.4' },
+    { vista: 'v1', metrica: 'CLS', valor: 0.31, superficie: 'portada', dispositivo: 'movil', version: '12.20.4' },
+    { vista: 'v1', metrica: 'JS', valor: 118.2, superficie: 'portada', dispositivo: 'movil', version: '12.20.4' },
+    { vista: 'v2', metrica: 'LCP', valor: 1500, superficie: 'app', dispositivo: 'escritorio', version: '12.20.4' },
   ]),
 };
 const BUILD = {

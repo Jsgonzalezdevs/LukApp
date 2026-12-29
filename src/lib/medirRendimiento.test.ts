@@ -37,7 +37,8 @@ describe('superficieDe', () => {
 
 describe('kbDeJsInicial', () => {
   const origen = 'https://lukapp.app';
-  const recurso = (name: string, startTime: number, encodedBodySize: number) => ({ name, startTime, encodedBodySize });
+  const recurso = (name: string, startTime: number, encodedBodySize: number, decodedBodySize = encodedBodySize * 3) =>
+    ({ name, startTime, encodedBodySize, decodedBodySize });
 
   it('suma solo el JS propio pedido antes de terminar la carga', () => {
     expect(kbDeJsInicial([
@@ -47,6 +48,14 @@ describe('kbDeJsInicial', () => {
       recurso('https://fonts.googleapis.com/x.js', 12, 99 * 1024),
       recurso('https://lukapp.app/assets/DineroView-d.js', 900, 70 * 1024),
     ], 500, origen)).toBe(80);
+  });
+
+  it('no cuenta como descarga lo que salió de la copia del service worker', () => {
+    const crudo = 190 * 1024;
+    expect(kbDeJsInicial([
+      recurso('https://lukapp.app/assets/index-a.js', 10, 5 * 1024),
+      recurso('https://lukapp.app/assets/react-b.js', 12, crudo, crudo),
+    ], 500, origen)).toBeNull();
   });
 
   it('devuelve null si el navegador no reporta tamaños, en vez de un 0 falso', () => {

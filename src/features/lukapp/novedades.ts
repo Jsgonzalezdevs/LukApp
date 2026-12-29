@@ -22,6 +22,7 @@ export interface Novedad {
 }
 
 export const NOVEDADES: readonly Novedad[] = [
+  { version: '12.20.4', fecha: '2026-12-29', texto: 'LukApp abre más rápido en la web: ahora ves tus cuentas de una con lo que ya está guardado en tu aparato, mientras lo demás se actualiza por detrás. Y si estás sin señal, ya no te saca a la pantalla de entrada. Ojo: tu 2026 en LukApp está en Mes solo hasta el 30 de diciembre. ⚡' },
   { version: '12.20.3', fecha: '2026-12-29', texto: '¿Ya viste tu 2026 en LukApp? Tu año contado como historia está en Mes solo hasta el 30 de diciembre: el 31 se despide. Ábrelo y comparte tu imagen antes de que se vaya. 🎉' },
   { version: '12.20.2', fecha: '2026-12-29', texto: '¿Qué versión de LukApp tienes? Ahora la ves en letra pequeña al final de Más, sin tener que entrar a tu cuenta. Si algo falla y nos escribes, ese número nos ayuda a encontrar el problema más rápido. 🔎' },
   { version: '12.20.1', fecha: '2026-12-29', texto: 'El panel de superadmin estrena menú: las secciones ya no se amontonan en una fila que había que deslizar. En computador están a un lado, ordenadas por grupos, y en celular se abren desde un solo botón. 🗂️' },

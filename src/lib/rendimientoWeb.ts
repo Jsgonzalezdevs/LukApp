@@ -268,6 +268,13 @@ const agrupar = (vistas: Vista[], limiteVersiones: number): GrupoRendimiento => 
 };
 
 /**
+ * Antes de esta versión, si el código salía de la copia guardada en el aparato
+ * se anotaba su tamaño sin comprimir como si se hubiera descargado (977 KB en
+ * vez de 300). Esas medidas no se pueden separar de las buenas: no se cuentan.
+ */
+const JS_CONFIABLE_DESDE = '12.20.4';
+
+/**
  * Junta las filas por carga de página y resume. Una misma carga puede mandar
  * CLS o INP dos veces (si la persona sale y vuelve a la pestaña): las dos
  * crecen con el tiempo, así que se queda la mayor, que es la definitiva.
@@ -276,6 +283,7 @@ export const resumirRendimientoWeb = (filas: readonly FilaRendimientoWeb[], limi
   const vistas = new Map<string, Vista>();
   for (const fila of filas) {
     if (!esDe(METRICAS_WEB, fila.metrica) || !Number.isFinite(fila.valor)) continue;
+    if (fila.metrica === 'JS' && compararVersiones(fila.version, JS_CONFIABLE_DESDE) > 0) continue;
     let vista = vistas.get(fila.vista);
     if (!vista) {
       vista = { superficie: fila.superficie, dispositivo: fila.dispositivo, version: fila.version, valores: {} };

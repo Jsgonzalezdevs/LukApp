@@ -46,13 +46,20 @@ export const superficieDe = (
   return pantalla === 'portada' || pantalla === 'app' ? pantalla : 'blog';
 };
 
-type RecursoCargado = Pick<PerformanceResourceTiming, 'name' | 'startTime' | 'encodedBodySize'>;
+type RecursoCargado = Pick<PerformanceResourceTiming, 'name' | 'startTime' | 'encodedBodySize' | 'decodedBodySize'>;
+
+/** Por debajo de esto un archivo puede pesar lo mismo comprimido que sin comprimir. */
+const BYTES_QUE_SIEMPRE_COMPRIMEN = 10 * 1024;
 
 /**
  * KB comprimidos de JavaScript propio pedidos antes de que terminara la carga.
  * Se usa el tamaño codificado y no lo transferido: si vino de caché lo
  * transferido es 0, pero el teléfono igual tuvo que leerlo y ejecutarlo.
  * Devuelve null si el navegador no reporta tamaños, para no mandar un 0 falso.
+ *
+ * También devuelve null si el código salió de la copia del service worker: ahí
+ * el navegador dice que lo codificado pesa igual que lo descomprimido, y el
+ * panel de 300 KB aparecía como 977 sin haber bajado nada.
  */
 export const kbDeJsInicial = (recursos: readonly RecursoCargado[], hasta: number, origen: string): number | null => {
   let bytes = 0;
@@ -65,6 +72,7 @@ export const kbDeJsInicial = (recursos: readonly RecursoCargado[], hasta: number
       continue;
     }
     if (url.origin !== origen || !url.pathname.endsWith('.js')) continue;
+    if (recurso.encodedBodySize > BYTES_QUE_SIEMPRE_COMPRIMEN && recurso.encodedBodySize >= recurso.decodedBodySize) return null;
     bytes += recurso.encodedBodySize || 0;
   }
   return bytes > 0 ? redondearValor('JS', bytes / 1024) : null;

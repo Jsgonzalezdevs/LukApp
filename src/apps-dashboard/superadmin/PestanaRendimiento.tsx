@@ -48,7 +48,7 @@ const DESCRIPCION: Record<MetricaWeb, { titulo: string; que: string }> = {
   LCP: { titulo: 'LCP · Carga', que: 'Cuánto tarda en verse lo principal de la pantalla.' },
   CLS: { titulo: 'CLS · Saltos', que: 'Cuánto se mueve el contenido mientras carga. 0 es nada.' },
   INP: { titulo: 'INP · Respuesta', que: 'Cuánto tarda en reaccionar a un toque.' },
-  JS: { titulo: 'JS descargado', que: 'KB comprimidos de JavaScript antes de terminar de cargar.' },
+  JS: { titulo: 'JS descargado', que: 'KB comprimidos de JavaScript que bajaron de la red al abrir. Se cuenta desde la v12.20.4.' },
   FCP: { titulo: 'FCP · Primer pintado', que: 'Cuándo aparece lo primero en pantalla.' },
   TTFB: { titulo: 'TTFB · Servidor', que: 'Cuánto tarda en llegar el primer byte.' },
 };
