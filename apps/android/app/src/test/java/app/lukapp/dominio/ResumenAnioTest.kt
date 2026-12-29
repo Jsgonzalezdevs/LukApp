@@ -18,10 +18,12 @@ class ResumenAnioTest {
 
     private fun resumen() = resumenDelAnio(datos, 2026, "2026-12-02")
 
-    @Test fun `abre en diciembre y sigue hasta febrero`() {
+    @Test fun `abre en diciembre y se apaga el 31`() {
         assertEquals(2026, anioDelResumen("2026-12-02"))
-        assertEquals(2026, anioDelResumen("2027-01-10"))
-        assertEquals(2026, anioDelResumen("2027-02-28"))
+        assertEquals(2026, anioDelResumen("2026-12-30"))
+        assertNull(anioDelResumen("2026-12-31"))
+        assertNull(anioDelResumen("2027-01-01"))
+        assertNull(anioDelResumen("2027-02-28"))
         assertNull(anioDelResumen("2026-07-10"))
     }
 

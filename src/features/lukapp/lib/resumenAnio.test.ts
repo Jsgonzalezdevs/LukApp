@@ -19,9 +19,13 @@ const tipos = (anio: number, hoy: string) => resumenDelAnio(DATOS, anio, hoy).ma
 
 describe('anioDelResumen', () => {
   it('abre en diciembre con el año en curso', () => expect(anioDelResumen('2026-12-02')).toBe(2026));
-  it('sigue en enero y febrero con el año anterior', () => {
-    expect(anioDelResumen('2027-01-10')).toBe(2026);
-    expect(anioDelResumen('2027-02-28')).toBe(2026);
+  it('el 30 de diciembre es el último día y el 31 se apaga', () => {
+    expect(anioDelResumen('2026-12-30')).toBe(2026);
+    expect(anioDelResumen('2026-12-31')).toBeNull();
+  });
+  it('no vuelve en enero ni febrero', () => {
+    expect(anioDelResumen('2027-01-01')).toBeNull();
+    expect(anioDelResumen('2027-02-28')).toBeNull();
   });
   it('fuera de temporada no hay resumen', () => expect(anioDelResumen('2026-07-10')).toBeNull());
 });

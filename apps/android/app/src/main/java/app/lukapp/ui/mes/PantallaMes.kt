@@ -113,9 +113,12 @@ fun PantallaMes(
             AccesoFuncion("Proyección financiera", "Mira cómo podría verse tu liquidez", alAbrirProyeccion)
         }
 
-        // El Wrapped anual tiene temporada (diciembre a febrero) y solo sale si ese año tiene algo que contar.
-        val anioResumen = remember(vista.libro.transacciones, vista.hoy) {
-            app.lukapp.dominio.anioDelResumen(vista.hoy)?.takeIf { app.lukapp.dominio.delAnio(vista.libro.transacciones, it).isNotEmpty() }
+        // El Wrapped anual tiene temporada (del 1 al 30 de diciembre) y solo sale si ese año tiene algo que contar.
+        // La fecha se lee aquí y no de `vista.hoy`: esa solo cambia con los datos, y con la app abierta
+        // desde ayer la tarjeta seguiría saliendo el 31.
+        val hoyReal = app.lukapp.dominio.bogotaDate()
+        val anioResumen = remember(vista.libro.transacciones, hoyReal) {
+            app.lukapp.dominio.anioDelResumen(hoyReal)?.takeIf { app.lukapp.dominio.delAnio(vista.libro.transacciones, it).isNotEmpty() }
         }
         if (anioResumen != null) {
             Row(

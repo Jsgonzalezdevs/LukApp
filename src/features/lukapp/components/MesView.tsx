@@ -101,7 +101,7 @@ export const MesView: React.FC<MesViewProps> = ({
     [resumenAbierto, habilitado, transacciones, mesCalendario, hoy],
   );
 
-  // El anual tiene temporada (diciembre a febrero) y solo sale si ese año
+  // El anual tiene temporada (del 1 al 30 de diciembre) y solo sale si ese año
   // tiene algo que contar.
   const [anualAbierto, setAnualAbierto] = useState(false);
   const anioResumen = useMemo(() => {

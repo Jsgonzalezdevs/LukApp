@@ -61,16 +61,15 @@ const diasTranscurridosDelAnio = (anio: number, hoy: string): number => {
  * Qué año se puede ver hoy, o null si todavía no es temporada.
  *
  * Como el de Spotify, el resumen anual tiene temporada: abre el 1 de
- * diciembre (el año ya está casi completo) y se queda hasta el último día de
- * febrero del año siguiente, para quien llegue tarde. Fuera de eso no aparece,
- * porque un "tu año" en julio sería medio año disfrazado.
+ * diciembre (el año ya está casi completo) y se apaga solo, para todos, al
+ * empezar el 31. Fuera de eso no aparece, porque un "tu año" en julio sería
+ * medio año disfrazado.
  */
 export const anioDelResumen = (hoy: string): number | null => {
   const anio = Number(hoy.slice(0, 4));
   const mes = Number(hoy.slice(5, 7));
-  if (mes === 12) return anio;
-  if (mes <= 2) return anio - 1;
-  return null;
+  const dia = Number(hoy.slice(8, 10));
+  return mes === 12 && dia < 31 ? anio : null;
 };
 
 export const delAnio = (transacciones: readonly Transaction[], anio: number): Transaction[] => {

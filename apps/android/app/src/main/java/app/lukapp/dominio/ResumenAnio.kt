@@ -40,17 +40,14 @@ private fun diasTranscurridosDelAnio(anio: Int, hoy: String): Int {
 }
 
 /**
- * Origen: `lib/resumenAnio.ts` (`anioDelResumen`). Temporada como la de Spotify: desde el 1 de
- * diciembre hasta el último día de febrero del año siguiente. Fuera de eso, null.
+ * Origen: `lib/resumenAnio.ts` (`anioDelResumen`). Temporada como la de Spotify: abre el 1 de
+ * diciembre y se apaga sola, para todos, al empezar el 31. Fuera de eso, null.
  */
 fun anioDelResumen(hoy: String): Int? {
     val anio = hoy.take(4).toInt()
     val mes = hoy.substring(5, 7).toInt()
-    return when {
-        mes == 12 -> anio
-        mes <= 2 -> anio - 1
-        else -> null
-    }
+    val dia = hoy.substring(8, 10).toInt()
+    return if (mes == 12 && dia < 31) anio else null
 }
 
 fun delAnio(transacciones: List<Transaccion>, anio: Int): List<Transaccion> =
