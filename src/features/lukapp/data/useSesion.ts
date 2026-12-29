@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { obtenerSupabase } from './supabase';
-import { sincronizarDesdeSupabase } from './usePreferencias';
+import { marcarPreferenciasSinDueno, sincronizarDesdeSupabase } from './usePreferencias';
 import { apiUrl, precalentarApi } from '../../../lib/api';
 
 export type EstadoSesion =
@@ -107,10 +107,12 @@ export const useSesion = (): Sesion => {
         return;
       }
 
+      // Con un fallo de red la sesión sigue guardada y va a volver: no es de nadie más.
+      if (!data.session && !fallo) marcarPreferenciasSinDueno();
       if (data.session?.user) void precalentarApi();
       setEstado(aEstado(data.session));
       if (data.session?.user?.user_metadata) {
-        sincronizarDesdeSupabase(data.session.user.user_metadata);
+        sincronizarDesdeSupabase(data.session.user.user_metadata, data.session.user.id);
       }
     });
 
@@ -127,7 +129,7 @@ export const useSesion = (): Sesion => {
         setEnRecuperacion(true);
       }
       if (sesion?.user?.user_metadata) {
-        sincronizarDesdeSupabase(sesion.user.user_metadata);
+        sincronizarDesdeSupabase(sesion.user.user_metadata, sesion.user.id);
       }
     });
 
@@ -266,7 +268,7 @@ export const useSesion = (): Sesion => {
       pendiente.current = null;
       const aplicar = (s: Session | null) => {
         setEstado(aEstado(s));
-        if (s?.user?.user_metadata) sincronizarDesdeSupabase(s.user.user_metadata);
+        if (s?.user?.user_metadata) sincronizarDesdeSupabase(s.user.user_metadata, s.user.id);
       };
       if (sesion) aplicar(sesion);
       else void cliente?.auth.getSession().then(({ data }) => aplicar(data.session));

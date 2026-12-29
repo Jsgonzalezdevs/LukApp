@@ -63,9 +63,66 @@ const guardarBooleano = (clave: string, valor: boolean): void => {
   }
 };
 
-export const sincronizarDesdeSupabase = (metadata: Record<string, any>) => {
+/**
+ * De qué cuenta son las preferencias que hay en este aparato. Cerrar sesión no
+ * las borra, así que sin esta marca la siguiente persona que entraba heredaba
+ * las de la anterior: se saltaba la bienvenida y nunca se le pedían sus datos.
+ */
+const CLAVE_DUENO = 'finanzas:preferencias:dueno';
+const SIN_DUENO = 'nadie';
+
+const CLAVES_DE_LA_CUENTA = [
+  CLAVE_AHORRO,
+  CLAVE_EFECTIVO_SEPARADO,
+  CLAVE_DECISIONES,
+  CLAVE_PROXIMOS_PAGOS_INICIO,
+  CLAVE_MODO_PRIVACIDAD,
+  CLAVE_RECORDATORIO_ACTIVO,
+  CLAVE_RECORDATORIO_HORA,
+  CLAVE_ONBOARDING,
+  CLAVE_NOMBRE,
+  CLAVE_GUIA_BASICA,
+  CLAVE_GUIA_SECCIONES,
+  CLAVE_UVT,
+  CLAVE_CUENTAS_GMF,
+  CLAVE_REGIMEN,
+  CLAVE_CUENTA_EXENTA,
+  CLAVE_PERIODO,
+  CLAVE_NOVEDAD_VISTA,
+  CLAVE_PRESUPUESTO_ALERTAS,
+  CLAVE_PRESUPUESTO_UMBRAL,
+  CLAVE_CUENTA_FAVORITA,
+] as const;
+
+/**
+ * La app abrió sin sesión y hay preferencias de antes de que existiera la marca
+ * de dueño: no se sabe de quién son, así que no se le regalan a quien entre.
+ */
+export const marcarPreferenciasSinDueno = (): void => {
+  try {
+    if (localStorage.getItem(CLAVE_DUENO) === null) localStorage.setItem(CLAVE_DUENO, SIN_DUENO);
+  } catch {
+    // Sin almacenamiento tampoco hay nada que heredar.
+  }
+};
+
+/**
+ * Devuelve si hubo cambio de cuenta. Sin marca, quien ya tenía la sesión abierta
+ * al actualizar se queda con lo suyo.
+ */
+const estrenarSiEsOtraCuenta = (userId: string): boolean => {
+  const dueno = localStorage.getItem(CLAVE_DUENO);
+  if (dueno === userId) return false;
+  const esOtra = dueno !== null;
+  if (esOtra) for (const clave of CLAVES_DE_LA_CUENTA) localStorage.removeItem(clave);
+  localStorage.setItem(CLAVE_DUENO, userId);
+  return esOtra;
+};
+
+export const sincronizarDesdeSupabase = (metadata: Record<string, any>, userId: string) => {
   if (typeof window === 'undefined') return;
-  let cambio = false;
+  const esOtraCuenta = estrenarSiEsOtraCuenta(userId);
+  let cambio = esOtraCuenta;
 
   const setIf = (k: string, v: string | null) => {
     if (v === null) {
@@ -115,6 +172,15 @@ export const sincronizarDesdeSupabase = (metadata: Record<string, any>) => {
     setIf(CLAVE_NOVEDAD_VISTA, String(metadata[CLAVE_NOVEDAD_VISTA]));
   if (metadata[CLAVE_CUENTA_FAVORITA] !== undefined)
     setIf(CLAVE_CUENTA_FAVORITA, metadata[CLAVE_CUENTA_FAVORITA] ? String(metadata[CLAVE_CUENTA_FAVORITA]) : null);
+
+  // Estas mandan desde el aparato y normalmente no se bajan. Pero al cambiar de
+  // cuenta se acaban de borrar, y la copia de la nube es la única que queda.
+  if (esOtraCuenta) {
+    for (const clave of [CLAVE_DECISIONES, CLAVE_MODO_PRIVACIDAD, CLAVE_RECORDATORIO_ACTIVO]) {
+      if (metadata[clave] !== undefined) setIf(clave, metadata[clave] ? 'si' : 'no');
+    }
+    if (metadata[CLAVE_RECORDATORIO_HORA]) setIf(CLAVE_RECORDATORIO_HORA, String(metadata[CLAVE_RECORDATORIO_HORA]));
+  }
 
   // Si hubo algún cambio desde la nube, forzamos que todos los hooks locales se recarguen.
   if (cambio) {

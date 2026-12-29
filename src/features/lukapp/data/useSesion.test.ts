@@ -501,3 +501,120 @@ describe('useSesion — código de verificación del registro', () => {
     );
   });
 });
+
+describe('useSesion — un celular compartido por varias cuentas', () => {
+  const BIENVENIDA = 'finanzas:onboarding:terminado';
+  const GUIA = 'finanzas:guia:basica';
+  const PRIVACIDAD = 'finanzas:modo-privacidad';
+  const FAVORITA = 'finanzas:cuenta-favorita';
+  const sesionDe = (id: string, user_metadata: Record<string, unknown> = {}) => ({
+    user: { id, email: `${id}@correo.com`, user_metadata },
+  });
+
+  /** Lo que deja en el aparato alguien que ya usó la app. */
+  const dejarRastro = () => {
+    localStorage.setItem(BIENVENIDA, 'si');
+    localStorage.setItem(GUIA, 'si');
+    localStorage.setItem(PRIVACIDAD, 'si');
+    localStorage.setItem(FAVORITA, 'cuenta-de-ana');
+  };
+
+  beforeEach(() => localStorage.clear());
+
+  it('la cuenta nueva ve la bienvenida aunque otra persona ya la hubiera terminado ahí', async () => {
+    auth.getSession.mockResolvedValue({ data: { session: sesionDe('ana', { [BIENVENIDA]: true }) } });
+    await montar();
+    const avisar = auth.onAuthStateChange.mock.calls[0][0];
+    dejarRastro();
+
+    act(() => avisar('SIGNED_OUT', null));
+    act(() => avisar('SIGNED_IN', sesionDe('beto')));
+
+    for (const clave of [BIENVENIDA, GUIA, PRIVACIDAD, FAVORITA]) {
+      expect(localStorage.getItem(clave), clave).toBeNull();
+    }
+  });
+
+  it('también cuando la cuenta se confirma con el código del correo', async () => {
+    auth.getSession.mockResolvedValue({ data: { session: sesionDe('ana') } });
+    const { result } = await montar();
+    const avisar = auth.onAuthStateChange.mock.calls[0][0];
+    dejarRastro();
+    act(() => avisar('SIGNED_OUT', null));
+
+    auth.verifyOtp.mockResolvedValue({ data: { session: sesionDe('beto') }, error: null });
+    await act(async () => { await result.current.verificarCodigo('beto@correo.com', '482916'); });
+    act(() => result.current.soltarSesion());
+
+    expect(localStorage.getItem(BIENVENIDA)).toBeNull();
+  });
+
+  it('cubre los celulares que ya traían marcas sin dueño y estaban con la sesión cerrada', async () => {
+    dejarRastro();
+    const primera = await montar();
+    primera.unmount();
+
+    // Google recarga la página: la cuenta nueva aparece ya en getSession.
+    auth.getSession.mockResolvedValue({ data: { session: sesionDe('beto') } });
+    await montar();
+
+    expect(localStorage.getItem(BIENVENIDA)).toBeNull();
+  });
+
+  it('no le repite la bienvenida a quien ya tenía la sesión abierta al actualizar', async () => {
+    dejarRastro();
+    auth.getSession.mockResolvedValue({ data: { session: sesionDe('ana') } });
+    await montar();
+
+    expect(localStorage.getItem(BIENVENIDA)).toBe('si');
+    expect(localStorage.getItem(PRIVACIDAD)).toBe('si');
+  });
+
+  it('no da por cerrada la sesión cuando solo falló la red', async () => {
+    dejarRastro();
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: { message: 'Failed to fetch' } });
+    const primera = await montar();
+    primera.unmount();
+
+    auth.getSession.mockResolvedValue({ data: { session: sesionDe('ana') } });
+    await montar();
+
+    expect(localStorage.getItem(BIENVENIDA)).toBe('si');
+  });
+
+  it('a la misma persona no le borra nada al salir y volver a entrar', async () => {
+    auth.getSession.mockResolvedValue({ data: { session: sesionDe('ana') } });
+    await montar();
+    const avisar = auth.onAuthStateChange.mock.calls[0][0];
+    dejarRastro();
+
+    act(() => avisar('SIGNED_OUT', null));
+    act(() => avisar('SIGNED_IN', sesionDe('ana')));
+
+    expect(localStorage.getItem(BIENVENIDA)).toBe('si');
+    expect(localStorage.getItem(FAVORITA)).toBe('cuenta-de-ana');
+  });
+
+  it('quien vuelve después de otra persona recupera sus ajustes desde su cuenta', async () => {
+    auth.getSession.mockResolvedValue({ data: { session: sesionDe('beto') } });
+    await montar();
+    const avisar = auth.onAuthStateChange.mock.calls[0][0];
+
+    act(() => avisar('SIGNED_OUT', null));
+    act(() => avisar('SIGNED_IN', sesionDe('ana', {
+      [BIENVENIDA]: true,
+      [GUIA]: true,
+      [PRIVACIDAD]: true,
+      'finanzas:resumen:decisiones': false,
+      'finanzas:recordatorio-racha:activo': true,
+      'finanzas:recordatorio-racha:hora': '21:00',
+    })));
+
+    expect(localStorage.getItem(BIENVENIDA)).toBe('si');
+    expect(localStorage.getItem(GUIA)).toBe('si');
+    expect(localStorage.getItem(PRIVACIDAD)).toBe('si');
+    expect(localStorage.getItem('finanzas:resumen:decisiones')).toBe('no');
+    expect(localStorage.getItem('finanzas:recordatorio-racha:activo')).toBe('si');
+    expect(localStorage.getItem('finanzas:recordatorio-racha:hora')).toBe('21:00');
+  });
+});
